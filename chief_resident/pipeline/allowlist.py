@@ -1,0 +1,301 @@
+"""Context-aware allowlist for false positive filtering."""
+
+import re
+from typing import List
+
+from ..types import Span
+
+
+# Safe allowlist - always suppress (confidence = 0)
+SAFE_ALLOWLIST = frozenset([
+    # Relative dates
+    "today", "yesterday", "tomorrow", "now",
+    "recently", "soon", "later", "currently",
+    # Brand names that look like names
+    "dr. pepper", "dr pepper", "mr. clean", "mr clean",
+    "mrs. butterworth", "mrs butterworth",
+])
+
+# Top 500 FDA drugs (generic and brand names that could be confused with personal names)
+# Source: FDA Orange Book, CMS Drug Spending Data, clinical frequency data
+# Lowercase for case-insensitive matching
+DRUG_NAMES = frozenset([
+    # A
+    "abilify", "acarbose", "accupril", "acebutolol", "acetaminophen", "acetazolamide",
+    "aciphex", "actos", "adalat", "adalimumab", "adderall", "adefovir", "advair",
+    "advil", "aggrenox", "albuterol", "alendronate", "aleve", "alfuzosin", "allopurinol",
+    "almotriptan", "alprazolam", "altace", "amaryl", "ambien", "amiodarone", "amitriptyline",
+    "amlodipine", "amoxicillin", "amphetamine", "anastrozole", "androgel", "aricept",
+    "aripiprazole", "armour", "aspirin", "atenolol", "ativan", "atorvastatin", "atripla",
+    "atrovent", "augmentin", "avalide", "avandia", "avapro", "avelox", "azathioprine",
+    "azithromycin", "azor",
+    # B
+    "baclofen", "bactrim", "benicar", "benzonatate", "betamethasone", "bicalutamide",
+    "biaxin", "bisoprolol", "boniva", "brilinta", "budesonide", "bumex", "bumetanide",
+    "buprenorphine", "bupropion", "buspar", "buspirone", "byetta", "bystolic",
+    # C
+    "cabergoline", "calan", "calcitriol", "campral", "candesartan", "capoten", "captopril",
+    "carbamazepine", "cardizem", "cardura", "carisoprodol", "carvedilol", "casodex",
+    "catapres", "cefdinir", "cefprozil", "ceftriaxone", "cefuroxime", "celebrex",
+    "celecoxib", "celexa", "cephalexin", "chantix", "cialis", "cilostazol", "cimetidine",
+    "cipro", "ciprofloxacin", "citalopram", "clarinex", "clarithromycin", "claritin",
+    "clindamycin", "clobetasol", "clomiphene", "clonazepam", "clonidine", "clopidogrel",
+    "clotrimazole", "clozapine", "colace", "colchicine", "colestid", "combivent",
+    "concerta", "copaxone", "cordarone", "coreg", "corgard", "coumadin", "cozaar",
+    "crestor", "cymbalta",
+    # D
+    "dabigatran", "darvocet", "depakote", "desloratadine", "desvenlafaxine", "detrol",
+    "dexamethasone", "dexilant", "dexmethylphenidate", "diazepam", "diclofenac", "dicyclomine",
+    "didanosine", "differin", "diflucan", "digoxin", "dilantin", "diltiazem", "diovan",
+    "diphenhydramine", "ditropan", "divalproex", "docusate", "donepezil", "dorzolamide",
+    "doxazosin", "doxepin", "doxycycline", "dulera", "duloxetine", "duragesic", "dutasteride",
+    "dyazide",
+    # E
+    "effexor", "elavil", "eliquis", "emtricitabine", "enalapril", "enbrel", "entresto",
+    "epinephrine", "epzicom", "ergotamine", "erythromycin", "escitalopram", "esomeprazole",
+    "estrace", "estradiol", "eszopiclone", "etanercept", "etonogestrel", "evista",
+    "exelon", "ezetimibe", "ezogabine",
+    # F
+    "famotidine", "farxiga", "felodipine", "fenofibrate", "fentanyl", "ferrous", "fexofenadine",
+    "finasteride", "fioricet", "flagyl", "flexeril", "flomax", "flonase", "flovent",
+    "fluconazole", "fludrocortisone", "flunisolide", "fluocinonide", "fluorouracil",
+    "fluoxetine", "fluticasone", "fluvastatin", "focalin", "folic", "foradil",
+    "formoterol", "fortamet", "fosamax", "fosinopril", "furosemide",
+    # G
+    "gabapentin", "galantamine", "ganciclovir", "gemfibrozil", "geodon", "gianvi",
+    "glimepiride", "glipizide", "glucophage", "glucotrol", "glyburide", "granisetron",
+    "guaifenesin", "guanfacine",
+    # H
+    "haloperidol", "harvoni", "humalog", "humira", "hydrochlorothiazide", "hydrocodone",
+    "hydrocortisone", "hydromorphone", "hydroxychloroquine", "hydroxyzine", "hyoscyamine",
+    "hytrin", "hyzaar",
+    # I
+    "ibandronate", "ibuprofen", "imbruvica", "imdur", "imiquimod", "imipramine", "imitrex",
+    "incivek", "indapamide", "inderal", "indomethacin", "infliximab", "invokana",
+    "ipratropium", "irbesartan", "isoniazid", "isosorbide", "isotretinoin", "itraconazole",
+    # J
+    "janumet", "januvia", "jardiance", "junel",
+    # K
+    "keflex", "kenalog", "keppra", "ketoconazole", "ketoprofen", "ketorolac", "klor-con",
+    "klonopin", "kombiglyze",
+    # L
+    "labetalol", "lactulose", "lamictal", "lamivudine", "lamotrigine", "lanoxin", "lansoprazole",
+    "lantus", "lasix", "latanoprost", "latuda", "lescol", "letrozole", "levemir",
+    "levetiracetam", "levitra", "levocetirizine", "levodopa", "levofloxacin", "levonorgestrel",
+    "levothyroxine", "lexapro", "lidocaine", "lidoderm", "linezolid", "liothyronine",
+    "lipitor", "liraglutide", "lisinopril", "lithium", "livalo", "lodine", "loestrin",
+    "loperamide", "lopid", "lopressor", "loratadine", "lorazepam", "lortab", "losartan",
+    "lotemax", "lotrel", "lovenox", "lumigan", "lunesta", "lurasidone", "lyrica",
+    # M
+    "meclizine", "medroxyprogesterone", "meloxicam", "memantine", "mesalamine",
+    "metaxalone", "metformin", "methadone", "methocarbamol", "methotrexate", "methylphenidate",
+    "methylprednisolone", "metoclopramide", "metolazone", "metoprolol", "metronidazole",
+    "mevacor", "micardis", "minocycline", "minoxidil", "mirtazapine", "misoprostol",
+    "mobic", "modafinil", "mometasone", "montelukast", "morphine", "motrin", "moxifloxacin",
+    "mucinex", "multaq", "mycophenolate",
+    # N
+    "nabumetone", "nadolol", "naloxone", "naltrexone", "namenda", "naprosyn", "naproxen",
+    "nasonex", "nebivolol", "nelfinavir", "neoral", "neurontin", "nexium", "niacin",
+    "niaspan", "nicotine", "nifedipine", "nitrofurantoin", "nitroglycerin", "nitroquick",
+    "nizoral", "nolvadex", "norco", "norvasc", "nortriptyline", "novolog", "nuvigil",
+    # O
+    "olanzapine", "olmesartan", "olopatadine", "omeprazole", "ondansetron", "onglyza",
+    "opana", "orlistat", "ortho", "oseltamivir", "oxaprozin", "oxcarbazepine", "oxybutynin",
+    "oxycodone", "oxycontin", "oxytocin",
+    # P
+    "paliperidone", "palonosetron", "pancrelipase", "pantoprazole", "paroxetine", "patanol",
+    "paxil", "penicillin", "pentasa", "percocet", "phenazopyridine", "phenobarbital",
+    "phentermine", "phenytoin", "pioglitazone", "plavix", "pletal", "polyethylene",
+    "potassium", "pradaxa", "pramipexole", "prandin", "prasugrel", "pravachol", "pravastatin",
+    "prazosin", "prednisone", "pregabalin", "premarin", "prempro", "prevacid", "prilosec",
+    "primidone", "prinivil", "pristiq", "proair", "procainamide", "prochlorperazine",
+    "progestrone", "promethazine", "propecia", "propoxyphene", "propranolol", "proscar",
+    "protonix", "proventil", "provera", "provigil", "prozac", "pulmicort",
+    # Q
+    "quetiapine", "quillivant", "quinapril", "qvar",
+    # R
+    "rabeprazole", "raloxifene", "ramelteon", "ramipril", "ranexa", "ranitidine",
+    "razadyne", "reglan", "remeron", "remicade", "repaglinide", "requip", "restoril",
+    "revatio", "rexulti", "rifampin", "risperdal", "risperidone", "ritalin", "rivaroxaban",
+    "rizatriptan", "robaxin", "ropinirole", "rosuvastatin", "rozerem", "rythmol",
+    # S
+    "salmeterol", "sandostatin", "saphris", "saxagliptin", "seasonique", "selegiline",
+    "sensipar", "septra", "serevent", "seroquel", "sertraline", "simvastatin", "sinemet",
+    "singulair", "sitagliptin", "skelaxin", "sodium", "solaraze", "solifenacin", "soma",
+    "sonata", "spiriva", "spironolactone", "sporanox", "sprintec", "sprix", "stalevo",
+    "staxyn", "stelara", "stendra", "strattera", "stromectol", "suboxone", "sucralfate",
+    "sulfamethoxazole", "sulfasalazine", "sulindac", "sumatriptan", "sustiva", "symbicort",
+    "synthroid",
+    # T
+    "tacrolimus", "tadalafil", "tamoxifen", "tamsulosin", "tapentadol", "tegretol",
+    "tekturna", "telmisartan", "temazepam", "tenofovir", "terazosin", "terbinafine",
+    "testosterone", "theophylline", "timolol", "tizanidine", "tobramycin", "tobrex",
+    "tolterodine", "topamax", "topiramate", "toprol", "toradol", "torsemide", "toviaz",
+    "tradjenta", "tramadol", "trandolapril", "tranexamic", "trazodone", "treximet",
+    "triamcinolone", "triamterene", "triazolam", "tricor", "trilipix", "trimethoprim",
+    "trintellix", "triptan", "trokendi", "trospium", "trulicity", "truvada", "tylenol",
+    # U
+    "uloric", "ultracet", "ultram", "urecholine", "ursodiol",
+    # V
+    "valacyclovir", "valium", "valproic", "valsartan", "valtrex", "vancomycin", "vardenafil",
+    "varenicline", "vasotec", "venlafaxine", "ventolin", "verapamil", "versed", "vesicare",
+    "viagra", "vibramycin", "vicodin", "victoza", "videx", "vigamox", "viibryd", "vimpat",
+    "viread", "voltaren", "vraylar", "vytorin", "vyvanse",
+    # W
+    "warfarin", "welchol", "wellbutrin",
+    # X
+    "xalatan", "xanax", "xarelto", "xeljanz", "xgeva", "xifaxan", "xopenex", "xyrem",
+    # Y
+    "yasmin", "yaz",
+    # Z
+    "zanaflex", "zantac", "zarontin", "zebeta", "zegerid", "zestoretic", "zestril",
+    "zetia", "ziac", "ziprasidone", "zithromax", "zocor", "zofran", "zoloft", "zolpidem",
+    "zomig", "zonegran", "zostavax", "zosyn", "zovirax", "zyloprim", "zyprexa", "zyrtec",
+])
+
+# Medication context indicators - expanded
+MED_CONTEXT_PATTERNS = [
+    # Dosages
+    re.compile(r'\b\d+\s*mg\b', re.I),
+    re.compile(r'\b\d+\s*ml\b', re.I),
+    re.compile(r'\b\d+\s*mcg\b', re.I),
+    re.compile(r'\b\d+\s*g\b', re.I),
+    re.compile(r'\b\d+\s*iu\b', re.I),
+    re.compile(r'\b\d+\s*units?\b', re.I),
+    # Frequency
+    re.compile(r'\bdaily\b', re.I),
+    re.compile(r'\btwice\s+daily\b', re.I),
+    re.compile(r'\bb\.?i\.?d\.?\b', re.I),
+    re.compile(r'\bt\.?i\.?d\.?\b', re.I),
+    re.compile(r'\bq\.?i\.?d\.?\b', re.I),
+    re.compile(r'\bp\.?r\.?n\.?\b', re.I),
+    re.compile(r'\bq\.?\d+h\b', re.I),
+    re.compile(r'\bonce\s+daily\b', re.I),
+    re.compile(r'\bat\s+bedtime\b', re.I),
+    re.compile(r'\bhs\b', re.I),
+    re.compile(r'\bqhs\b', re.I),
+    # Routes
+    re.compile(r'\boral(ly)?\b', re.I),
+    re.compile(r'\biv\b', re.I),
+    re.compile(r'\bim\b', re.I),
+    re.compile(r'\bsubq?\b', re.I),
+    re.compile(r'\btopical(ly)?\b', re.I),
+    re.compile(r'\binhaled?\b', re.I),
+    re.compile(r'\bpo\b', re.I),
+    # Actions
+    re.compile(r'\bprescribed\b', re.I),
+    re.compile(r'\btakes?\b', re.I),
+    re.compile(r'\btaking\b', re.I),
+    re.compile(r'\badministered\b', re.I),
+    re.compile(r'\brefill\b', re.I),
+    re.compile(r'\bstarted?\b', re.I),
+    re.compile(r'\bdiscontinued?\b', re.I),
+    re.compile(r'\bhold\b', re.I),
+    re.compile(r'\bon\b', re.I),
+    # Forms
+    re.compile(r'\btablets?\b', re.I),
+    re.compile(r'\bcapsules?\b', re.I),
+    re.compile(r'\bpills?\b', re.I),
+    re.compile(r'\bsyrup\b', re.I),
+    re.compile(r'\binjection\b', re.I),
+    re.compile(r'\bdose\b', re.I),
+    re.compile(r'\bmedication\b', re.I),
+    re.compile(r'\bfor\s+(?:pain|anxiety|diabetes|hypertension|depression|insomnia|cholesterol)\b', re.I),
+]
+
+# Date context indicators (suppress dates after these)
+DATE_CONTEXT = frozenset([
+    "published", "version", "copyright",
+    "fda approved", "guideline from", "effective",
+    "revision", "updated", "released",
+])
+
+# Number context indicators (suppress numbers after these)
+NUMBER_CONTEXT = frozenset([
+    "room", "extension", "ext", "lab code",
+    "reference", "ref", "lot", "batch",
+    "invoice", "order", "case",
+])
+
+
+def _has_medication_context(text: str, span: Span, window: int = 50) -> bool:
+    """Check if surrounding text has medication context."""
+    start = max(0, span.start - window)
+    end = min(len(text), span.end + window)
+    context = text[start:end].lower()
+
+    for pattern in MED_CONTEXT_PATTERNS:
+        if pattern.search(context):
+            return True
+
+    return False
+
+
+def _has_date_context(text: str, span: Span, window: int = 30) -> bool:
+    """Check if date appears after context words."""
+    start = max(0, span.start - window)
+    prefix = text[start:span.start].lower()
+
+    for ctx in DATE_CONTEXT:
+        if ctx in prefix:
+            return True
+
+    return False
+
+
+def _has_number_context(text: str, span: Span, window: int = 20) -> bool:
+    """Check if number appears after context words."""
+    start = max(0, span.start - window)
+    prefix = text[start:span.start].lower()
+
+    for ctx in NUMBER_CONTEXT:
+        if ctx in prefix:
+            return True
+
+    return False
+
+
+def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
+    """
+    Two-pass allowlist filtering.
+    
+    Pass 1: All potential PHI flagged (already done by detectors)
+    Pass 2: Suppress based on context
+    
+    Rules:
+    - Safe allowlist terms: fully suppress (skip)
+    - Drug names WITH medication context: fully suppress (skip)
+    - Drug names WITHOUT context: no change (could be a personal name)
+    - Dates with publishing context: confidence *= 0.3
+    - Numbers with reference context: confidence *= 0.3
+    
+    Returns only spans that should remain (those not suppressed).
+    """
+    result = []
+
+    for span in spans:
+        text_lower = span.text.lower().strip()
+
+        # Safe allowlist - always suppress
+        if text_lower in SAFE_ALLOWLIST:
+            continue  # Don't add to result
+
+        # Drug names - fully suppress with medication context
+        if text_lower in DRUG_NAMES:
+            if _has_medication_context(text, span):
+                continue  # Don't add to result - it's clearly a drug, not a name
+            # Without context: keep it (could be a personal name like "Allegra")
+
+        # Date context - downgrade confidence
+        if span.entity_type in ("DATE", "DATE_DOB", "DATE_RANGE"):
+            if _has_date_context(text, span):
+                span.confidence *= 0.3
+
+        # Number context (for MRN-like numbers) - downgrade confidence
+        if span.entity_type in ("MRN", "ENCOUNTER_ID", "ACCESSION_ID"):
+            if _has_number_context(text, span):
+                span.confidence *= 0.3
+
+        result.append(span)
+
+    return result

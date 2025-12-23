@@ -1,0 +1,208 @@
+"""Text normalization for consistent span positioning."""
+
+import unicodedata
+
+# Zero-width and control characters to strip
+ZERO_WIDTH = frozenset([
+    '\x00',    # Null byte - can be used to evade detection
+    '\u200b',  # Zero-width space
+    '\u200c',  # Zero-width non-joiner
+    '\u200d',  # Zero-width joiner
+    '\u2060',  # Word joiner
+    '\ufeff',  # Zero-width no-break space (BOM)
+    '\u180e',  # Mongolian vowel separator
+])
+
+# E3: Bidirectional override characters - can be used for visual spoofing
+# These change text direction without visible indication
+BIDI_CONTROLS = frozenset([
+    '\u200e',  # Left-to-right mark
+    '\u200f',  # Right-to-left mark
+    '\u202a',  # Left-to-right embedding
+    '\u202b',  # Right-to-left embedding
+    '\u202c',  # Pop directional formatting
+    '\u202d',  # Left-to-right override
+    '\u202e',  # Right-to-left override (DANGEROUS - reverses text visually)
+    '\u2066',  # Left-to-right isolate
+    '\u2067',  # Right-to-left isolate
+    '\u2068',  # First strong isolate
+    '\u2069',  # Pop directional isolate
+])
+
+# Other potentially dangerous control characters
+CONTROL_CHARS = frozenset([
+    '\u0000',  # Null (also in ZERO_WIDTH)
+    '\u0008',  # Backspace
+    '\u007f',  # Delete
+    '\u0085',  # Next line
+    '\u00ad',  # Soft hyphen (invisible)
+    '\u2028',  # Line separator
+    '\u2029',  # Paragraph separator
+    '\u2062',  # Invisible times
+    '\u2063',  # Invisible separator
+    '\u2064',  # Invisible plus
+    '\ufff9',  # Interlinear annotation anchor
+    '\ufffa',  # Interlinear annotation separator
+    '\ufffb',  # Interlinear annotation terminator
+])
+
+# Combined set of all characters to strip
+CHARS_TO_STRIP = ZERO_WIDTH | BIDI_CONTROLS | CONTROL_CHARS
+
+# Common homoglyph mappings (Cyrillic/Greek → Latin)
+# Only the most common lookalikes that could be used for evasion
+HOMOGLYPHS = {
+    # Cyrillic uppercase → Latin
+    '\u0408': 'J',  # Ј (Cyrillic Je)
+    '\u0406': 'I',  # І (Cyrillic Byelorussian-Ukrainian I)
+    '\u0405': 'S',  # Ѕ (Cyrillic Dze)
+    '\u0404': 'E',  # Є (Cyrillic Ukrainian Ie)
+    # Cyrillic → Latin
+    '\u0410': 'A',  # А
+    '\u0412': 'B',  # В
+    '\u0415': 'E',  # Е
+    '\u041a': 'K',  # К
+    '\u041c': 'M',  # М
+    '\u041d': 'H',  # Н
+    '\u041e': 'O',  # О
+    '\u0420': 'P',  # Р
+    '\u0421': 'C',  # С
+    '\u0422': 'T',  # Т
+    '\u0425': 'X',  # Х
+    '\u0430': 'a',  # а
+    '\u0435': 'e',  # е
+    '\u0438': 'i',  # и (Cyrillic i)
+    '\u0456': 'i',  # і (Ukrainian i)
+    '\u043e': 'o',  # о
+    '\u0440': 'p',  # р
+    '\u0441': 'c',  # с
+    '\u0443': 'y',  # у
+    '\u0445': 'x',  # х
+    '\u0455': 's',  # ѕ (Cyrillic s)
+    '\u0458': 'j',  # ј (Cyrillic j)
+    # Greek → Latin
+    '\u0391': 'A',  # Α
+    '\u0392': 'B',  # Β
+    '\u0395': 'E',  # Ε
+    '\u0396': 'Z',  # Ζ
+    '\u0397': 'H',  # Η
+    '\u0399': 'I',  # Ι
+    '\u039a': 'K',  # Κ
+    '\u039c': 'M',  # Μ
+    '\u039d': 'N',  # Ν
+    '\u039f': 'O',  # Ο
+    '\u03a1': 'P',  # Ρ
+    '\u03a4': 'T',  # Τ
+    '\u03a5': 'Y',  # Υ
+    '\u03a7': 'X',  # Χ
+    '\u03b1': 'a',  # α (debatable)
+    '\u03bf': 'o',  # ο
+    '\u03b9': 'i',  # ι
+    # Common substitutions
+    '\u0131': 'i',  # Turkish dotless i
+    '\u0251': 'a',  # Latin alpha
+    '\u0261': 'g',  # Script g
+    '\u01c3': '!',  # ǃ (click)
+    # Fullwidth → ASCII
+    **{chr(0xFF01 + i): chr(0x21 + i) for i in range(94)},  # ！→! through ～→~
+}
+
+# Build homoglyph translation table
+_HOMOGLYPH_TABLE = str.maketrans(HOMOGLYPHS)
+
+
+def strip_zero_width(text: str) -> str:
+    """Remove zero-width characters."""
+    return ''.join(c for c in text if c not in ZERO_WIDTH)
+
+
+def strip_control_chars(text: str) -> str:
+    """Remove zero-width, bidi overrides, and control characters."""
+    return ''.join(c for c in text if c not in CHARS_TO_STRIP)
+
+
+def normalize_homoglyphs(text: str) -> str:
+    """Replace homoglyphs with ASCII equivalents."""
+    return text.translate(_HOMOGLYPH_TABLE)
+
+
+def normalize_text(
+    text: str, 
+    strip_zwc: bool = True, 
+    fix_homoglyphs: bool = True,
+    strip_bidi: bool = True
+) -> str:
+    """
+    Normalize text for consistent span positioning.
+    
+    Steps:
+    1. Handle None/empty (E1 FIX: explicit None check)
+    2. NFKC normalization (canonical decomposition + compatibility composition)
+    3. Strip control characters including RTL overrides (E3 FIX)
+    4. Normalize homoglyphs (optional)
+    
+    Args:
+        text: Input text (None returns empty string)
+        strip_zwc: Remove zero-width characters
+        fix_homoglyphs: Replace lookalike characters with ASCII
+        strip_bidi: Remove bidirectional override characters (security)
+    
+    Returns:
+        Normalized text
+    """
+    # E1 FIX: Explicit None handling
+    if text is None:
+        return ""
+    
+    if not text:
+        return text
+
+    # NFKC normalization
+    # - Decomposes characters, then recomposes with compatibility equivalents
+    # - e.g., ﬁ → fi, ² → 2, ℃ → °C
+    text = unicodedata.normalize('NFKC', text)
+
+    # E3 FIX: Strip control chars including RTL overrides (security-critical)
+    # Do this BEFORE other processing to prevent evasion
+    if strip_bidi:
+        text = strip_control_chars(text)
+    elif strip_zwc:
+        # Legacy mode: only strip zero-width
+        text = strip_zero_width(text)
+
+    # Normalize homoglyphs
+    if fix_homoglyphs:
+        text = normalize_homoglyphs(text)
+
+    return text
+
+
+def is_binary(data: bytes, sample_size: int = 8192) -> bool:
+    """
+    Check if data appears to be binary (not text).
+    
+    Uses null byte detection and high-bit character ratio.
+    """
+    sample = data[:sample_size]
+
+    # Null bytes are strong indicator of binary
+    if b'\x00' in sample:
+        return True
+
+    # High ratio of non-printable characters suggests binary
+    try:
+        text = sample.decode('utf-8', errors='ignore')
+        non_printable = sum(1 for c in text if not c.isprintable() and c not in '\n\r\t')
+        if len(text) > 0 and non_printable / len(text) > 0.3:
+            return True
+    except Exception:
+        return True
+
+    return False
+
+
+def safe_decode(data: bytes) -> str:
+    """
+    Decode bytes to string, replacing invalid sequences with U+FFFD.
+    """
+    return data.decode('utf-8', errors='replace')

@@ -1,0 +1,956 @@
+"""Chief Resident core orchestrator."""
+
+import secrets
+import threading
+import time
+from dataclasses import dataclass
+from typing import Optional, List, Dict
+
+from .config import Config
+from .types import Span, PrivacyMode, AuditEventType, UploadResult
+from .crypto import KeyManager
+from .crypto.kdf import SCRYPT_N_MAX
+from .storage import Database, TokenStore, AuditLog, ConversationStore, Conversation, Message
+from .auth.pin import PinManager
+from .auth.timeout import SessionTimeout
+from .pipeline.normalizer import normalize_text
+from .pipeline.merger import merge_spans, normalize_name_types
+from .pipeline.coref import resolve_coreferences
+from .pipeline.safe_harbor import apply_safe_harbor
+from .pipeline.allowlist import apply_allowlist
+from .pipeline.tokenizer import tokenize
+from .pipeline.restorer import restore
+from .detectors.orchestrator import DetectorOrchestrator
+from .gateway import GatewayClient, GatewayResponse
+from .llm_client import MultiLLMClient, LLMResponse
+from .review import ReviewQueue
+
+
+# =============================================================================
+# SYSTEM PROMPT
+# =============================================================================
+
+SYSTEM_PROMPT = """You are a helpful assistant in a clinical setting. 
+
+The text you receive has been de-identified for HIPAA compliance. Tokens like [PATIENT_1], [SSN_1], [DATE_1], [PROVIDER_1], etc. represent redacted Protected Health Information (PHI).
+
+Important guidelines:
+- Treat these tokens as real values. For example, if you see "[PATIENT_1] was admitted on [DATE_1]", discuss it as if those are actual names and dates.
+- Refer to tokens naturally in your responses. Say "the patient [PATIENT_1]" not "the patient whose name was redacted."
+- When the user asks about a specific token, provide helpful information as if it were the real value.
+- Maintain continuity across the conversation - [PATIENT_1] always refers to the same person.
+- Be concise, accurate, and professional.
+
+You may be provided with context from previous conversations to help maintain continuity."""
+
+# Number of messages to include from previous conversations for context
+CROSS_CONVERSATION_CONTEXT_COUNT = 10
+
+
+@dataclass
+class RedactionResult:
+    """Result of redacting text.
+    
+    NOTE: Original text intentionally NOT stored here (C2 FIX).
+    Use input_hash for correlation if needed.
+    """
+    # original: str  # REMOVED - PHI protection per C2 audit finding
+    redacted: str
+    spans: List[Span]
+    tokens_created: List[str]
+    needs_review: List[dict]
+    processing_time_ms: float
+    input_hash: str = ""  # SHA256 hash for correlation (first 32 chars)
+
+
+@dataclass
+class RestorationResult:
+    """Result of restoring tokens."""
+    original: str
+    restored: str
+    tokens_found: List[str]
+    tokens_unknown: List[str]
+
+
+@dataclass
+class ChatResult:
+    """Result of end-to-end chat."""
+    request_text: str
+    redacted_request: str
+    response_text: str
+    restored_response: str
+    model: str
+    provider: str
+    tokens_used: int
+    latency_ms: float
+    spans: List[Span]  # Detected PHI spans in user message
+    conversation_id: Optional[str] = None
+    error: Optional[str] = None
+
+
+class ChiefResident:
+    """
+    Main orchestrator for PHI/PII detection and redaction.
+    
+    Coordinates all pipeline stages:
+    1. Text normalization
+    2. Detection (checksum, pattern, ML)
+    3. Span merging
+    4. Coreference resolution
+    5. Safe Harbor transforms
+    6. Allowlist filtering
+    7. Tokenization
+    8. Restoration
+    
+    Also manages:
+    - Encrypted token storage
+    - Hash-chained audit logging
+    - Human review queue
+    - Session authentication
+    """
+
+    def __init__(
+        self,
+        config: Optional[Config] = None,
+        pin: Optional[str] = None,
+    ):
+        self.config = config or Config()
+        self.config.ensure_directories()
+
+        # Session ID - use cryptographic randomness (128 bits)
+        self._session_id = secrets.token_hex(16)
+
+        # Database
+        # C1 NOTE: Database class now supports SQLCipher encryption.
+        # Full implementation requires:
+        # 1. Generate DB encryption key on first run
+        # 2. Store it encrypted by KEK in OS keychain or config
+        # 3. Load and pass to Database after KEK is available
+        # For now, metadata encryption requires SQLCipher + manual key management.
+        self._db = Database(self.config.db_path)
+        self._db.connect()
+
+        # Authentication
+        self._pin_manager = PinManager(
+            self._db,
+            max_attempts=self.config.pin_max_attempts,
+            lockout_minutes=self.config.lockout_minutes,
+        )
+        self._timeout = SessionTimeout(
+            self._db,
+            timeout_minutes=self.config.session_timeout_minutes,
+        )
+
+        # Keys and encryption
+        self._keys: Optional[KeyManager] = None
+        self._unlocked = False
+
+        # Components (initialized on unlock)
+        self._store: Optional[TokenStore] = None
+        self._audit: Optional[AuditLog] = None
+        self._detectors: Optional[DetectorOrchestrator] = None
+        self._gateway: Optional[GatewayClient] = None
+        self._llm_client: Optional[MultiLLMClient] = None
+        self._conversations: Optional[ConversationStore] = None
+        self._review_queue = ReviewQueue(self.config.review_threshold)
+        self._privacy_mode = PrivacyMode.REDACTED
+        self._current_conversation_id: Optional[str] = None
+
+        # Upload results (in-memory)
+        self._uploads: Dict[str, UploadResult] = {}
+
+        # API6 FIX: Lock for authentication operations to prevent TOCTOU
+        self._auth_lock = threading.Lock()
+        
+        # Background model loading
+        self._models_loading = False
+        self._detector_thread: Optional[threading.Thread] = None
+
+        # Unlock if PIN provided
+        if pin:
+            self.unlock(pin)
+
+    @property
+    def session_id(self) -> str:
+        return self._session_id
+
+    @property
+    def is_unlocked(self) -> bool:
+        return self._unlocked and self._keys is not None
+
+    @property
+    def privacy_mode(self) -> PrivacyMode:
+        return self._privacy_mode
+
+    @property
+    def has_keys_stored(self) -> bool:
+        """Check if encryption keys have been created/stored."""
+        return self._db.has_keys()
+
+    @property
+    def has_gateway(self) -> bool:
+        """Check if gateway is configured."""
+        return self._gateway is not None
+
+    @property
+    def vault_needs_upgrade(self) -> bool:
+        """
+        Check if vault needs KDF parameter upgrade (without unlocking).
+        
+        Returns True if:
+        - Vault exists AND stored scrypt_n > SCRYPT_N_MAX
+        - This means the vault was created with legacy slow parameters
+        
+        Used by UI to show appropriate "Upgrading vault..." message.
+        """
+        if not self.has_keys_stored:
+            return False
+        stored_n = self._db.get_stored_scrypt_n()
+        if stored_n is None:
+            # Legacy vault without stored n - assume it needs upgrade
+            return True
+        return stored_n > SCRYPT_N_MAX
+
+    @property
+    def is_new_vault(self) -> bool:
+        """Check if this will be a new vault creation (no keys stored)."""
+        return not self.has_keys_stored
+
+    @property
+    def has_llm(self) -> bool:
+        """Check if any LLM provider is available."""
+        return self._llm_client is not None and self._llm_client.is_available()
+
+    def list_llm_providers(self) -> List[str]:
+        """List available LLM providers."""
+        if self._llm_client is None:
+            return []
+        return self._llm_client.list_available_providers()
+
+    def list_llm_models(self, provider: Optional[str] = None) -> Dict[str, List[str]]:
+        """List available models, optionally filtered by provider."""
+        if self._llm_client is None:
+            return {}
+        return self._llm_client.list_models(provider)
+
+    def get_timeout_remaining(self) -> Optional[int]:
+        """Get seconds until session timeout, or None if expired/not started."""
+        return self._timeout.get_remaining_seconds()
+
+    def is_models_ready(self) -> bool:
+        """Check if ML models are loaded and ready."""
+        return self._detectors is not None and not self._models_loading
+
+    def is_models_loading(self) -> bool:
+        """Check if ML models are currently loading in background."""
+        return self._models_loading
+
+    def get_token_count(self) -> int:
+        """Get number of tokens in current session."""
+        if self._store is None:
+            return 0
+        return self._store.count()
+
+    def get_review_count(self) -> int:
+        """Get number of items pending human review."""
+        return len(self._review_queue)
+
+    def _require_unlock(self):
+        """Raise if session not unlocked."""
+        if not self.is_unlocked:
+            raise RuntimeError("Session not unlocked - call unlock() first")
+
+    def unlock(self, pin: str) -> bool:
+        """
+        Unlock session with PIN.
+        
+        Returns True if successful, False if PIN wrong or locked out.
+        
+        Thread-safe: Uses mutex to prevent TOCTOU race between
+        lockout check and PIN attempt recording.
+        """
+        with self._auth_lock:
+            # Check lockout
+            locked, remaining = self._pin_manager.is_locked()
+            if locked:
+                raise RuntimeError(f"Locked out for {remaining} seconds")
+
+            # Validate PIN format - failures count toward lockout
+            valid, error = self._pin_manager.validate_format(pin)
+            if not valid:
+                self._pin_manager.record_failure()  # Count format errors toward lockout
+                raise ValueError(error)
+
+            # Try to unlock
+            stored = self._db.load_keys()
+
+            if stored is None:
+                # First time - create new keys with fast parameters
+                self._keys = KeyManager(
+                    pin,
+                    memory_mb=self.config.scrypt_memory_mb,
+                )
+                self._keys.generate_dek()
+                self._db.store_keys(
+                    self._keys.salt, 
+                    self._keys.get_encrypted_dek(),
+                    self._keys.scrypt_n
+                )
+                self._db.conn.commit()  # Explicitly commit keys to database
+            else:
+                # Existing keys - try to decrypt
+                salt, encrypted_dek, stored_n = stored
+                
+                # Use stored scrypt_n if available, otherwise fall back to
+                # legacy high value (for vaults created before migration)
+                # Legacy n=131072 (2^17) was the buggy default
+                scrypt_n = stored_n if stored_n else 131072
+                
+                try:
+                    self._keys = KeyManager(
+                        pin,
+                        salt=salt,
+                        memory_mb=self.config.scrypt_memory_mb,
+                        scrypt_n=scrypt_n,
+                    )
+                    self._keys.load_dek(encrypted_dek)
+                except Exception:
+                    self._pin_manager.record_failure()
+                    return False
+
+            # Success
+            self._pin_manager.record_success()
+            self._timeout.reset()
+            self._unlocked = True
+
+            # Transparent KDF upgrade for legacy vaults
+            # This re-encrypts the DEK with faster parameters (one-time operation)
+            if self._keys.needs_kdf_upgrade(SCRYPT_N_MAX):
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.info(
+                    f"Upgrading vault KDF parameters (n={self._keys.scrypt_n} → {SCRYPT_N_MAX}). "
+                    "This is a one-time operation for improved unlock performance."
+                )
+                new_salt, new_encrypted_dek, new_n = self._keys.upgrade_kdf(
+                    pin, SCRYPT_N_MAX, self.config.scrypt_memory_mb
+                )
+                self._db.store_keys(new_salt, new_encrypted_dek, new_n)
+                self._db.conn.commit()
+                logger.info("Vault KDF upgrade complete. Future unlocks will be faster.")
+
+            # Initialize components (fast)
+            self._store = TokenStore(self._db, self._keys, self._session_id)
+            self._audit = AuditLog(self._db, self._session_id)
+            self._conversations = ConversationStore(self._db)
+
+            if self.config.gateway_url:
+                self._gateway = GatewayClient(
+                    self.config.gateway_url,
+                    timeout_seconds=self.config.gateway_timeout_seconds,
+                )
+
+            # Initialize direct LLM client (works without gateway)
+            self._llm_client = MultiLLMClient()
+
+            # Log session start
+            self._audit.log(AuditEventType.SESSION_UNLOCK, {
+                "session_id": self._session_id,
+            })
+
+            # Start detector loading in background (slow - ONNX, FastCoref)
+            self._models_loading = True
+            self._detector_thread = threading.Thread(
+                target=self._load_detectors_background,
+                daemon=True,
+                name="detector-loader"
+            )
+            self._detector_thread.start()
+
+            return True
+    
+    def _load_detectors_background(self):
+        """Load ML models in background thread."""
+        try:
+            self._detectors = DetectorOrchestrator(self.config)
+        except Exception as e:
+            # Log but don't crash - pattern detector still works
+            import logging
+            logging.getLogger(__name__).error(f"Detector loading failed: {e}")
+        finally:
+            self._models_loading = False
+
+    def lock(self):
+        """Lock session, clear keys from memory."""
+        with self._auth_lock:
+            if self._keys:
+                self._keys.lock()
+
+            self._unlocked = False
+
+            if self._audit:
+                self._audit.log(AuditEventType.SESSION_LOCK, {
+                    "session_id": self._session_id,
+                })
+
+    def set_privacy_mode(self, mode: PrivacyMode):
+        """Set display mode for restored text."""
+        self._privacy_mode = mode
+
+    def redact(self, text: str) -> RedactionResult:
+        """
+        Detect and redact PHI/PII from text.
+        
+        Pipeline:
+        1. Normalize (NFKC, homoglyphs, ZWC)
+        2. Detect (all tiers in parallel)
+        3. Merge (authority ranking)
+        4. Coreference (expand pronouns)
+        5. Safe Harbor (date shift, age 90+, ZIP)
+        6. Allowlist (context filtering)
+        7. Tokenize
+        """
+        self._require_unlock()
+        self._timeout.touch()
+        start = time.time()
+        
+        # Wait for models to finish loading (with timeout)
+        if self._models_loading and self._detector_thread:
+            self._detector_thread.join(timeout=60.0)  # Max 60s wait
+            if self._models_loading:
+                raise RuntimeError("Model loading timed out")
+        
+        if self._detectors is None:
+            raise RuntimeError("Detectors not initialized")
+
+        # C2 FIX: Compute hash for correlation instead of storing original
+        import hashlib
+        input_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+
+        # 1. Normalize
+        normalized = normalize_text(text)
+
+        # 2. Detect
+        raw_spans = self._detectors.detect(normalized)
+
+        # 3. Merge
+        merged = merge_spans(raw_spans, self.config.min_confidence)
+        
+        # 3b. Normalize name types based on context
+        # Downgrades NAME_PROVIDER/NAME_PATIENT to NAME without evidence
+        merged = normalize_name_types(merged, normalized)
+
+        # 4. Coreference
+        if self.config.coref_enabled:
+            merged = resolve_coreferences(
+                normalized,
+                merged,
+                window_sentences=self.config.coref_window_sentences,
+                max_expansions_per_anchor=self.config.coref_max_expansions,
+                min_anchor_confidence=self.config.coref_min_anchor_confidence,
+                confidence_decay=self.config.coref_confidence_decay,
+            )
+
+        # 5. Safe Harbor
+        if self.config.safe_harbor_enabled:
+            merged = apply_safe_harbor(merged, self._session_id)
+        else:
+            # L6 FIX: Warn when Safe Harbor is disabled
+            import logging
+            logging.getLogger(__name__).warning(
+                "Safe Harbor transforms DISABLED. Full dates, ages, and ZIP codes "
+                "will not be generalized. This may not be HIPAA compliant."
+            )
+
+        # 6. Allowlist
+        merged = apply_allowlist(normalized, merged)
+
+        # Filter zero-confidence
+        merged = [s for s in merged if s.confidence > 0]
+
+        # 8. Tokenize (moved before review check so we have tokens)
+        redacted, merged = tokenize(normalized, merged, self._store)
+        tokens = self._store.list_tokens()
+
+        # 7. Human review check - M2 FIX: pass tokens so ReviewItem doesn't need PHI
+        review_items = self._review_queue.flag_spans(merged, normalized, tokens)
+
+        processing_ms = (time.time() - start) * 1000
+
+        # Audit
+        self._audit.log_detection(text, merged, processing_ms)
+        self._audit.log_redaction(text, redacted, tokens)
+
+        # Ensure token changes are persisted
+        self._db.conn.commit()
+
+        # M2 FIX: ReviewItem now stores token directly, not span
+        return RedactionResult(
+            redacted=redacted,
+            spans=merged,
+            tokens_created=tokens,
+            needs_review=[{
+                "id": r.id,
+                "token": r.token,
+                "type": r.entity_type,
+                "confidence": r.confidence,
+                "reason": r.reason.value,
+                "context_redacted": r.context,
+                "suggested": r.suggested_action,
+            } for r in review_items],
+            processing_time_ms=processing_ms,
+            input_hash=input_hash,
+        )
+
+    def restore(
+        self,
+        text: str,
+        mode: Optional[PrivacyMode] = None
+    ) -> RestorationResult:
+        """
+        Restore tokens to original or Safe Harbor values.
+        
+        Args:
+            text: Text containing tokens
+            mode: Override privacy mode (default: current mode)
+        """
+        self._require_unlock()
+        self._timeout.touch()
+
+        mode = mode or self._privacy_mode
+        use_safe_harbor = mode == PrivacyMode.SAFE_HARBOR
+
+        if mode == PrivacyMode.REDACTED:
+            # Don't restore - return as-is
+            return RestorationResult(
+                original=text,
+                restored=text,
+                tokens_found=[],
+                tokens_unknown=[],
+            )
+
+        restored, found, unknown = restore(text, self._store, use_safe_harbor)
+
+        # Audit
+        self._audit.log_restoration(found, unknown)
+
+        return RestorationResult(
+            original=text,
+            restored=restored,
+            tokens_found=found,
+            tokens_unknown=unknown,
+        )
+
+    def _get_cross_conversation_context(self, exclude_conv_id: Optional[str] = None) -> List[Dict[str, str]]:
+        """Get last N messages from previous conversations for context.
+        
+        Returns redacted messages only - safe to send to LLM.
+        """
+        if not self._conversations:
+            return []
+        
+        messages = []
+        convs = self._conversations.list(limit=10)  # Get recent conversations
+        
+        for conv in convs:
+            if exclude_conv_id and conv.id == exclude_conv_id:
+                continue
+            
+            conv_messages = self._conversations.get_messages(conv.id)
+            for msg in conv_messages:
+                if msg.redacted_content and msg.role in ('user', 'assistant'):
+                    messages.append({
+                        "role": msg.role,
+                        "content": msg.redacted_content,
+                    })
+                    if len(messages) >= CROSS_CONVERSATION_CONTEXT_COUNT:
+                        return messages
+        
+        return messages
+
+    def _build_llm_messages(
+        self,
+        conv_id: Optional[str],
+        new_message_redacted: str,
+    ) -> List[Dict[str, str]]:
+        """Build full message array for LLM request.
+        
+        Includes:
+        1. System prompt with cross-conversation context
+        2. Current conversation history (redacted)
+        3. New user message (redacted)
+        """
+        messages = []
+        
+        # Build system prompt with cross-conversation context
+        system_content = SYSTEM_PROMPT
+        
+        cross_context = self._get_cross_conversation_context(exclude_conv_id=conv_id)
+        if cross_context:
+            system_content += "\n\nRecent context from previous conversations:\n"
+            for ctx_msg in cross_context:
+                role_label = "User" if ctx_msg["role"] == "user" else "Assistant"
+                system_content += f"- {role_label}: {ctx_msg['content'][:200]}{'...' if len(ctx_msg['content']) > 200 else ''}\n"
+        
+        messages.append({"role": "system", "content": system_content})
+        
+        # Add current conversation history
+        if conv_id and self._conversations:
+            conv_messages = self._conversations.get_messages(conv_id)
+            for msg in conv_messages:
+                if msg.redacted_content and msg.role in ('user', 'assistant'):
+                    messages.append({
+                        "role": msg.role,
+                        "content": msg.redacted_content,
+                    })
+        
+        # Add new message
+        messages.append({"role": "user", "content": new_message_redacted})
+        
+        return messages
+
+    def generate_title(self, text: str, max_length: int = 50) -> str:
+        """Generate a short title from text using LLM.
+        
+        Uses redacted text to avoid PHI in titles.
+        Falls back to truncation if LLM unavailable.
+        """
+        # Fallback: truncate
+        def truncate(s: str, n: int) -> str:
+            if len(s) <= n:
+                return s
+            return s[:n-3].rsplit(' ', 1)[0] + '...'
+        
+        if not self._llm_client or not self._llm_client.is_available():
+            return truncate(text, max_length)
+        
+        try:
+            response = self._llm_client.chat(
+                messages=[{
+                    "role": "user",
+                    "content": f"Summarize this in 5 words or less, no punctuation, for use as a chat title:\n\n{text[:500]}"
+                }],
+                model="gpt-4o-mini",  # Use cheap/fast model for titles
+            )
+            
+            if response.success and response.text:
+                title = response.text.strip().strip('"').strip("'")
+                return truncate(title, max_length)
+        except Exception:
+            pass
+        
+        return truncate(text, max_length)
+
+    def chat(
+        self,
+        message: str,
+        model: str = "claude-3.5-sonnet",
+        provider: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+    ) -> ChatResult:
+        """
+        End-to-end: redact → LLM → restore.
+        
+        Includes full conversation context:
+        - System prompt explaining token format
+        - Cross-conversation context (last N messages from other chats)
+        - Current conversation history
+        - Auto-saves messages to database
+        - Auto-generates title for new conversations
+        
+        Args:
+            message: User message (may contain PHI)
+            model: Model name (e.g., "claude-3.5-sonnet", "gpt-4o", "llama3.2")
+            provider: Override automatic provider detection
+            conversation_id: ID of conversation (creates new if None)
+        
+        Returns:
+            ChatResult with redacted request, response, and restored response
+        """
+        self._require_unlock()
+
+        # Create conversation if needed
+        conv_id = conversation_id
+        is_new_conversation = False
+        if not conv_id:
+            conv = self.create_conversation(title="New conversation")
+            conv_id = conv.id
+            is_new_conversation = True
+        else:
+            # Switch token store to this conversation
+            self.set_current_conversation(conv_id)
+
+        # Redact user message
+        redaction = self.redact(message)
+        
+        # DEBUG: Log what we're sending to LLM
+        import logging
+        _logger = logging.getLogger(__name__)
+        _logger.info(f"[CHAT DEBUG] Original: {message[:100]}...")
+        _logger.info(f"[CHAT DEBUG] Redacted: {redaction.redacted[:100]}...")
+        _logger.info(f"[CHAT DEBUG] Tokens created: {redaction.tokens_created}")
+
+        # Build full message array with context
+        llm_messages = self._build_llm_messages(conv_id, redaction.redacted)
+        
+        # DEBUG: Log messages being sent
+        _logger.info(f"[CHAT DEBUG] LLM messages count: {len(llm_messages)}")
+        for i, msg in enumerate(llm_messages):
+            _logger.info(f"[CHAT DEBUG] Message {i} ({msg['role']}): {msg['content'][:200]}...")
+
+        # Call LLM
+        if self._llm_client and self._llm_client.is_available(provider):
+            response = self._llm_client.chat(
+                messages=llm_messages,
+                model=model,
+                provider=provider,
+            )
+        elif self._gateway is not None:
+            # Fall back to gateway
+            gw_response = self._gateway.chat(
+                messages=llm_messages,
+                model=model,
+            )
+            response = LLMResponse(
+                success=gw_response.success,
+                text=gw_response.text,
+                model=gw_response.model,
+                provider="gateway",
+                tokens_used=gw_response.tokens_used,
+                latency_ms=gw_response.latency_ms,
+                error=gw_response.error,
+            )
+        else:
+            return ChatResult(
+                request_text=message,
+                redacted_request=redaction.redacted,
+                response_text="",
+                restored_response="",
+                model=model,
+                provider=provider or "unknown",
+                tokens_used=0,
+                latency_ms=0,
+                spans=redaction.spans,
+                conversation_id=conv_id,
+                error="No LLM provider configured. Set API keys or start Ollama.",
+            )
+
+        # Restore response (replace tokens with original PHI)
+        restored = ""
+        if response.success:
+            # DEBUG: Log LLM response before restoration
+            _logger.info(f"[CHAT DEBUG] LLM response (raw): {response.text[:200]}...")
+            
+            restoration = self.restore(response.text, PrivacyMode.RESEARCH)
+            restored = restoration.restored
+            
+            # DEBUG: Log after restoration
+            _logger.info(f"[CHAT DEBUG] After restore: {restored[:200]}...")
+            _logger.info(f"[CHAT DEBUG] Tokens found: {restoration.tokens_found}")
+            _logger.info(f"[CHAT DEBUG] Tokens unknown: {restoration.tokens_unknown}")
+
+        # Save messages to database
+        if self._conversations:
+            # Save user message
+            self._conversations.add_message(
+                conv_id=conv_id,
+                role="user",
+                content=message,
+                redacted_content=redaction.redacted,
+                model=model,
+                provider=response.provider,
+            )
+            
+            # Save assistant response
+            if response.success:
+                self._conversations.add_message(
+                    conv_id=conv_id,
+                    role="assistant",
+                    content=restored,
+                    redacted_content=response.text,
+                    model=response.model,
+                    provider=response.provider,
+                )
+            
+            # Auto-generate title for new conversations
+            if is_new_conversation and response.success:
+                title = self.generate_title(redaction.redacted)
+                self._conversations.update(conv_id, title=title)
+
+        return ChatResult(
+            request_text=message,
+            redacted_request=redaction.redacted,
+            response_text=response.text,
+            restored_response=restored,
+            model=response.model,
+            provider=response.provider,
+            tokens_used=response.tokens_used,
+            latency_ms=response.latency_ms,
+            spans=redaction.spans,
+            conversation_id=conv_id,
+            error=response.error,
+        )
+
+    def get_tokens(self) -> List[dict]:
+        """List all tokens in session (without exposing original PHI)."""
+        self._require_unlock()
+        tokens = []
+        for token in self._store.list_tokens():
+            entry = self._store.get_entry(token)
+            if entry:
+                tokens.append({
+                    "token": entry.token,
+                    "type": entry.entity_type,
+                    # "original" intentionally omitted - PHI protection
+                    # Original PHI only accessible via restore() with mode=RESEARCH
+                    "safe_harbor": entry.safe_harbor_value,
+                })
+        return tokens
+
+    def delete_token(self, token: str) -> bool:
+        """Delete a token (false positive correction)."""
+        self._require_unlock()
+        return self._store.delete(token)
+
+    def get_pending_reviews(self) -> List[dict]:
+        """Get items awaiting human review (without exposing PHI).
+        
+        M2 FIX: ReviewItem now stores token directly, not span with PHI.
+        """
+        return [{
+            "id": r.id,
+            "token": r.token,
+            "type": r.entity_type,
+            "confidence": r.confidence,
+            "reason": r.reason.value,
+            "context_redacted": r.context,
+            "suggested": r.suggested_action,
+        } for r in self._review_queue.get_pending()]
+
+    def approve_review(self, item_id: str) -> bool:
+        """Approve a review item."""
+        success = self._review_queue.approve(item_id)
+        if success and self._audit:
+            self._audit.log(AuditEventType.REVIEW_APPROVED, {"item_id": item_id})
+        return success
+
+    def reject_review(self, item_id: str) -> bool:
+        """Reject a review item."""
+        success = self._review_queue.reject(item_id)
+        if success and self._audit:
+            self._audit.log(AuditEventType.REVIEW_REJECTED, {"item_id": item_id})
+        return success
+
+    def verify_audit_chain(self) -> tuple:
+        """Verify audit log integrity."""
+        self._require_unlock()
+        return self._audit.verify_chain()
+
+    def get_audit_entries(self, limit: int = 100) -> List[dict]:
+        """Get recent audit entries."""
+        self._require_unlock()
+        entries = self._audit.get_entries(limit=limit)
+        return [{
+            "sequence": e.sequence,
+            "event": e.event_type.value,
+            "timestamp": e.timestamp.isoformat(),
+            "data": e.data,
+        } for e in entries]
+
+    # =========================================================================
+    # CONVERSATION MANAGEMENT
+    # =========================================================================
+
+    def create_conversation(self, title: str = "New conversation") -> Conversation:
+        """Create a new conversation."""
+        self._require_unlock()
+        conv = self._conversations.create(title=title)
+        self._current_conversation_id = conv.id
+        
+        # Create token store scoped to this conversation
+        self._store = TokenStore(self._db, self._keys, conv.id)
+        
+        return conv
+
+    def list_conversations(self, limit: int = 50, offset: int = 0) -> List[Conversation]:
+        """List conversations, most recent first."""
+        self._require_unlock()
+        return self._conversations.list(limit=limit, offset=offset)
+
+    def get_conversation(
+        self,
+        conv_id: str,
+        include_messages: bool = True,
+    ) -> Optional[Conversation]:
+        """Get a conversation by ID."""
+        self._require_unlock()
+        return self._conversations.get(conv_id, include_messages=include_messages)
+
+    def update_conversation(self, conv_id: str, title: str) -> bool:
+        """Update conversation title."""
+        self._require_unlock()
+        return self._conversations.update(conv_id, title=title)
+
+    def delete_conversation(self, conv_id: str) -> bool:
+        """Delete a conversation and its messages and tokens."""
+        self._require_unlock()
+        
+        # Delete tokens associated with this conversation
+        self._db.execute("DELETE FROM tokens WHERE session_id = ?", (conv_id,))
+        self._db.conn.commit()
+        
+        # Delete the conversation (messages deleted via CASCADE)
+        return self._conversations.delete(conv_id)
+
+    def set_current_conversation(self, conv_id: str) -> bool:
+        """Switch to an existing conversation (for token scoping)."""
+        self._require_unlock()
+        
+        conv = self._conversations.get(conv_id, include_messages=False)
+        if not conv:
+            return False
+        
+        self._current_conversation_id = conv_id
+        self._store = TokenStore(self._db, self._keys, conv_id)
+        return True
+
+    def add_message(
+        self,
+        conv_id: str,
+        role: str,
+        content: str,
+        redacted_content: Optional[str] = None,
+        model: Optional[str] = None,
+        provider: Optional[str] = None,
+    ) -> Message:
+        """Add a message to a conversation."""
+        self._require_unlock()
+        return self._conversations.add_message(
+            conv_id=conv_id,
+            role=role,
+            content=content,
+            redacted_content=redacted_content,
+            model=model,
+            provider=provider,
+        )
+
+    def delete_message(self, msg_id: str) -> bool:
+        """Delete a specific message."""
+        self._require_unlock()
+        return self._conversations.delete_message(msg_id)
+
+    def close(self):
+        """Clean shutdown with key destruction."""
+        if self._keys:
+            self._keys.destroy()
+            self._keys = None
+        if self._gateway:
+            self._gateway.close()
+        if self._db:
+            self._db.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()

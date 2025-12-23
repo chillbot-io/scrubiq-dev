@@ -1,0 +1,252 @@
+/**
+ * API client for Chief Resident FastAPI backend.
+ * 
+ * In development: Vite proxies /api/* to localhost:8741
+ * In production (desktop): Direct calls to localhost:8741
+ */
+
+const API_BASE = '/api';
+
+// Types matching FastAPI schemas
+export interface StatusResponse {
+  initialized: boolean;
+  unlocked: boolean;
+  timeout_remaining: number | null;
+  tokens_count: number;
+  review_pending: number;
+  models_ready: boolean;
+  models_loading: boolean;
+  // Vault status for UI messaging
+  is_new_vault: boolean;
+  vault_needs_upgrade: boolean;
+}
+
+export interface RedactResponse {
+  redacted_text: string;
+  spans: SpanInfo[];
+  tokens_created: string[];
+  needs_review: ReviewInfo[];
+  processing_time_ms: number;
+}
+
+export interface SpanInfo {
+  start: number;
+  end: number;
+  entity_type: string;
+  confidence: number;
+  detector: string;
+  token: string | null;
+}
+
+export interface ReviewInfo {
+  id: string;
+  token: string;
+  type: string;
+  confidence: number;
+  reason: string;
+  context_redacted: string;
+  suggested: string;
+}
+
+export interface RestoreResponse {
+  restored_text: string;
+  tokens_restored: string[];
+  unknown_tokens: string[];
+}
+
+export interface TokenInfo {
+  token: string;
+  type: string;
+  safe_harbor: string;
+}
+
+export interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  redacted_content?: string;
+  spans?: SpanInfo[];
+  timestamp: Date;
+}
+
+// API Error
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const url = `${API_BASE}${endpoint}`;
+  
+  const response = await fetch(url, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+    ...options,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+    throw new ApiError(response.status, error.detail || `HTTP ${response.status}`);
+  }
+
+  return response.json();
+}
+
+// Auth
+export async function getStatus(): Promise<StatusResponse> {
+  return request('/status');
+}
+
+export async function unlock(pin: string): Promise<{ success: boolean; error?: string }> {
+  return request('/unlock', {
+    method: 'POST',
+    body: JSON.stringify({ pin }),
+  });
+}
+
+export async function lock(): Promise<{ success: boolean }> {
+  return request('/lock', { method: 'POST' });
+}
+
+// Core
+export async function redact(text: string): Promise<RedactResponse> {
+  return request('/redact', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  });
+}
+
+export async function restore(
+  text: string,
+  mode: 'redacted' | 'safe_harbor' | 'research' = 'research'
+): Promise<RestoreResponse> {
+  return request('/restore', {
+    method: 'POST',
+    body: JSON.stringify({ text, mode }),
+  });
+}
+
+// Chat (full flow: redact → LLM → restore)
+export interface ChatRequest {
+  text: string;
+  model?: string;
+  provider?: string;
+  conversation_id?: string;
+}
+
+export interface ChatResponse {
+  user_redacted: string;
+  assistant_redacted: string;
+  assistant_restored: string;
+  model: string;
+  provider: string;
+  tokens_used: number;
+  latency_ms: number;
+  spans: SpanInfo[];
+  conversation_id: string | null;
+  error: string | null;
+}
+
+export async function chat(
+  text: string,
+  model: string = 'claude-3.5-sonnet',
+  provider?: string,
+  conversationId?: string
+): Promise<ChatResponse> {
+  return request('/chat', {
+    method: 'POST',
+    body: JSON.stringify({ 
+      text, 
+      model, 
+      provider,
+      conversation_id: conversationId,
+    }),
+  });
+}
+
+// Conversations
+export interface Conversation {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: MessageResponse[];
+}
+
+export interface MessageResponse {
+  id: string;
+  conversation_id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  redacted_content: string | null;
+  model: string | null;
+  provider: string | null;
+  created_at: string;
+}
+
+export async function getConversations(limit: number = 50): Promise<Conversation[]> {
+  return request(`/conversations?limit=${limit}`);
+}
+
+export async function createConversation(title?: string): Promise<Conversation> {
+  return request('/conversations', {
+    method: 'POST',
+    body: JSON.stringify({ title: title || 'New conversation' }),
+  });
+}
+
+export async function getConversation(id: string): Promise<ConversationDetail> {
+  return request(`/conversations/${id}`);
+}
+
+export async function updateConversation(id: string, title: string): Promise<Conversation> {
+  return request(`/conversations/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title }),
+  });
+}
+
+export async function deleteConversation(id: string): Promise<{ success: boolean }> {
+  return request(`/conversations/${id}`, { method: 'DELETE' });
+}
+
+// Providers
+export interface ProvidersResponse {
+  available: string[];
+  models: Record<string, string[]>;
+}
+
+export async function getProviders(): Promise<ProvidersResponse> {
+  return request('/providers');
+}
+
+// Tokens
+export async function getTokens(): Promise<TokenInfo[]> {
+  return request('/tokens');
+}
+
+export async function deleteToken(token: string): Promise<{ success: boolean }> {
+  const encoded = encodeURIComponent(token);
+  return request(`/tokens/${encoded}`, { method: 'DELETE' });
+}
+
+// Health check
+export async function healthCheck(): Promise<boolean> {
+  try {
+    await request('/health');
+    return true;
+  } catch {
+    return false;
+  }
+}

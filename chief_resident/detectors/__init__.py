@@ -1,0 +1,33 @@
+"""PHI/PII detection modules."""
+
+__all__ = [
+    "detect_all",
+    "ChecksumDetector",
+    "PatternDetector",
+    "PHIBertDetector",
+    "PIIBertDetector",
+    "DictionaryDetector",
+]
+
+
+def __getattr__(name):
+    """Lazy import."""
+    if name == "detect_all":
+        from .orchestrator import detect_all
+        return detect_all
+    elif name == "ChecksumDetector":
+        from .checksum import ChecksumDetector
+        return ChecksumDetector
+    elif name == "PatternDetector":
+        from .patterns import PatternDetector
+        return PatternDetector
+    elif name == "PHIBertDetector":
+        from .ml import PHIBertDetector
+        return PHIBertDetector
+    elif name == "PIIBertDetector":
+        from .ml import PIIBertDetector
+        return PIIBertDetector
+    elif name == "DictionaryDetector":
+        from .dictionaries import DictionaryDetector
+        return DictionaryDetector
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

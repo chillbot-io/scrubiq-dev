@@ -1,0 +1,5 @@
+to do:
+
+model load fix - once we're logged in then download
+system prompts
+show my chat once I've sent it

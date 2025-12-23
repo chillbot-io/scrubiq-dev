@@ -1,0 +1,89 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chief-resident"
+version = "2.6.0"
+description = "PHI/PII Detection & Redaction Pipeline for Healthcare AI"
+readme = "README.md"
+license = {text = "Proprietary"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Privplay"}
+]
+keywords = ["phi", "pii", "hipaa", "healthcare", "privacy", "redaction", "nlp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Healthcare Industry",
+    "License :: Other/Proprietary License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Security",
+]
+
+dependencies = [
+    "fastapi>=0.100.0",
+    "pydantic>=2.0.0",
+    "uvicorn>=0.23.0",
+    "cryptography>=41.0.0",
+    "httpx>=0.24.0",
+]
+
+[project.optional-dependencies]
+security = [
+    "slowapi>=0.1.9",           # Rate limiting
+    "sqlcipher3-binary>=0.5.0", # Database encryption
+]
+coref = [
+    "fastcoref>=0.2.0",
+]
+ml = [
+    "transformers>=4.30.0",
+    "torch>=2.0.0",
+    "accelerate>=0.20.0",
+]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "pytest-asyncio>=0.21.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
+]
+all = [
+    "chief-resident[security,coref,ml,dev]",
+]
+
+[project.scripts]
+chief-resident = "chief_resident.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/privplay/chief-resident"
+Documentation = "https://docs.privplay.com/chief-resident"
+Repository = "https://github.com/privplay/chief-resident"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["chief_resident*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
+ignore = ["E501"]  # Line length handled separately
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

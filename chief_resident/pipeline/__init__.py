@@ -1,0 +1,36 @@
+"""Processing pipeline stages."""
+
+__all__ = [
+    "normalize_text",
+    "merge_spans",
+    "resolve_coreferences",
+    "apply_safe_harbor",
+    "tokenize",
+    "restore",
+    "apply_allowlist",
+]
+
+def __getattr__(name):
+    """Lazy import to avoid circular dependencies."""
+    if name == "normalize_text":
+        from .normalizer import normalize_text
+        return normalize_text
+    elif name == "merge_spans":
+        from .merger import merge_spans
+        return merge_spans
+    elif name == "resolve_coreferences":
+        from .coref import resolve_coreferences
+        return resolve_coreferences
+    elif name == "apply_safe_harbor":
+        from .safe_harbor import apply_safe_harbor
+        return apply_safe_harbor
+    elif name == "tokenize":
+        from .tokenizer import tokenize
+        return tokenize
+    elif name == "restore":
+        from .restorer import restore
+        return restore
+    elif name == "apply_allowlist":
+        from .allowlist import apply_allowlist
+        return apply_allowlist
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
