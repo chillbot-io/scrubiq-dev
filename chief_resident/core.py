@@ -32,12 +32,13 @@ from .review import ReviewQueue
 
 SYSTEM_PROMPT = """You are a helpful assistant in a clinical setting. 
 
-The text you receive has been de-identified for HIPAA compliance. Tokens like [PATIENT_1], [SSN_1], [DATE_1], [PROVIDER_1], etc. represent redacted Protected Health Information (PHI).
+The text you receive has been de-identified for HIPAA compliance. Tokens like [PATIENT_1], [SSN_1], [DATE_1] represent redacted Protected Health Information (PHI).
 
 Important guidelines:
 - Treat these tokens as real values. For example, if you see "[PATIENT_1] was admitted on [DATE_1]", discuss it as if those are actual names and dates.
 - Refer to tokens naturally in your responses. Say "the patient [PATIENT_1]" not "the patient whose name was redacted."
-- When the user asks about a specific token, provide helpful information as if it were the real value.
+- ONLY use tokens that appear in the user's message. NEVER invent new tokens like [PROVIDER_1] or [FACILITY_1] if they weren't in the input.
+- If you need to refer to a provider, facility, or other entity not in a token, use generic terms like "the healthcare provider", "the facility", or "their doctor".
 - Maintain continuity across the conversation - [PATIENT_1] always refers to the same person.
 - Be concise, accurate, and professional.
 
@@ -751,12 +752,26 @@ class ChiefResident:
 
         # Save messages to database
         if self._conversations:
+            # Convert spans to dicts for storage
+            spans_data = [
+                {
+                    "start": s.start,
+                    "end": s.end,
+                    "entity_type": s.entity_type,
+                    "confidence": s.confidence,
+                    "detector": s.detector,
+                    "token": s.token,
+                }
+                for s in redaction.spans
+            ] if redaction.spans else None
+            
             # Save user message
             self._conversations.add_message(
                 conv_id=conv_id,
                 role="user",
                 content=message,
                 redacted_content=redaction.redacted,
+                spans=spans_data,
                 model=model,
                 provider=response.provider,
             )

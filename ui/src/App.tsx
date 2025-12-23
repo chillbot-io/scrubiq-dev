@@ -1,10 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
-import { getStatus, getConversation, StatusResponse } from './api';
+import { getStatus, getConversation, getGreeting, StatusResponse } from './api';
 import VaultScreen from './components/VaultScreen';
 import Sidebar from './components/Sidebar';
 import ChatArea from './components/ChatArea';
 import RedactionPanel from './components/RedactionPanel';
 import { Message, SpanInfo } from './api';
+
+// Default greeting if API call fails
+const DEFAULT_GREETING = "Welcome! How can I help you today?";
+
+// Get today's date string for caching
+function getTodayString(): string {
+  return new Date().toISOString().split('T')[0];
+}
 
 export default function App() {
   // Auth state
@@ -16,6 +24,13 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [privacyMode, setPrivacyMode] = useState(true);
+  
+  // Dark mode state
+  const [darkMode, setDarkMode] = useState(() => {
+    // Check localStorage first, default to dark
+    const stored = localStorage.getItem('chief-resident-theme');
+    return stored ? stored === 'dark' : true;
+  });
 
   // Provider state
   const [provider, setProvider] = useState('openai');
@@ -30,10 +45,26 @@ export default function App() {
   const [conversationTitle, setConversationTitle] = useState('New conversation');
   const [conversationId, setConversationId] = useState<string | null>(null);
 
+  // Greeting state
+  const [greeting, setGreeting] = useState(DEFAULT_GREETING);
+
+  // Apply theme on mount and change
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+    localStorage.setItem('chief-resident-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
   // Check status on mount
   useEffect(() => {
     checkStatus();
   }, []);
+
+  // Fetch greeting on unlock
+  useEffect(() => {
+    if (isUnlocked) {
+      fetchGreeting();
+    }
+  }, [isUnlocked]);
 
   // Poll for model ready status after unlock
   useEffect(() => {
@@ -75,6 +106,41 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function fetchGreeting() {
+    // Check localStorage for cached greeting
+    const cacheKey = 'chief-resident-greeting';
+    const cacheDateKey = 'chief-resident-greeting-date';
+    const cachedDate = localStorage.getItem(cacheDateKey);
+    const today = getTodayString();
+
+    // Use cached greeting if it's from today
+    if (cachedDate === today) {
+      const cachedGreeting = localStorage.getItem(cacheKey);
+      if (cachedGreeting) {
+        setGreeting(cachedGreeting);
+        return;
+      }
+    }
+
+    // Fetch new greeting from API
+    try {
+      const response = await getGreeting();
+      if (response.greeting) {
+        setGreeting(response.greeting);
+        localStorage.setItem(cacheKey, response.greeting);
+        localStorage.setItem(cacheDateKey, today);
+      }
+    } catch (err) {
+      console.error('Failed to fetch greeting:', err);
+      // Use default greeting on failure
+      setGreeting(DEFAULT_GREETING);
+    }
+  }
+
+  function handleThemeToggle() {
+    setDarkMode(prev => !prev);
   }
 
   function handleUnlock() {
@@ -128,25 +194,57 @@ export default function App() {
   }
 
   async function handleSelectConversation(id: string) {
+    console.log('[DEBUG] handleSelectConversation called with id:', id);
     try {
       const conv = await getConversation(id);
+      console.log('[DEBUG] getConversation returned:', conv);
+      
+      if (!conv) {
+        console.error('[DEBUG] getConversation returned null/undefined');
+        return;
+      }
+      
       setConversationId(conv.id);
       setConversationTitle(conv.title);
       
+      // Collect all spans from messages
+      const allSpans: SpanInfo[] = [];
+      
+      // Handle case where messages might be null/undefined
+      const messages = conv.messages || [];
+      console.log('[DEBUG] Messages count:', messages.length);
+      
       // Convert API messages to UI messages
-      const loadedMessages: Message[] = conv.messages.map((m) => ({
-        id: m.id,
-        role: m.role as 'user' | 'assistant',
-        content: m.content,
-        redacted_content: m.redacted_content || undefined,
-        timestamp: new Date(m.created_at),
-      }));
+      const loadedMessages: Message[] = messages.map((m) => {
+        // Add spans from this message to the collection
+        if (m.spans && m.spans.length > 0) {
+          allSpans.push(...m.spans);
+        }
+        
+        return {
+          id: m.id,
+          role: m.role as 'user' | 'assistant',
+          content: m.content,
+          redacted_content: m.redacted_content || undefined,
+          spans: m.spans || undefined,
+          timestamp: new Date(m.created_at),
+        };
+      });
+      
+      console.log('[DEBUG] Setting messages:', loadedMessages.length);
       setMessages(loadedMessages);
       
-      // Clear spans for loaded conversation (we don't store spans per message yet)
-      setCurrentSpans([]);
+      // Set spans for redaction panel
+      setCurrentSpans(allSpans);
     } catch (err) {
-      console.error('Failed to load conversation:', err);
+      console.error('[DEBUG] Failed to load conversation:', err);
+    }
+  }
+
+  function handleDeleteConversation(deletedId: string) {
+    // If we deleted the current conversation, start a new chat
+    if (conversationId === deletedId) {
+      handleNewChat();
     }
   }
 
@@ -190,6 +288,7 @@ export default function App() {
         onLock={handleLock}
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
+        onDeleteConversation={handleDeleteConversation}
         currentConversationId={conversationId}
         redactionCount={currentSpans.length}
       />
@@ -206,6 +305,9 @@ export default function App() {
         provider={provider}
         onProviderChange={setProvider}
         modelsReady={modelsReady}
+        darkMode={darkMode}
+        onThemeToggle={handleThemeToggle}
+        greeting={greeting}
       />
 
       <RedactionPanel

@@ -4,11 +4,12 @@ Stores chat conversations with their messages in SQLite.
 Tokens are scoped to conversation_id for proper isolation.
 """
 
+import json
 import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Any
 
 from .database import Database
 
@@ -24,6 +25,7 @@ class Message:
     role: str  # 'user', 'assistant', 'system'
     content: str
     redacted_content: Optional[str] = None
+    spans: Optional[List[dict]] = None  # Span info for redaction panel
     model: Optional[str] = None
     provider: Optional[str] = None
     created_at: datetime = field(default_factory=datetime.utcnow)
@@ -167,6 +169,7 @@ class ConversationStore:
         role: str,
         content: str,
         redacted_content: Optional[str] = None,
+        spans: Optional[List[dict]] = None,
         model: Optional[str] = None,
         provider: Optional[str] = None,
     ) -> Message:
@@ -174,12 +177,15 @@ class ConversationStore:
         msg_id = str(uuid.uuid4())
         now = datetime.utcnow().isoformat()
         
+        # Serialize spans to JSON
+        spans_json = json.dumps(spans) if spans else None
+        
         with self._db.transaction():
             self._db.conn.execute("""
                 INSERT INTO messages 
-                    (id, conversation_id, role, content, redacted_content, model, provider, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (msg_id, conv_id, role, content, redacted_content, model, provider, now))
+                    (id, conversation_id, role, content, redacted_content, spans_json, model, provider, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (msg_id, conv_id, role, content, redacted_content, spans_json, model, provider, now))
             
             # Update conversation timestamp
             self._db.conn.execute("""
@@ -192,6 +198,7 @@ class ConversationStore:
             role=role,
             content=content,
             redacted_content=redacted_content,
+            spans=spans,
             model=model,
             provider=provider,
             created_at=datetime.fromisoformat(now),
@@ -205,7 +212,7 @@ class ConversationStore:
         """Get messages for a conversation, oldest first."""
         if limit:
             rows = self._db.fetchall("""
-                SELECT id, conversation_id, role, content, redacted_content, 
+                SELECT id, conversation_id, role, content, redacted_content, spans_json,
                        model, provider, created_at
                 FROM messages
                 WHERE conversation_id = ?
@@ -214,26 +221,36 @@ class ConversationStore:
             """, (conv_id, limit))
         else:
             rows = self._db.fetchall("""
-                SELECT id, conversation_id, role, content, redacted_content,
+                SELECT id, conversation_id, role, content, redacted_content, spans_json,
                        model, provider, created_at
                 FROM messages
                 WHERE conversation_id = ?
                 ORDER BY created_at ASC
             """, (conv_id,))
         
-        return [
-            Message(
+        messages = []
+        for row in rows:
+            # Parse spans from JSON
+            spans = None
+            if row["spans_json"]:
+                try:
+                    spans = json.loads(row["spans_json"])
+                except json.JSONDecodeError:
+                    logger.warning(f"Failed to parse spans_json for message {row['id']}")
+            
+            messages.append(Message(
                 id=row["id"],
                 conversation_id=row["conversation_id"],
                 role=row["role"],
                 content=row["content"],
                 redacted_content=row["redacted_content"],
+                spans=spans,
                 model=row["model"],
                 provider=row["provider"],
                 created_at=datetime.fromisoformat(row["created_at"]),
-            )
-            for row in rows
-        ]
+            ))
+        
+        return messages
 
     def delete_message(self, msg_id: str) -> bool:
         """Delete a specific message."""

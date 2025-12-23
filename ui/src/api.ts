@@ -32,6 +32,7 @@ export interface RedactResponse {
 export interface SpanInfo {
   start: number;
   end: number;
+  text: string;
   entity_type: string;
   confidence: number;
   detector: string;
@@ -190,6 +191,7 @@ export interface MessageResponse {
   role: 'user' | 'assistant' | 'system';
   content: string;
   redacted_content: string | null;
+  spans: SpanInfo[] | null;
   model: string | null;
   provider: string | null;
   created_at: string;
@@ -249,4 +251,14 @@ export async function healthCheck(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// Greeting
+export interface GreetingResponse {
+  greeting: string;
+  cached: boolean;
+}
+
+export async function getGreeting(): Promise<GreetingResponse> {
+  return request('/greeting');
 }

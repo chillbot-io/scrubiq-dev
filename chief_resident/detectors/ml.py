@@ -180,6 +180,13 @@ class MLDetector(BaseDetector):
             end = r["end"]
             confidence = float(r["score"])
             
+            # CRITICAL: Expand to word boundaries to prevent partial PHI leaks
+            # e.g., "J[NAME_1]rner" instead of "[NAME_1]"
+            while start > 0 and not text[start - 1].isspace():
+                start -= 1
+            while end < len(text) and not text[end].isspace():
+                end += 1
+            
             # Extract text from original (pipeline may have subword artifacts)
             span_text = text[start:end]
             

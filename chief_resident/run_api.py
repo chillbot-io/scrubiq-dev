@@ -3,19 +3,15 @@
 
 import uvicorn
 
-from api.config import get_settings
-
 
 def main():
     """Start the API server."""
-    settings = get_settings()
-    
     uvicorn.run(
-        "api.main:app",
-        host=settings.host,
-        port=settings.port,
-        reload=settings.debug,
-        log_level=settings.log_level.lower(),
+        "chief_resident.api.app:app",
+        host="127.0.0.1",
+        port=8741,
+        reload=True,
+        log_level="info",
     )
 
 

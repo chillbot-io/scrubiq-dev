@@ -81,7 +81,7 @@ export default function RedactionPanel({
               </div>
               <div className="redaction-original">
                 {/* Privacy mode: hide original. Research mode: show it */}
-                {privacyMode ? '••••••••' : '(visible in Research Mode)'}
+                {privacyMode ? '••••••••' : (span.text || '(no text)')}
               </div>
               <div className="redaction-token">
                 <span className="redaction-arrow">→</span>

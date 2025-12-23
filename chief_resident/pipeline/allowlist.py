@@ -6,6 +6,37 @@ from typing import List
 from ..types import Span
 
 
+# Common English words that are never PHI
+# (Stopwords that ML sometimes misclassifies as NAME entities)
+COMMON_WORDS = frozenset([
+    # Articles/conjunctions/prepositions
+    "if", "the", "a", "an", "and", "or", "but", "so", "as", "at", "by",
+    "for", "in", "of", "on", "to", "with", "from", "into", "onto", "upon",
+    # Pronouns (these should be handled by coref, not detected as names)
+    "i", "me", "my", "mine", "myself",
+    "you", "your", "yours", "yourself",
+    "he", "him", "his", "himself",
+    "she", "her", "hers", "herself",
+    "it", "its", "itself",
+    "we", "us", "our", "ours", "ourselves",
+    "they", "them", "their", "theirs", "themselves",
+    # Common verbs/auxiliaries
+    "is", "are", "was", "were", "be", "been", "being",
+    "have", "has", "had", "do", "does", "did",
+    "will", "would", "could", "should", "may", "might", "must",
+    "can", "shall",
+    # Common adverbs
+    "not", "no", "yes", "very", "also", "just", "only", "even",
+    "still", "already", "always", "never", "often", "sometimes",
+    # Question words
+    "who", "what", "where", "when", "why", "how", "which",
+    # Demonstratives
+    "this", "that", "these", "those",
+    # Other common words
+    "all", "any", "some", "none", "each", "every", "both", "few", "many",
+    "more", "most", "other", "another", "such", "same", "different",
+])
+
 # Safe allowlist - always suppress (confidence = 0)
 SAFE_ALLOWLIST = frozenset([
     # Relative dates
@@ -279,6 +310,10 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
         # Safe allowlist - always suppress
         if text_lower in SAFE_ALLOWLIST:
             continue  # Don't add to result
+
+        # Common words - suppress if detected as NAME type
+        if text_lower in COMMON_WORDS and span.entity_type.startswith("NAME"):
+            continue  # Don't add to result - "if" is not a name
 
         # Drug names - fully suppress with medication context
         if text_lower in DRUG_NAMES:

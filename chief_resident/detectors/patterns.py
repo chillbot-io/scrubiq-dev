@@ -101,6 +101,10 @@ add_pattern(rf'(?:the\s+)?patient,\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}}),', 'NAME_
 add_pattern(rf'(?i:Dr\.?|Doctor|Physician)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.92, 1)
 add_pattern(rf'(?i:Nurse|NP|PA|RN)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,1}})', 'NAME_PROVIDER', 0.85, 1)
 
+# Provider with label - catches "Provider: Emily K. Sanderson, MD"
+add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)[:\s]+({_NAME}(?:[ \t]+{_INITIAL})?(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.94, 1)
+add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_INITIAL})?(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.94, 1)
+
 # Patient patterns - Mr/Mrs/Ms/Miss indicate patient (non-provider) in clinical context
 add_pattern(rf'(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1)
 

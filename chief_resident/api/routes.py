@@ -50,11 +50,10 @@ class RedactRequest(BaseModel):
 
 
 class SpanInfo(BaseModel):
-    """Span detection info - NO PHI exposed."""
+    """Span detection info."""
     start: int = Field(..., ge=0)
     end: int = Field(..., ge=0)
-    # NOTE: 'text' field intentionally omitted - would expose PHI
-    # Client can derive redacted placeholder from start/end position
+    text: str  # Original text - needed for Research Mode display
     entity_type: str
     confidence: float = Field(..., ge=0.0, le=1.0)
     detector: str
@@ -222,7 +221,7 @@ def redact(req: RedactRequest, cr: ChiefResident = Depends(get_chief_resident)):
         spans=[SpanInfo(
             start=s.start,
             end=s.end,
-            # text intentionally omitted - PHI protection
+            text=s.text,
             entity_type=s.entity_type,
             confidence=s.confidence,
             detector=s.detector,
@@ -288,6 +287,7 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
         SpanInfo(
             start=s.start,
             end=s.end,
+            text=s.text,
             entity_type=s.entity_type,
             confidence=s.confidence,
             detector=s.detector,
@@ -354,7 +354,7 @@ async def upload(
         spans=[SpanInfo(
             start=s.start,
             end=s.end,
-            # text intentionally omitted - PHI protection
+            text=s.text,
             entity_type=s.entity_type,
             confidence=s.confidence,
             detector=s.detector,
@@ -489,6 +489,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     redacted_content: Optional[str] = None
+    spans: Optional[List[SpanInfo]] = None
     model: Optional[str] = None
     provider: Optional[str] = None
     created_at: str
@@ -567,6 +568,23 @@ def get_conversation(
     if not conv:
         raise HTTPException(404, "Conversation not found")
     
+    # Convert spans dicts to SpanInfo objects
+    def convert_spans(spans_list):
+        if not spans_list:
+            return None
+        return [
+            SpanInfo(
+                start=s.get("start", 0),
+                end=s.get("end", 0),
+                text=s.get("text", ""),
+                entity_type=s.get("entity_type", "UNKNOWN"),
+                confidence=s.get("confidence", 0.0),
+                detector=s.get("detector", "unknown"),
+                token=s.get("token"),
+            )
+            for s in spans_list
+        ]
+    
     return ConversationDetailResponse(
         id=conv.id,
         title=conv.title,
@@ -580,6 +598,7 @@ def get_conversation(
                 role=m.role,
                 content=m.content,
                 redacted_content=m.redacted_content,
+                spans=convert_spans(m.spans),
                 model=m.model,
                 provider=m.provider,
                 created_at=m.created_at.isoformat(),
@@ -680,3 +699,86 @@ def delete_message(
         raise HTTPException(404, "Message not found")
     
     return {"success": True}
+
+
+# =============================================================================
+# GREETING
+# =============================================================================
+
+class GreetingResponse(BaseModel):
+    greeting: str
+    cached: bool = False
+
+
+# Cache for daily greeting
+_greeting_cache: dict = {"date": None, "greeting": None}
+
+
+@router.get("/greeting", response_model=GreetingResponse)
+def get_greeting(cr: ChiefResident = Depends(get_chief_resident)):
+    """
+    Get a friendly greeting for the empty state.
+    
+    Uses LLM to generate a fresh greeting once per day, cached thereafter.
+    Falls back to a default greeting if LLM is unavailable.
+    """
+    from datetime import date
+    
+    today = date.today().isoformat()
+    
+    # Check cache
+    if _greeting_cache["date"] == today and _greeting_cache["greeting"]:
+        return GreetingResponse(greeting=_greeting_cache["greeting"], cached=True)
+    
+    # Default greetings to use if LLM fails
+    default_greetings = [
+        "Welcome! How can I help you today?",
+        "Ready to assist with your clinical documentation.",
+        "Let's work on something together.",
+        "How can I help with your patient care today?",
+        "Ready when you are. Your PHI stays protected.",
+    ]
+    
+    # Try to generate with LLM
+    if cr.is_unlocked and cr.has_llm:
+        try:
+            from ..llm_client import MultiLLMClient
+            
+            prompt = """Generate a single warm, professional greeting for a healthcare AI assistant. 
+The greeting should:
+- Be friendly but professional
+- Be 5-15 words
+- Not include a name (user hasn't set one yet)
+- Not include "I'm an AI" or similar
+- Transition naturally to getting work done
+
+Examples of good greetings:
+- "Good to see you! What are we working on today?"
+- "Ready to help with your clinical notes."
+- "Let's tackle something together. What's on your mind?"
+
+Respond with ONLY the greeting, no quotes or explanation."""
+
+            response = cr._llm_client.chat(
+                messages=[{"role": "user", "content": prompt}],
+                model="gpt-4o-mini",  # Use cheap/fast model
+            )
+            
+            if response.success and response.text:
+                greeting = response.text.strip().strip('"').strip("'")
+                # Validate it's reasonable length
+                if 5 <= len(greeting) <= 100:
+                    _greeting_cache["date"] = today
+                    _greeting_cache["greeting"] = greeting
+                    return GreetingResponse(greeting=greeting, cached=False)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to generate greeting: {e}")
+    
+    # Fallback to random default
+    import random
+    greeting = random.choice(default_greetings)
+    _greeting_cache["date"] = today
+    _greeting_cache["greeting"] = greeting
+    
+    return GreetingResponse(greeting=greeting, cached=False)

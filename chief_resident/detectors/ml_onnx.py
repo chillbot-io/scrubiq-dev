@@ -258,7 +258,19 @@ class ONNXDetector(BaseDetector):
         entity_type: str,
         confidence: float,
     ) -> Span:
-        """Create a Span with canonical entity type."""
+        """Create a Span with canonical entity type.
+        
+        Expands span to word boundaries to prevent partial PHI leaks
+        like "J[NAME_1]rner" instead of "[NAME_1]".
+        """
+        # Expand start to beginning of word
+        while start > 0 and not text[start - 1].isspace():
+            start -= 1
+        
+        # Expand end to end of word
+        while end < len(text) and not text[end].isspace():
+            end += 1
+        
         # Map to canonical type
         canonical_type = self.label_map.get(entity_type, entity_type)
         canonical_type = self.label_map.get(f"B-{entity_type}", canonical_type)
