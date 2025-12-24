@@ -48,32 +48,6 @@ function ArrowDownIcon() {
   );
 }
 
-// Sun icon for light mode
-function SunIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="12" cy="12" r="5"/>
-      <line x1="12" y1="1" x2="12" y2="3"/>
-      <line x1="12" y1="21" x2="12" y2="23"/>
-      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-      <line x1="1" y1="12" x2="3" y2="12"/>
-      <line x1="21" y1="12" x2="23" y2="12"/>
-      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-    </svg>
-  );
-}
-
-// Moon icon for dark mode
-function MoonIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-    </svg>
-  );
-}
-
 interface ChatAreaProps {
   messages: Message[];
   privacyMode: boolean;
@@ -104,8 +78,6 @@ export default function ChatArea({
   provider,
   onProviderChange,
   modelsReady,
-  darkMode,
-  onThemeToggle,
   greeting,
 }: ChatAreaProps) {
   const [input, setInput] = useState('');
@@ -195,8 +167,6 @@ export default function ChatArea({
         role: 'user',
         content: userText,
         redacted_content: result.user_redacted,
-        // FIX: Store normalized content for proper span alignment
-        // Spans are detected on normalized text, must use this for slicing
         normalized_content: result.user_normalized,
         spans: result.spans || [],
         timestamp: new Date(),
@@ -240,7 +210,7 @@ export default function ChatArea({
     }
   }
 
-  function handleKeyDown(e: React.KeyboardEvent) {
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
@@ -248,7 +218,6 @@ export default function ChatArea({
   }
 
   async function copyToClipboard(message: Message) {
-    // In privacy mode, copy redacted content; otherwise copy original
     const textToCopy = privacyMode 
       ? (message.redacted_content || message.content)
       : message.content;
@@ -284,9 +253,7 @@ export default function ChatArea({
       return message.content;
     }
 
-    // FIX: Use normalized_content for span slicing
-    // Spans are detected on normalized text, so positions are relative to normalized text
-    // Fall back to content if normalized_content isn't available (backward compat)
+    // Use normalized_content for span slicing
     const content = message.normalized_content || message.content;
     const spans = [...message.spans].sort((a, b) => a.start - b.start);
     const parts: React.ReactNode[] = [];
@@ -298,11 +265,8 @@ export default function ChatArea({
         parts.push(content.slice(lastEnd, span.start));
       }
 
-      // The redacted span - use span.text from backend (already correctly sliced)
-      // This is more reliable than slicing content ourselves
+      // The redacted span
       const originalText = span.text || content.slice(span.start, span.end);
-      // Privacy mode: show token (e.g., [PATIENT_1]) - preserves context
-      // Research mode: show original PHI with highlighting
       const tokenDisplay = span.token || `[${span.entity_type}]`;
 
       parts.push(
@@ -328,18 +292,7 @@ export default function ChatArea({
     return parts;
   }
 
-  // Small shield for waiting indicator
-  function WaitingIndicator() {
-    return (
-      <div className="waiting-indicator">
-        <div className="shield-pulse small">
-          <ShieldIcon />
-        </div>
-      </div>
-    );
-  }
-
-  // Loading indicator with text (always on assistant/left side)
+  // Loading indicator with text
   function LoadingIndicator({ text }: { text: string }) {
     return (
       <div className="loading-state">
@@ -369,14 +322,6 @@ export default function ChatArea({
               <option key={id} value={id}>{p.name}</option>
             ))}
           </select>
-
-          <button 
-            className="theme-toggle" 
-            onClick={onThemeToggle}
-            title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            {darkMode ? <SunIcon /> : <MoonIcon />}
-          </button>
 
           <div className="privacy-toggle">
             <span className="toggle-label">Privacy</span>
@@ -433,7 +378,7 @@ export default function ChatArea({
           </div>
         ))}
 
-        {/* All loading stages: show on assistant side (left) with shield */}
+        {/* Loading state */}
         {isProcessing && (
           <div className="message assistant">
             <div className="message-content">
@@ -461,7 +406,7 @@ export default function ChatArea({
             <textarea
               ref={textareaRef}
               className="chat-input"
-              placeholder="Type a message..."
+              placeholder="Enter clinical notes or ask a question..."
               rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}

@@ -87,6 +87,12 @@ add_pattern(rf'(?i:RE|Re|Regarding)[:\s]+({_NAME},\s*{_NAME}(?:[ \t]+{_NAME}){{0
 # Single labeled name: "Patient: John" - requires explicit label
 add_pattern(rf'(?i:Patient)[:\s]+({_NAME})\b', 'NAME_PATIENT', 0.75, 1)
 
+# Patient names with initials: "Patient: A. Whitaker", "Patient: A. B. Smith"
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt)[:\s]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt)[:\s]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
+# Patient names with middle initial: "Patient: John A. Smith"
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt)[:\s]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1)
+
 # Last, First format without RE: prefix (common in headers/lists)
 # "Smith, John" - only when followed by context like DOB, MRN, or newline
 add_pattern(rf'({_NAME}),\s+({_NAME})(?=\s*(?:\(|DOB|MRN|SSN|\d{{1,2}}/|\n))', 'NAME_PATIENT', 0.72, 0)
@@ -107,6 +113,11 @@ add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_INITIAL})?(?:[ 
 
 # Patient patterns - Mr/Mrs/Ms/Miss indicate patient (non-provider) in clinical context
 add_pattern(rf'(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1)
+# With initials: "Mr. A. Whitaker", "Mrs. A. B. Smith"
+add_pattern(rf'(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
+add_pattern(rf'(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
+# With middle initial: "Mr. John A. Smith"
+add_pattern(rf'(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1)
 
 # Relative patterns
 add_pattern(rf'(?i:Emergency\s+Contact|Next\s+of\s+Kin|NOK)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,3}})', 'NAME_RELATIVE', 0.88, 1)

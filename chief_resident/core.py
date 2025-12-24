@@ -63,6 +63,7 @@ class RedactionResult:
     needs_review: List[dict]
     processing_time_ms: float
     input_hash: str = ""  # SHA256 hash for correlation (first 32 chars)
+    normalized_input: str = ""  # Normalized text (spans reference this)
 
 
 @dataclass
@@ -88,6 +89,7 @@ class ChatResult:
     spans: List[Span]  # Detected PHI spans in user message
     conversation_id: Optional[str] = None
     error: Optional[str] = None
+    normalized_input: str = ""  # Normalized text (spans reference this)
 
 
 class ChiefResident:
@@ -518,6 +520,7 @@ class ChiefResident:
             } for r in review_items],
             processing_time_ms=processing_ms,
             input_hash=input_hash,
+            normalized_input=normalized,
         )
 
     def restore(
@@ -760,6 +763,7 @@ class ChiefResident:
                 spans=redaction.spans,
                 conversation_id=conv_id,
                 error="No LLM provider configured. Set API keys or start Ollama.",
+                normalized_input=redaction.normalized_input,
             )
 
         # Restore response (replace tokens with original PHI)
@@ -830,6 +834,7 @@ class ChiefResident:
             spans=redaction.spans,
             conversation_id=conv_id,
             error=response.error,
+            normalized_input=redaction.normalized_input,
         )
 
     def get_tokens(self) -> List[dict]:

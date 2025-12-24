@@ -43,14 +43,29 @@ def validate_data_path(path: Path) -> bool:
 
 
 def default_data_dir() -> Path:
-    """Default data directory: ~/.chief_resident or CHIEF_RESIDENT_HOME env var."""
+    """
+    Default data directory, checked in order:
+    1. CHIEF_RESIDENT_HOME env var (if set)
+    2. .chief_resident/ in current working directory (project-local)
+    3. ~/.chief_resident (user home fallback)
+    """
+    # 1. Explicit env var takes priority
     env_dir = os.environ.get("CHIEF_RESIDENT_HOME")
     if env_dir:
         path = Path(env_dir)
         if not validate_data_path(path):
             logger.warning(f"CHIEF_RESIDENT_HOME={env_dir} failed validation, using default")
-            return Path.home() / ".chief_resident"
-        return path
+        else:
+            return path
+    
+    # 2. Check for local .chief_resident in current directory
+    local_dir = Path.cwd() / ".chief_resident"
+    if local_dir.exists() and local_dir.is_dir():
+        if validate_data_path(local_dir):
+            logger.debug(f"Using local data directory: {local_dir}")
+            return local_dir
+    
+    # 3. Fall back to user home
     return Path.home() / ".chief_resident"
 
 

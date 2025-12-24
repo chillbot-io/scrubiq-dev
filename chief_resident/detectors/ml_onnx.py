@@ -8,10 +8,11 @@ import json
 import logging
 import numpy as np
 from pathlib import Path
-from typing import List, Optional, Dict, Tuple
+from typing import List, Optional, Dict
 
 from ..types import Span, Tier
 from .base import BaseDetector
+from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 
 logger = logging.getLogger(__name__)
 
@@ -284,53 +285,6 @@ class ONNXDetector(BaseDetector):
             detector=self.name,
             tier=self.tier,
         )
-
-
-# Label mappings (same as ml.py)
-PHI_BERT_LABELS: Dict[str, str] = {
-    "PATIENT": "NAME_PATIENT",
-    "HCW": "NAME_PROVIDER",
-    "NAME": "NAME",
-    "DATE": "DATE",
-    "AGE": "AGE",
-    "ID": "MRN",
-    "MRN": "MRN",
-    "PHONE": "PHONE",
-    "VENDOR": "FACILITY",
-}
-
-PII_BERT_LABELS: Dict[str, str] = {
-    "B-NAME": "NAME",
-    "I-NAME": "NAME",
-    "B-DOB": "DATE_DOB",
-    "I-DOB": "DATE_DOB",
-    "B-SSN": "SSN",
-    "I-SSN": "SSN",
-    "B-LICENSE": "DRIVER_LICENSE",
-    "I-LICENSE": "DRIVER_LICENSE",
-    "B-PASSPORT": "PASSPORT",
-    "I-PASSPORT": "PASSPORT",
-    "B-VIN": "VIN",
-    "I-VIN": "VIN",
-    "B-PHONE": "PHONE",
-    "I-PHONE": "PHONE",
-    "B-EMAIL": "EMAIL",
-    "I-EMAIL": "EMAIL",
-    "B-URL": "URL",
-    "I-URL": "URL",
-    "B-IP": "IP_ADDRESS",
-    "I-IP": "IP_ADDRESS",
-    "B-MAC": "MAC_ADDRESS",
-    "I-MAC": "MAC_ADDRESS",
-    "B-ADDRESS": "ADDRESS",
-    "I-ADDRESS": "ADDRESS",
-    "B-CREDIT_CARD": "CREDIT_CARD",
-    "I-CREDIT_CARD": "CREDIT_CARD",
-    "B-ACCOUNT": "ACCOUNT_NUMBER",
-    "I-ACCOUNT": "ACCOUNT_NUMBER",
-    "B-IBAN": "IBAN",
-    "I-IBAN": "IBAN",
-}
 
 
 class PHIBertONNXDetector(ONNXDetector):
