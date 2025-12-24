@@ -538,11 +538,11 @@ class ChiefResidentClient:
         r.raise_for_status()
         return r.json()
     
-    def restore(self, text: str) -> dict:
+    def restore(self, text: str, mode: str = "research") -> dict:
         """Restore PHI in text."""
         r = self.session.post(
             f"{self.base_url}/restore",
-            json={"text": text},
+            json={"text": text, "mode": mode},
             timeout=self.timeout
         )
         r.raise_for_status()
@@ -999,21 +999,26 @@ class TestAPIContract:
                 pytest.fail(f"Crashed on Unicode input: {repr(text)}\nError: {e}")
     
     def test_unauthorized_access(self, client: ChiefResidentClient):
-        """Requests without auth should fail."""
-        # Create fresh session without auth
-        unauth = requests.Session()
+        """Requests to locked vault should fail with 401.
         
-        try:
-            r = unauth.post(
-                f"{BASE_URL}/redact",
-                json={"text": "test"},
-                timeout=TIMEOUT
-            )
-            # Should get 401 or 403
-            assert r.status_code in (401, 403), \
-                f"Unauth request should fail. Got: {r.status_code}"
-        except requests.exceptions.HTTPError:
-            pass  # Expected
+        NOTE: This app uses vault-level auth, not HTTP session auth.
+        Once unlocked, ANY localhost request works (desktop app model).
+        The security boundary is: vault locked = 401, vault unlocked = 200.
+        """
+        # Lock the vault
+        client.lock()
+        
+        # Now requests should fail with 401
+        r = client.session.post(
+            f"{BASE_URL}/redact",
+            json={"text": "test"},
+            timeout=TIMEOUT
+        )
+        assert r.status_code == 401, \
+            f"Request to locked vault should return 401. Got: {r.status_code}"
+        
+        # Re-unlock for other tests
+        client.unlock(TEST_PIN)
     
     def test_malformed_json(self, client: ChiefResidentClient):
         """Malformed JSON should return 400/422, not 500."""
@@ -1093,11 +1098,17 @@ class TestSecurity:
             f"Only {wrong_attempts} failed attempts recorded. Lockout may not be working."
         
         # Re-unlock with correct PIN for other tests
-        time.sleep(1)  # Small delay
-        try:
-            client.unlock(TEST_PIN)
-        except:
-            pass  # May still be locked out
+        # Wait for potential lockout cooldown (may be up to 30 seconds)
+        for wait_time in [1, 2, 5, 10, 15]:
+            time.sleep(wait_time)
+            try:
+                result = client.unlock(TEST_PIN)
+                if result.get("success"):
+                    break
+            except requests.exceptions.HTTPError as e:
+                if e.response.status_code != 429:
+                    break  # Different error, stop waiting
+                # Still locked out, keep waiting
 
 
 class TestPerformance:

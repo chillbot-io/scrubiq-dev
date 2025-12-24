@@ -22,7 +22,7 @@ from playwright.sync_api import Page, expect, sync_playwright
 # CONFIGURATION
 # =============================================================================
 
-UI_URL = "http://localhost:5173"  # Vite dev server
+UI_URL = "http://127.0.0.1:5173"  # Vite dev server
 API_URL = "http://localhost:8741"
 TEST_PIN = "642864"
 DEFAULT_TIMEOUT = 30000  # 30 seconds
