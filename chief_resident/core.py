@@ -15,6 +15,7 @@ from .auth.pin import PinManager
 from .auth.timeout import SessionTimeout
 from .pipeline.normalizer import normalize_text
 from .pipeline.merger import merge_spans, normalize_name_types
+from .pipeline.repeats import expand_repeated_values
 from .pipeline.coref import resolve_coreferences
 from .pipeline.safe_harbor import apply_safe_harbor
 from .pipeline.allowlist import apply_allowlist
@@ -341,7 +342,9 @@ class ChiefResident:
                 logger.info("Vault KDF upgrade complete. Future unlocks will be faster.")
 
             # Initialize components (fast)
-            self._store = TokenStore(self._db, self._keys, self._session_id)
+            # Note: TokenStore is created per-conversation, not per-session
+            # See create_conversation() and set_current_conversation()
+            self._store = None
             self._audit = AuditLog(self._db, self._session_id)
             self._conversations = ConversationStore(self._db)
 
@@ -413,6 +416,12 @@ class ChiefResident:
         """
         self._require_unlock()
         self._timeout.touch()
+        
+        # Ensure conversation context for token scoping
+        # Tokens belong to conversations, not sessions
+        if self._current_conversation_id is None:
+            self.create_conversation("New conversation")
+        
         start = time.time()
         
         # Wait for models to finish loading (with timeout)
@@ -440,6 +449,14 @@ class ChiefResident:
         # 3b. Normalize name types based on context
         # Downgrades NAME_PROVIDER/NAME_PATIENT to NAME without evidence
         merged = normalize_name_types(merged, normalized)
+
+        # 3c. Expand repeated values
+        # If we detected "John Smith" once, find all other exact occurrences
+        merged = expand_repeated_values(
+            normalized,
+            merged,
+            min_confidence=self.config.min_confidence,
+        )
 
         # 4. Coreference
         if self.config.coref_enabled:
@@ -523,6 +540,15 @@ class ChiefResident:
 
         if mode == PrivacyMode.REDACTED:
             # Don't restore - return as-is
+            return RestorationResult(
+                original=text,
+                restored=text,
+                tokens_found=[],
+                tokens_unknown=[],
+            )
+
+        # No conversation context = no tokens to restore
+        if self._store is None:
             return RestorationResult(
                 original=text,
                 restored=text,
@@ -807,8 +833,12 @@ class ChiefResident:
         )
 
     def get_tokens(self) -> List[dict]:
-        """List all tokens in session (without exposing original PHI)."""
+        """List all tokens in current conversation (without exposing original PHI)."""
         self._require_unlock()
+        
+        if self._store is None:
+            return []
+        
         tokens = []
         for token in self._store.list_tokens():
             entry = self._store.get_entry(token)
@@ -825,6 +855,10 @@ class ChiefResident:
     def delete_token(self, token: str) -> bool:
         """Delete a token (false positive correction)."""
         self._require_unlock()
+        
+        if self._store is None:
+            return False
+        
         return self._store.delete(token)
 
     def get_pending_reviews(self) -> List[dict]:

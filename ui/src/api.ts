@@ -23,6 +23,9 @@ export interface StatusResponse {
 
 export interface RedactResponse {
   redacted_text: string;
+  // FIX: Include normalized input so spans can be correctly aligned
+  // Span positions are relative to normalized text, not original
+  normalized_input: string;
   spans: SpanInfo[];
   tokens_created: string[];
   needs_review: ReviewInfo[];
@@ -66,6 +69,9 @@ export interface Message {
   role: 'user' | 'assistant';
   content: string;
   redacted_content?: string;
+  // FIX: Normalized content for proper span alignment
+  // Spans are detected on normalized text, must use this for slicing
+  normalized_content?: string;
   spans?: SpanInfo[];
   timestamp: Date;
 }
@@ -144,6 +150,8 @@ export interface ChatRequest {
 
 export interface ChatResponse {
   user_redacted: string;
+  // FIX: Include normalized input for proper span alignment in UI
+  user_normalized: string;
   assistant_redacted: string;
   assistant_restored: string;
   model: string;

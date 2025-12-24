@@ -66,12 +66,12 @@ add_pattern(rf'(?i:Dr\.?|Doctor)[ \t]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER
 add_pattern(rf'(?i:Dr\.?|Doctor)[ \t]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.75, 1)
 
 # Lab/clinical context with initials: "drawn by J. Wilson" "reviewed by A. Smith MD"
-add_pattern(rf'(?:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?:by|per)[:\s]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1, re.I)
-add_pattern(rf'(?:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?:by|per)[:\s]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1, re.I)
+add_pattern(rf'(?i:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?i:by|per)[:\s]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
+add_pattern(rf'(?i:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?i:by|per)[:\s]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
 
 # Credentials suffix helps confirm: "J. Wilson, RN" "A. Smith MD"
-add_pattern(rf'({_INITIAL}[ \t]+{_NAME}),?\s*(?:MD|DO|RN|NP|PA|LPN|CNA|PhD|PharmD)', 'NAME_PROVIDER', 0.78, 1, re.I)
-add_pattern(rf'({_DOUBLE_INITIAL}[ \t]+{_NAME}),?\s*(?:MD|DO|RN|NP|PA|LPN|CNA|PhD|PharmD)', 'NAME_PROVIDER', 0.78, 1, re.I)
+add_pattern(rf'({_INITIAL}[ \t]+{_NAME}),?\s*(?i:MD|DO|RN|NP|PA|LPN|CNA|PhD|PharmD)\b', 'NAME_PROVIDER', 0.78, 1)
+add_pattern(rf'({_DOUBLE_INITIAL}[ \t]+{_NAME}),?\s*(?i:MD|DO|RN|NP|PA|LPN|CNA|PhD|PharmD)\b', 'NAME_PROVIDER', 0.78, 1)
 
 # cc: list context: "cc: Dr. M. Brown, Cardiology"
 add_pattern(rf'(?:cc|CC)[:\s]+(?:Dr\.?[ \t]+)?({_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
@@ -92,10 +92,10 @@ add_pattern(rf'(?i:Patient)[:\s]+({_NAME})\b', 'NAME_PATIENT', 0.75, 1)
 add_pattern(rf'({_NAME}),\s+({_NAME})(?=\s*(?:\(|DOB|MRN|SSN|\d{{1,2}}/|\n))', 'NAME_PATIENT', 0.72, 0)
 
 # Last, First in prescription/order context: "prescribed to Smith, John"
-add_pattern(rf'(?:prescribed|ordered|given|administered|dispensed)\s+(?:to|for)\s+({_NAME},\s+{_NAME})', 'NAME_PATIENT', 0.75, 1, re.I)
+add_pattern(rf'(?i:prescribed|ordered|given|administered|dispensed)\s+(?i:to|for)\s+({_NAME},\s+{_NAME})', 'NAME_PATIENT', 0.75, 1)
 
 # Inline names: "the patient, John Smith, arrived" - comma-delimited name
-add_pattern(rf'(?:the\s+)?patient,\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}}),', 'NAME_PATIENT', 0.78, 1, re.I)
+add_pattern(rf'(?:(?i:the)\s+)?(?i:patient),\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}}),', 'NAME_PATIENT', 0.78, 1)
 
 # Provider patterns - inline (?i) for prefix only, name must be capitalized
 add_pattern(rf'(?i:Dr\.?|Doctor|Physician)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.92, 1)
@@ -172,7 +172,7 @@ add_pattern(r'P\.?O\.?\s*Box\s+\d+', 'ADDRESS', 0.88, 0, re.I)
 # === Context-based Location (city/state combos) ===
 # "lives in [City]", "from [City], [State]", "resident of [City]"
 _CITY_NAME = r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*"  # Capitalized words
-add_pattern(rf'(?:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1, re.I)
+add_pattern(rf'(?i:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1)
 # City, State pattern (e.g., "Los Angeles, CA" or "New York, New York")
 # Exclude common credential suffixes that look like state abbreviations (MD, PA, NP, RN)
 _STATE_ABBREV = r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)'

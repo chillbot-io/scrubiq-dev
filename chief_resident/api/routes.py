@@ -75,6 +75,9 @@ class ReviewInfo(BaseModel):
 
 class RedactResponse(BaseModel):
     redacted_text: str
+    # FIX: Include normalized input so frontend can correctly slice span positions
+    # Span positions are relative to normalized text, not original input
+    normalized_input: str
     spans: List[SpanInfo]
     tokens_created: List[str]
     needs_review: List[ReviewInfo]
@@ -109,6 +112,8 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     user_redacted: str
+    # FIX: Include normalized input for proper span alignment in UI
+    user_normalized: str
     assistant_redacted: str
     assistant_restored: str
     model: str
@@ -218,6 +223,8 @@ def redact(req: RedactRequest, cr: ChiefResident = Depends(get_chief_resident)):
 
     return RedactResponse(
         redacted_text=result.redacted,
+        # FIX: Include normalized input for proper span alignment
+        normalized_input=result.normalized_input,
         spans=[SpanInfo(
             start=s.start,
             end=s.end,
@@ -257,23 +264,13 @@ def restore(req: RestoreRequest, cr: ChiefResident = Depends(get_chief_resident)
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
-    """Full chat flow: redact → LLM → restore.
+    """
+    Full chat flow: redact user message → LLM → restore response.
     
-    Supports multiple providers: Anthropic, OpenAI, Gemini, Azure, Ollama.
-    Provider is auto-detected from model name or can be specified explicitly.
-    
-    Includes full conversation context:
-    - System prompt explaining token format
-    - Cross-conversation context (last N messages from other chats)
-    - Current conversation history
-    - Auto-saves messages to database
-    - Auto-generates title for new conversations
+    This is the main endpoint for the chat UI.
     """
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
-
-    if not cr.has_llm and not cr.has_gateway:
-        raise HTTPException(400, "No LLM provider configured. Set API keys or start Ollama.")
 
     result = cr.chat(
         message=req.text,
@@ -282,75 +279,16 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
         conversation_id=req.conversation_id,
     )
 
-    # Convert spans to SpanInfo
-    span_infos = [
-        SpanInfo(
-            start=s.start,
-            end=s.end,
-            text=s.text,
-            entity_type=s.entity_type,
-            confidence=s.confidence,
-            detector=s.detector,
-            token=getattr(s, 'token', None),
-        )
-        for s in result.spans
-    ]
-
     return ChatResponse(
         user_redacted=result.redacted_request,
+        # FIX: Include normalized input for proper span alignment in UI
+        user_normalized=result.normalized_input,
         assistant_redacted=result.response_text,
         assistant_restored=result.restored_response,
         model=result.model,
         provider=result.provider,
         tokens_used=result.tokens_used,
         latency_ms=result.latency_ms,
-        spans=span_infos,
-        conversation_id=result.conversation_id,
-        error=result.error,
-    )
-
-
-# ============================================================================
-# UPLOAD ROUTES
-# ============================================================================
-
-@router.post("/upload", response_model=UploadResponse)
-async def upload(
-    file: UploadFile = File(...),
-    cr: ChiefResident = Depends(get_chief_resident)
-):
-    """Upload and process a file."""
-    if not cr.is_unlocked:
-        raise HTTPException(401, "Session not unlocked")
-
-    # M5 FIX: Check file size before reading into memory
-    # Default max is 50MB from config
-    MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50MB
-    
-    # Read in chunks to avoid memory exhaustion
-    content = b""
-    chunk_size = 64 * 1024  # 64KB chunks
-    
-    while True:
-        chunk = await file.read(chunk_size)
-        if not chunk:
-            break
-        content += chunk
-        if len(content) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, f"File exceeds 50MB limit")
-
-    # Simple text extraction (expand for PDF, DOCX, etc.)
-    try:
-        text = content.decode('utf-8')
-    except UnicodeDecodeError:
-        raise HTTPException(400, "Unsupported file format")
-
-    result = cr.redact(text)
-
-    return UploadResponse(
-        job_id="upload_" + cr.session_id[:8],
-        filename=file.filename or "unknown",
-        redacted_text=result.redacted,
         spans=[SpanInfo(
             start=s.start,
             end=s.end,
@@ -360,14 +298,10 @@ async def upload(
             detector=s.detector,
             token=getattr(s, 'token', None),
         ) for s in result.spans],
-        pages=1,
-        processing_time_ms=result.processing_time_ms,
+        conversation_id=result.conversation_id,
+        error=result.error,
     )
 
-
-# ============================================================================
-# TOKEN ROUTES
-# ============================================================================
 
 @router.get("/tokens", response_model=List[TokenInfo])
 def list_tokens(cr: ChiefResident = Depends(get_chief_resident)):
@@ -384,30 +318,27 @@ def delete_token(token: str, cr: ChiefResident = Depends(get_chief_resident)):
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
-    # URL decode brackets
-    token = token.replace("%5B", "[").replace("%5D", "]")
+    # URL decode the token (it contains brackets)
+    from urllib.parse import unquote
+    decoded_token = unquote(token)
 
-    success = cr.delete_token(token)
+    success = cr.delete_token(decoded_token)
     if not success:
         raise HTTPException(404, "Token not found")
-
+    
     return {"success": True}
 
 
-# ============================================================================
-# REVIEW ROUTES
-# ============================================================================
-
-@router.get("/review", response_model=List[ReviewInfo])
-def get_reviews(cr: ChiefResident = Depends(get_chief_resident)):
-    """Get pending review items."""
+@router.get("/reviews")
+def list_reviews(cr: ChiefResident = Depends(get_chief_resident)):
+    """List items pending human review."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
-    return [ReviewInfo(**r) for r in cr.get_pending_reviews()]
+    return cr.get_pending_reviews()
 
 
-@router.post("/review/{item_id}/approve")
+@router.post("/reviews/{item_id}/approve")
 def approve_review(item_id: str, cr: ChiefResident = Depends(get_chief_resident)):
     """Approve a review item."""
     if not cr.is_unlocked:
@@ -416,46 +347,38 @@ def approve_review(item_id: str, cr: ChiefResident = Depends(get_chief_resident)
     success = cr.approve_review(item_id)
     if not success:
         raise HTTPException(404, "Review item not found")
-
+    
     return {"success": True}
 
 
-@router.post("/review/{item_id}/reject")
+@router.post("/reviews/{item_id}/reject")
 def reject_review(item_id: str, cr: ChiefResident = Depends(get_chief_resident)):
-    """Reject a review item (false positive)."""
+    """Reject a review item."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
     success = cr.reject_review(item_id)
     if not success:
         raise HTTPException(404, "Review item not found")
-
+    
     return {"success": True}
 
 
-# ============================================================================
-# AUDIT ROUTES
-# ============================================================================
-
-@router.get("/audit", response_model=List[AuditEntry])
-def get_audit(limit: int = 100, cr: ChiefResident = Depends(get_chief_resident)):
-    """Get audit log entries."""
+@router.get("/audits", response_model=List[AuditEntry])
+def list_audits(
+    limit: int = 100,
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """List recent audit entries."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
-    # API4 FIX: Cap limit to prevent DoS
-    MAX_AUDIT_LIMIT = 1000
-    if limit < 1:
-        limit = 1
-    elif limit > MAX_AUDIT_LIMIT:
-        limit = MAX_AUDIT_LIMIT
-
-    return [AuditEntry(**e) for e in cr.get_audit_entries(limit)]
+    return [AuditEntry(**e) for e in cr.get_audit_entries(limit=limit)]
 
 
-@router.get("/audit/verify", response_model=AuditVerifyResponse)
-def verify_audit(cr: ChiefResident = Depends(get_chief_resident)):
-    """Verify audit log hash chain integrity."""
+@router.get("/audits/verify", response_model=AuditVerifyResponse)
+def verify_audits(cr: ChiefResident = Depends(get_chief_resident)):
+    """Verify audit log integrity."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
@@ -463,21 +386,104 @@ def verify_audit(cr: ChiefResident = Depends(get_chief_resident)):
     return AuditVerifyResponse(valid=valid, error=error)
 
 
-# ============================================================================
+@router.post("/upload", response_model=UploadResponse)
+async def upload_file(
+    file: UploadFile = File(...),
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """Upload and process a file (PDF, DOCX, image)."""
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+
+    # Read file content
+    content = await file.read()
+    
+    # Process file
+    result = cr.process_upload(
+        filename=file.filename or "unknown",
+        content=content,
+        content_type=file.content_type or "application/octet-stream",
+    )
+
+    return UploadResponse(
+        job_id=result.job_id,
+        filename=result.filename,
+        redacted_text=result.redacted_text,
+        spans=[SpanInfo(
+            start=s.start,
+            end=s.end,
+            text=s.text,
+            entity_type=s.entity_type,
+            confidence=s.confidence,
+            detector=s.detector,
+            token=getattr(s, 'token', None),
+        ) for s in result.spans],
+        pages=result.pages,
+        processing_time_ms=result.processing_time_ms,
+    )
+
+
+@router.get("/uploads/{job_id}")
+def get_upload(job_id: str, cr: ChiefResident = Depends(get_chief_resident)):
+    """Get upload processing status/result."""
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+
+    result = cr.get_upload(job_id)
+    if not result:
+        raise HTTPException(404, "Upload not found")
+    
+    return {
+        "job_id": result.job_id,
+        "filename": result.filename,
+        "status": "complete",
+        "redacted_text": result.redacted_text,
+        "pages": result.pages,
+    }
+
+
+@router.get("/health")
+def health():
+    """Health check endpoint."""
+    return {"status": "ok"}
+
+
+@router.get("/health/detailed")
+def health_detailed(cr: ChiefResident = Depends(get_chief_resident)):
+    """Detailed health check with component status."""
+    return {
+        "status": "ok",
+        "components": {
+            "database": "ok",
+            "encryption": "ok" if cr.is_unlocked else "locked",
+            "detectors": "ok" if cr.is_unlocked else "not_loaded",
+        }
+    }
+
+
+# =============================================================================
 # CONVERSATION ROUTES
-# ============================================================================
+# =============================================================================
 
 class ConversationCreate(BaseModel):
-    title: Optional[str] = "New conversation"
+    title: Optional[str] = None
 
 
 class ConversationUpdate(BaseModel):
     title: str
 
 
+class ConversationResponse(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    updated_at: str
+    message_count: int
+
+
 class MessageCreate(BaseModel):
     role: str = Field(..., pattern="^(user|assistant|system)$")
-    content: str = Field(..., max_length=MAX_TEXT_LENGTH)
+    content: str
     redacted_content: Optional[str] = None
     model: Optional[str] = None
     provider: Optional[str] = None
@@ -495,16 +501,8 @@ class MessageResponse(BaseModel):
     created_at: str
 
 
-class ConversationResponse(BaseModel):
-    id: str
-    title: str
-    created_at: str
-    updated_at: str
-    message_count: int = 0
-
-
 class ConversationDetailResponse(ConversationResponse):
-    messages: List[MessageResponse] = []
+    messages: List[MessageResponse]
 
 
 @router.get("/conversations", response_model=List[ConversationResponse])
@@ -513,15 +511,9 @@ def list_conversations(
     offset: int = 0,
     cr: ChiefResident = Depends(get_chief_resident),
 ):
-    """List all conversations, most recent first."""
+    """List conversations, most recent first."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
-    
-    # Cap limit
-    if limit < 1:
-        limit = 1
-    elif limit > 100:
-        limit = 100
     
     convs = cr.list_conversations(limit=limit, offset=offset)
     return [

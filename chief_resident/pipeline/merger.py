@@ -162,8 +162,8 @@ TYPE_NORMALIZE: Dict[str, str] = {
 }
 
 # Context-only types - detected for context but not output
-# NOTE: FACILITY/ORG removed - hospitals ARE PHI per HIPAA §164.514(b)(2)(i)(B)
-# "All geographic subdivisions smaller than a State" includes facility names
+# Per Reference Architecture v2.4 §7.2: FACILITY is context-only
+# Facility names are NOT among HIPAA Safe Harbor's 18 identifiers
 CONTEXT_ONLY_TYPES = frozenset([
     "DRUG",
     "LAB_TEST",
@@ -171,6 +171,7 @@ CONTEXT_ONLY_TYPES = frozenset([
     "PROCEDURE",
     "PAYER",
     "PROFESSION",  # Not a HIPAA Safe Harbor identifier - context only
+    "FACILITY",    # FIX: Per Reference Architecture v2.4 §7.2 - context only
 ])
 
 # Healthcare facility keywords - FACILITY spans must contain at least one

@@ -91,7 +91,7 @@ interface ChatAreaProps {
   greeting: string;
 }
 
-type LoadingStage = 'idle' | 'redacting' | 'waiting';
+type LoadingStage = 'idle' | 'processing';
 
 export default function ChatArea({
   messages,
@@ -156,14 +156,38 @@ export default function ChatArea({
 
     const userText = input.trim();
     setInput('');
-    setLoadingStage('redacting');
+    
+    // Show loading immediately
+    setLoadingStage('processing');
 
     try {
       // Get model for current provider
       const model = PROVIDERS[provider]?.model || 'gpt-4o';
       
-      // Call chat API - shows "Connecting" on user side while this runs
-      const result = await chat(userText, model, provider, conversationId || undefined);
+      // Retry loop for when models are still loading
+      let result;
+      let retries = 0;
+      const maxRetries = 30; // 30 seconds max wait
+      
+      while (retries < maxRetries) {
+        try {
+          result = await chat(userText, model, provider, conversationId || undefined);
+          break; // Success, exit retry loop
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          if (errMsg.includes('MODELS_LOADING') && retries < maxRetries - 1) {
+            // Models still loading, wait and retry
+            await new Promise(r => setTimeout(r, 1000));
+            retries++;
+          } else {
+            throw err; // Other error or max retries reached
+          }
+        }
+      }
+      
+      if (!result) {
+        throw new Error('Failed to process message after retries');
+      }
 
       // Create user message with redaction info
       const userMessage: Message = {
@@ -171,16 +195,13 @@ export default function ChatArea({
         role: 'user',
         content: userText,
         redacted_content: result.user_redacted,
+        // FIX: Store normalized content for proper span alignment
+        // Spans are detected on normalized text, must use this for slicing
+        normalized_content: result.user_normalized,
         spans: result.spans || [],
         timestamp: new Date(),
       };
       onNewMessage(userMessage, result.spans || [], result.conversation_id || undefined);
-
-      // Now waiting for assistant response display
-      setLoadingStage('waiting');
-
-      // Brief delay before showing response
-      await new Promise(resolve => setTimeout(resolve, 200));
 
       // Create assistant message with both restored and redacted versions
       const assistantMessage: Message = {
@@ -241,13 +262,10 @@ export default function ChatArea({
     }
   }
 
-  // Get loading message based on stage
+  // Get loading message
   function getLoadingMessage(): string {
     const providerName = PROVIDERS[provider]?.displayName || provider;
-    if (loadingStage === 'redacting') {
-      return `Connecting to ${providerName}...`;
-    }
-    return '';
+    return `${providerName} is thinking...`;
   }
 
   // Render message content with redaction highlighting
@@ -266,8 +284,10 @@ export default function ChatArea({
       return message.content;
     }
 
-    // Build content with redacted spans
-    const content = message.content;
+    // FIX: Use normalized_content for span slicing
+    // Spans are detected on normalized text, so positions are relative to normalized text
+    // Fall back to content if normalized_content isn't available (backward compat)
+    const content = message.normalized_content || message.content;
     const spans = [...message.spans].sort((a, b) => a.start - b.start);
     const parts: React.ReactNode[] = [];
     let lastEnd = 0;
@@ -278,8 +298,9 @@ export default function ChatArea({
         parts.push(content.slice(lastEnd, span.start));
       }
 
-      // The redacted span
-      const originalText = content.slice(span.start, span.end);
+      // The redacted span - use span.text from backend (already correctly sliced)
+      // This is more reliable than slicing content ourselves
+      const originalText = span.text || content.slice(span.start, span.end);
       // Privacy mode: show token (e.g., [PATIENT_1]) - preserves context
       // Research mode: show original PHI with highlighting
       const tokenDisplay = span.token || `[${span.entity_type}]`;
@@ -318,10 +339,10 @@ export default function ChatArea({
     );
   }
 
-  // Loading indicator with text (for user side)
+  // Loading indicator with text (always on assistant/left side)
   function LoadingIndicator({ text }: { text: string }) {
     return (
-      <div className="loading-state user-loading">
+      <div className="loading-state">
         <div className="shield-pulse">
           <ShieldIcon />
         </div>
@@ -412,20 +433,11 @@ export default function ChatArea({
           </div>
         ))}
 
-        {/* Redacting stage: show on user side (right) with text */}
-        {loadingStage === 'redacting' && (
-          <div className="message user">
-            <div className="message-content">
-              <LoadingIndicator text={getLoadingMessage()} />
-            </div>
-          </div>
-        )}
-
-        {/* Waiting stage: show on assistant side (left) with just shield */}
-        {loadingStage === 'waiting' && (
+        {/* All loading stages: show on assistant side (left) with shield */}
+        {isProcessing && (
           <div className="message assistant">
             <div className="message-content">
-              <WaitingIndicator />
+              <LoadingIndicator text={getLoadingMessage()} />
             </div>
           </div>
         )}
