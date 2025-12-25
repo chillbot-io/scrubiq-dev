@@ -108,6 +108,7 @@ class ChatRequest(BaseModel):
     model: str = Field(default="claude-3.5-sonnet")
     provider: Optional[str] = Field(default=None, description="Override provider (anthropic, openai, gemini, azure, ollama)")
     conversation_id: Optional[str] = Field(default=None, description="Conversation ID (creates new if not provided)")
+    file_ids: Optional[List[str]] = Field(default=None, description="Job IDs of uploaded files to include as context")
 
 
 class ChatResponse(BaseModel):
@@ -135,12 +136,33 @@ class TokenInfo(BaseModel):
 
 
 class UploadResponse(BaseModel):
+    """Response when upload starts (async)."""
+    job_id: str
+    filename: str
+    status: str  # uploading, queued, extracting, ocr, detecting, complete, failed
+
+
+class UploadStatusResponse(BaseModel):
+    """Response for status polling."""
+    job_id: str
+    filename: str
+    status: str
+    progress: float  # 0.0 - 1.0
+    pages_total: Optional[int] = None
+    pages_processed: Optional[int] = None
+    phi_count: Optional[int] = None
+    error: Optional[str] = None
+
+
+class UploadResultResponse(BaseModel):
+    """Response when upload is complete."""
     job_id: str
     filename: str
     redacted_text: str
     spans: List[SpanInfo]
     pages: int
     processing_time_ms: float
+    ocr_confidence: Optional[float] = None
 
 
 class AuditEntry(BaseModel):
@@ -268,12 +290,32 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
     Full chat flow: redact user message → LLM → restore response.
     
     This is the main endpoint for the chat UI.
+    
+    If file_ids are provided, the redacted content from those uploaded files
+    will be included as context in the message sent to the LLM.
     """
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
+    # Build message with file context if provided
+    message = req.text
+    
+    if req.file_ids:
+        file_contents = []
+        for job_id in req.file_ids:
+            result = cr.get_upload_result(job_id)
+            if result and result.get("redacted_text"):
+                filename = result.get("filename", "document")
+                # Include redacted text - tokens already in conversation's store
+                file_contents.append(f"[{filename}]\n{result['redacted_text']}")
+        
+        if file_contents:
+            # Prepend file content to user message
+            files_section = "\n\n---\n".join(file_contents)
+            message = f"Attached document(s):\n\n{files_section}\n\n---\n\nUser message: {req.text}"
+
     result = cr.chat(
-        message=req.text,
+        message=message,
         model=req.model,
         provider=req.provider,
         conversation_id=req.conversation_id,
@@ -329,18 +371,32 @@ def delete_token(token: str, cr: ChiefResident = Depends(get_chief_resident)):
     return {"success": True}
 
 
-@router.get("/reviews")
+# ============================================================================
+# HUMAN REVIEW ROUTES
+# ============================================================================
+
+class ReviewItem(BaseModel):
+    id: str
+    token: str
+    type: str
+    confidence: float
+    reason: str
+    context_redacted: str
+    suggested: str
+
+
+@router.get("/reviews", response_model=List[ReviewItem])
 def list_reviews(cr: ChiefResident = Depends(get_chief_resident)):
-    """List items pending human review."""
+    """List pending human review items."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
-    return cr.get_pending_reviews()
+    return [ReviewItem(**r) for r in cr.get_pending_reviews()]
 
 
 @router.post("/reviews/{item_id}/approve")
 def approve_review(item_id: str, cr: ChiefResident = Depends(get_chief_resident)):
-    """Approve a review item."""
+    """Approve a detection (keep as PHI)."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
@@ -353,7 +409,7 @@ def approve_review(item_id: str, cr: ChiefResident = Depends(get_chief_resident)
 
 @router.post("/reviews/{item_id}/reject")
 def reject_review(item_id: str, cr: ChiefResident = Depends(get_chief_resident)):
-    """Reject a review item."""
+    """Reject a detection (false positive)."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
 
@@ -386,60 +442,124 @@ def verify_audits(cr: ChiefResident = Depends(get_chief_resident)):
     return AuditVerifyResponse(valid=valid, error=error)
 
 
+# ============================================================================
+# FILE UPLOAD ROUTES
+# ============================================================================
+
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
     file: UploadFile = File(...),
+    conversation_id: Optional[str] = None,
     cr: ChiefResident = Depends(get_chief_resident),
 ):
-    """Upload and process a file (PDF, DOCX, image)."""
+    """
+    Upload a file for processing.
+    
+    Returns immediately with job_id. Poll /uploads/{job_id} for status.
+    """
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
-
-    # Read file content
+    
+    # Validate file
+    from ..files.validators import validate_file, FileValidationError
+    
     content = await file.read()
     
-    # Process file
-    result = cr.process_upload(
-        filename=file.filename or "unknown",
+    try:
+        validate_file(
+            filename=file.filename or "unknown",
+            content_type=file.content_type,
+            size_bytes=len(content),
+        )
+    except FileValidationError as e:
+        raise HTTPException(400, str(e))
+    
+    # Start async processing
+    job_id = cr.process_file_async(
         content=content,
-        content_type=file.content_type or "application/octet-stream",
+        filename=file.filename or "unknown",
+        content_type=file.content_type,
+        conversation_id=conversation_id,
     )
-
+    
     return UploadResponse(
-        job_id=result.job_id,
-        filename=result.filename,
-        redacted_text=result.redacted_text,
-        spans=[SpanInfo(
-            start=s.start,
-            end=s.end,
-            text=s.text,
-            entity_type=s.entity_type,
-            confidence=s.confidence,
-            detector=s.detector,
-            token=getattr(s, 'token', None),
-        ) for s in result.spans],
-        pages=result.pages,
-        processing_time_ms=result.processing_time_ms,
+        job_id=job_id,
+        filename=file.filename or "unknown",
+        status="queued",
     )
 
 
-@router.get("/uploads/{job_id}")
-def get_upload(job_id: str, cr: ChiefResident = Depends(get_chief_resident)):
-    """Get upload processing status/result."""
+@router.get("/uploads/{job_id}", response_model=UploadStatusResponse)
+def get_upload_status(
+    job_id: str,
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """Get upload processing status."""
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
-
-    result = cr.get_upload(job_id)
-    if not result:
+    
+    job = cr.get_upload_job(job_id)
+    if not job:
         raise HTTPException(404, "Upload not found")
     
-    return {
-        "job_id": result.job_id,
-        "filename": result.filename,
-        "status": "complete",
-        "redacted_text": result.redacted_text,
-        "pages": result.pages,
-    }
+    return UploadStatusResponse(
+        job_id=job["job_id"],
+        filename=job["filename"],
+        status=job["status"],
+        progress=job["progress"],
+        pages_total=job.get("pages_total"),
+        pages_processed=job.get("pages_processed"),
+        phi_count=job.get("phi_count"),
+        error=job.get("error"),
+    )
+
+
+@router.get("/uploads/{job_id}/result", response_model=UploadResultResponse)
+def get_upload_result(
+    job_id: str,
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """Get completed upload results including redacted text and spans."""
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    result = cr.get_upload_result(job_id)
+    if not result:
+        raise HTTPException(404, "Upload not found or not complete")
+    
+    return UploadResultResponse(
+        job_id=result["job_id"],
+        filename=result["filename"],
+        redacted_text=result["redacted_text"],
+        spans=[SpanInfo(
+            start=s["start"],
+            end=s["end"],
+            text=s.get("text", ""),
+            entity_type=s["entity_type"],
+            confidence=s["confidence"],
+            detector=s["detector"],
+            token=s.get("token"),
+        ) for s in result["spans"]],
+        pages=result.get("pages", 1),
+        processing_time_ms=result.get("processing_time_ms", 0),
+        ocr_confidence=result.get("ocr_confidence"),
+    )
+
+
+@router.get("/uploads")
+def list_uploads(
+    conversation_id: Optional[str] = None,
+    limit: int = 50,
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """List upload jobs."""
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    return cr.list_upload_jobs(
+        conversation_id=conversation_id,
+        limit=limit,
+    )
 
 
 @router.get("/health")

@@ -93,6 +93,10 @@ class Config:
         return self.models_dir / "pii_bert"
 
     @property
+    def rapidocr_dir(self) -> Path:
+        return self.models_dir / "rapidocr"
+
+    @property
     def dictionaries_dir(self) -> Path:
         return self.data_dir / "dictionaries"
 

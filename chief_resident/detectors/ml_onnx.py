@@ -1,14 +1,14 @@
 """ONNX-based ML detectors for fast inference.
 
 Loads ONNX models converted by convert_to_onnx.py.
-Falls back to PyTorch if ONNX not available.
+Uses standalone tokenizers (no transformers dependency).
 """
 
 import json
 import logging
 import numpy as np
 from pathlib import Path
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Tuple
 
 from ..types import Span, Tier
 from .base import BaseDetector
@@ -20,10 +20,12 @@ logger = logging.getLogger(__name__)
 class ONNXDetector(BaseDetector):
     """Base class for ONNX-based NER detectors.
     
-    Expects files created by convert_to_onnx.py:
+    Expects files:
         - {model_name}.onnx: The ONNX model
-        - {model_name}_tokenizer/: HuggingFace tokenizer
+        - {model_name}.tokenizer.json: Standalone tokenizer (from export_tokenizers.py)
         - {model_name}.labels.json: Label mappings
+    
+    Falls back to HuggingFace tokenizer directory if .tokenizer.json not found.
     """
 
     name = "onnx"
@@ -35,8 +37,10 @@ class ONNXDetector(BaseDetector):
         self.model_name = model_name
         self._session = None
         self._tokenizer = None
+        self._use_fast_tokenizer = False  # True if using tokenizers lib directly
         self._id2label: Dict[int, str] = {}
         self._loaded = False
+        self._max_length = 512
 
     def is_available(self) -> bool:
         return self._loaded
@@ -62,19 +66,17 @@ class ONNXDetector(BaseDetector):
             logger.debug(f"{self.name}: ONNX model not found at {self.model_dir}")
             return False
 
-        tokenizer_path = self.model_dir / f"{self.model_name}_tokenizer"
+        # Try standalone tokenizer first (fast, no transformers)
+        tokenizer_json = self.model_dir / f"{self.model_name}.tokenizer.json"
+        # Fallback to HuggingFace directory
+        tokenizer_dir = self.model_dir / f"{self.model_name}_tokenizer"
+        
         labels_path = self.model_dir / f"{self.model_name}.labels.json"
-
-        if not tokenizer_path.exists():
-            logger.debug(f"{self.name}: Tokenizer not found at {tokenizer_path}")
-            return False
 
         try:
             import onnxruntime as ort
-            from transformers import AutoTokenizer
-        except ImportError as e:
-            logger.warning(f"{self.name}: Missing dependency: {e}")
-            logger.warning("Install with: pip install onnxruntime transformers")
+        except ImportError:
+            logger.warning(f"{self.name}: onnxruntime not installed")
             return False
 
         try:
@@ -89,14 +91,19 @@ class ONNXDetector(BaseDetector):
                 providers=['CPUExecutionProvider'],
             )
             
-            # Load tokenizer
-            self._tokenizer = AutoTokenizer.from_pretrained(str(tokenizer_path))
+            # Try loading standalone tokenizer (preferred)
+            if tokenizer_json.exists():
+                self._load_fast_tokenizer(tokenizer_json)
+            elif tokenizer_dir.exists():
+                self._load_hf_tokenizer(tokenizer_dir)
+            else:
+                logger.warning(f"{self.name}: No tokenizer found")
+                return False
             
             # Load label mappings
             if labels_path.exists():
                 with open(labels_path) as f:
                     label_data = json.load(f)
-                    # id2label comes as {str(int): label}
                     self._id2label = {int(k): v for k, v in label_data.get('id2label', {}).items()}
             
             logger.info(f"{self.name}: ONNX model loaded from {onnx_path}")
@@ -106,6 +113,68 @@ class ONNXDetector(BaseDetector):
         except Exception as e:
             logger.error(f"{self.name}: Failed to load ONNX model: {e}")
             return False
+
+    def _load_fast_tokenizer(self, tokenizer_path: Path) -> None:
+        """Load standalone tokenizer.json (no transformers dependency)."""
+        from tokenizers import Tokenizer
+        
+        self._tokenizer = Tokenizer.from_file(str(tokenizer_path))
+        
+        # Configure truncation and padding
+        self._tokenizer.enable_truncation(max_length=self._max_length)
+        self._tokenizer.enable_padding(
+            length=self._max_length,
+            pad_id=0,
+            pad_token="[PAD]"
+        )
+        
+        self._use_fast_tokenizer = True
+        logger.info(f"{self.name}: Loaded fast tokenizer from {tokenizer_path}")
+
+    def _load_hf_tokenizer(self, tokenizer_dir: Path) -> None:
+        """Load HuggingFace tokenizer (fallback, requires transformers)."""
+        try:
+            from transformers import AutoTokenizer
+            self._tokenizer = AutoTokenizer.from_pretrained(str(tokenizer_dir))
+            self._use_fast_tokenizer = False
+            logger.info(f"{self.name}: Loaded HF tokenizer from {tokenizer_dir}")
+        except ImportError:
+            raise ImportError(
+                f"No standalone tokenizer found at {tokenizer_dir.parent / (self.model_name + '.tokenizer.json')}. "
+                "Either run export_tokenizers.py or install transformers."
+            )
+
+    def _tokenize(self, text: str) -> Tuple[np.ndarray, np.ndarray, List[Tuple[int, int]]]:
+        """
+        Tokenize text and return arrays ready for ONNX inference.
+        
+        Returns:
+            (input_ids, attention_mask, offset_mapping)
+        """
+        if self._use_fast_tokenizer:
+            # Fast tokenizer path (tokenizers library)
+            encoded = self._tokenizer.encode(text)
+            
+            input_ids = np.array([encoded.ids], dtype=np.int64)
+            attention_mask = np.array([encoded.attention_mask], dtype=np.int64)
+            offset_mapping = encoded.offsets
+            
+            return input_ids, attention_mask, offset_mapping
+        else:
+            # HuggingFace tokenizer path (transformers)
+            inputs = self._tokenizer(
+                text,
+                return_tensors="np",
+                padding="max_length",
+                truncation=True,
+                max_length=self._max_length,
+                return_offsets_mapping=True,
+            )
+            
+            offset_mapping = inputs.pop('offset_mapping')[0].tolist()
+            offset_mapping = [(int(s), int(e)) for s, e in offset_mapping]
+            
+            return inputs['input_ids'], inputs['attention_mask'], offset_mapping
 
     def detect(self, text: str) -> List[Span]:
         """Run NER inference using ONNX runtime.
@@ -117,24 +186,14 @@ class ONNXDetector(BaseDetector):
 
         try:
             # Tokenize
-            inputs = self._tokenizer(
-                text,
-                return_tensors="np",
-                padding=True,
-                truncation=True,
-                max_length=512,
-                return_offsets_mapping=True,
-            )
-            
-            # Get offset mapping before removing it for inference
-            offset_mapping = inputs.pop('offset_mapping')[0]
+            input_ids, attention_mask, offset_mapping = self._tokenize(text)
             
             # Run inference
             outputs = self._session.run(
                 None,
                 {
-                    'input_ids': inputs['input_ids'],
-                    'attention_mask': inputs['attention_mask'],
+                    'input_ids': input_ids,
+                    'attention_mask': attention_mask,
                 }
             )
             
@@ -163,7 +222,7 @@ class ONNXDetector(BaseDetector):
         text: str,
         predictions: np.ndarray,
         confidences: np.ndarray,
-        offset_mapping: np.ndarray,
+        offset_mapping: List[Tuple[int, int]],
     ) -> List[Span]:
         """Convert token predictions to character-level spans.
         
@@ -175,9 +234,12 @@ class ONNXDetector(BaseDetector):
         current_end = None
         current_confidence = 0.0
         
-        for idx, (pred, conf, (start, end)) in enumerate(
-            zip(predictions, confidences, offset_mapping)
-        ):
+        for idx, (pred, conf) in enumerate(zip(predictions, confidences)):
+            # Get offset for this token
+            if idx >= len(offset_mapping):
+                break
+            start, end = offset_mapping[idx]
+            
             # Skip special tokens (offset 0,0)
             if start == end == 0:
                 continue

@@ -47,6 +47,28 @@ SAFE_ALLOWLIST = frozenset([
     "mrs. butterworth", "mrs butterworth",
 ])
 
+# Clinical field labels - these are labels/headers, never PHI
+# PHI-BERT sometimes misclassifies these as NAME entities
+CLINICAL_LABELS = frozenset([
+    # Identifier labels
+    "ssn", "dob", "mrn", "npi", "dea", "phone", "fax", "email",
+    "address", "zip", "dod", "dos", "admit", "discharge", "acct",
+    # Role labels
+    "patient", "provider", "physician", "doctor", "nurse", "md", "do",
+    "rn", "np", "pa", "ma", "cna", "lpn", "lvn", "pt", "ot", "rt",
+    # Demographic labels
+    "name", "age", "sex", "gender", "race", "ethnicity", "dob",
+    "marital", "language", "religion", "occupation",
+    # Clinical section headers
+    "dx", "hx", "rx", "tx", "sx", "pmh", "psh", "fhx", "shx",
+    "cc", "hpi", "ros", "pe", "a/p", "plan", "assessment",
+    "subjective", "objective", "allergies", "medications",
+    "vitals", "labs", "imaging", "procedures", "diagnosis",
+    # Common abbreviations
+    "pt", "pts", "yo", "y/o", "m", "f", "h/o", "s/p", "w/", "c/o",
+    "r/o", "f/u", "prn", "bid", "tid", "qid", "qd", "hs", "ac", "pc",
+])
+
 # Top 500 FDA drugs (generic and brand names that could be confused with personal names)
 # Source: FDA Orange Book, CMS Drug Spending Data, clinical frequency data
 # Lowercase for case-insensitive matching
@@ -295,6 +317,7 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
     
     Rules:
     - Safe allowlist terms: fully suppress (skip)
+    - Clinical labels: suppress if detected as NAME (they're field headers)
     - Drug names WITH medication context: fully suppress (skip)
     - Drug names WITHOUT context: no change (could be a personal name)
     - Dates with publishing context: confidence *= 0.3
@@ -314,6 +337,11 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
         # Common words - suppress if detected as NAME type
         if text_lower in COMMON_WORDS and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - "if" is not a name
+
+        # Clinical labels - suppress if detected as NAME type
+        # These are field headers like "SSN", "DOB", "MRN", not actual PHI
+        if text_lower in CLINICAL_LABELS and span.entity_type.startswith("NAME"):
+            continue  # Don't add to result - "SSN" the label is not a name
 
         # Drug names - fully suppress with medication context
         if text_lower in DRUG_NAMES:

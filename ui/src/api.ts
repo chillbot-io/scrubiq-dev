@@ -64,6 +64,13 @@ export interface TokenInfo {
   safe_harbor: string;
 }
 
+export interface FileInfo {
+  name: string;
+  size: number;
+  pages?: number;
+  phiCount: number;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant';
@@ -74,6 +81,8 @@ export interface Message {
   normalized_content?: string;
   spans?: SpanInfo[];
   timestamp: Date;
+  // File attachments (for display)
+  files?: FileInfo[];
 }
 
 // API Error
@@ -146,6 +155,7 @@ export interface ChatRequest {
   model?: string;
   provider?: string;
   conversation_id?: string;
+  file_ids?: string[];  // Job IDs of uploaded files to include as context
 }
 
 export interface ChatResponse {
@@ -167,7 +177,8 @@ export async function chat(
   text: string,
   model: string = 'claude-3.5-sonnet',
   provider?: string,
-  conversationId?: string
+  conversationId?: string,
+  fileIds?: string[]
 ): Promise<ChatResponse> {
   return request('/chat', {
     method: 'POST',
@@ -176,6 +187,7 @@ export async function chat(
       model, 
       provider,
       conversation_id: conversationId,
+      file_ids: fileIds,
     }),
   });
 }
@@ -269,4 +281,86 @@ export interface GreetingResponse {
 
 export async function getGreeting(): Promise<GreetingResponse> {
   return request('/greeting');
+}
+
+// =============================================================================
+// FILE UPLOAD
+// =============================================================================
+
+export interface UploadResponse {
+  job_id: string;
+  filename: string;
+  status: string;
+}
+
+export interface UploadStatusResponse {
+  job_id: string;
+  filename: string;
+  status: 'uploading' | 'queued' | 'extracting' | 'ocr' | 'detecting' | 'complete' | 'failed';
+  progress: number;
+  pages_total: number | null;
+  pages_processed: number | null;
+  phi_count: number | null;
+  error: string | null;
+}
+
+export interface UploadResultResponse {
+  job_id: string;
+  filename: string;
+  redacted_text: string;
+  spans: SpanInfo[];
+  pages: number;
+  processing_time_ms: number;
+  ocr_confidence: number | null;
+}
+
+/**
+ * Upload a file for processing.
+ * Returns immediately with job_id - poll with getUploadStatus for progress.
+ */
+export async function uploadFile(
+  file: File,
+  conversationId?: string
+): Promise<UploadResponse> {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (conversationId) {
+    formData.append('conversation_id', conversationId);
+  }
+
+  const url = `${API_BASE}/upload`;
+  const response = await fetch(url, {
+    method: 'POST',
+    body: formData,
+    // Don't set Content-Type - browser sets it with boundary for multipart
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: 'Upload failed' }));
+    throw new ApiError(response.status, error.detail || `HTTP ${response.status}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Get upload job status (for polling).
+ */
+export async function getUploadStatus(jobId: string): Promise<UploadStatusResponse> {
+  return request(`/uploads/${jobId}`);
+}
+
+/**
+ * Get upload result (only available when status is 'complete').
+ */
+export async function getUploadResult(jobId: string): Promise<UploadResultResponse> {
+  return request(`/uploads/${jobId}/result`);
+}
+
+/**
+ * List all upload jobs.
+ */
+export async function listUploads(conversationId?: string): Promise<UploadStatusResponse[]> {
+  const query = conversationId ? `?conversation_id=${conversationId}` : '';
+  return request(`/uploads${query}`);
 }

@@ -25,6 +25,7 @@ from .detectors.orchestrator import DetectorOrchestrator
 from .gateway import GatewayClient, GatewayResponse
 from .llm_client import MultiLLMClient, LLMResponse
 from .review import ReviewQueue
+from .files import FileProcessor, OCREngine
 
 
 # =============================================================================
@@ -46,7 +47,7 @@ Important guidelines:
 You may be provided with context from previous conversations to help maintain continuity."""
 
 # Number of messages to include from previous conversations for context
-CROSS_CONVERSATION_CONTEXT_COUNT = 10
+CROSS_CONVERSATION_CONTEXT_COUNT = 0
 
 
 @dataclass
@@ -156,6 +157,8 @@ class ChiefResident:
         self._gateway: Optional[GatewayClient] = None
         self._llm_client: Optional[MultiLLMClient] = None
         self._conversations: Optional[ConversationStore] = None
+        self._file_processor: Optional[FileProcessor] = None
+        self._ocr_engine: Optional[OCREngine] = None
         self._review_queue = ReviewQueue(self.config.review_threshold)
         self._privacy_mode = PrivacyMode.REDACTED
         self._current_conversation_id: Optional[str] = None
@@ -359,6 +362,13 @@ class ChiefResident:
             # Initialize direct LLM client (works without gateway)
             self._llm_client = MultiLLMClient()
 
+            # Initialize OCR engine and file processor
+            self._ocr_engine = OCREngine(self.config.models_dir)
+            self._file_processor = FileProcessor(
+                chief_resident=self,
+                ocr_engine=self._ocr_engine,
+            )
+
             # Log session start
             self._audit.log(AuditEventType.SESSION_UNLOCK, {
                 "session_id": self._session_id,
@@ -377,14 +387,24 @@ class ChiefResident:
     
     def _load_detectors_background(self):
         """Load ML models in background thread."""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
             self._detectors = DetectorOrchestrator(self.config)
         except Exception as e:
             # Log but don't crash - pattern detector still works
-            import logging
-            logging.getLogger(__name__).error(f"Detector loading failed: {e}")
-        finally:
-            self._models_loading = False
+            logger.error(f"Detector loading failed: {e}")
+        
+        # Pre-warm OCR engine (reduces first-call latency from ~3s to ~0.2s)
+        try:
+            if self._ocr_engine and self._ocr_engine.is_available:
+                logger.info("Pre-warming OCR engine...")
+                self._ocr_engine.warm_up()
+        except Exception as e:
+            logger.warning(f"OCR warm-up failed: {e}")
+        
+        self._models_loading = False
 
     def lock(self):
         """Lock session, clear keys from memory."""
@@ -993,8 +1013,147 @@ class ChiefResident:
         self._require_unlock()
         return self._conversations.delete_message(msg_id)
 
+    # =========================================================================
+    # FILE PROCESSING
+    # =========================================================================
+
+    def process_file(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+    ) -> dict:
+        """
+        Process a file synchronously.
+        
+        Args:
+            content: File bytes
+            filename: Original filename
+            content_type: MIME type (inferred if not provided)
+            conversation_id: Optional conversation to link to
+            
+        Returns:
+            Job result dict with redacted_text, spans, etc.
+        """
+        self._require_unlock()
+        
+        if not self._file_processor:
+            raise RuntimeError("File processor not initialized")
+        
+        job = self._file_processor.process_file(
+            content=content,
+            filename=filename,
+            content_type=content_type,
+            conversation_id=conversation_id,
+        )
+        
+        return job.to_result_dict() or job.to_dict()
+
+    def process_file_async(
+        self,
+        content: bytes,
+        filename: str,
+        content_type: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+    ) -> str:
+        """
+        Start async file processing.
+        
+        Returns job ID immediately. Poll with get_upload_job() for status.
+        
+        Args:
+            content: File bytes
+            filename: Original filename
+            content_type: MIME type (inferred if not provided)
+            conversation_id: Optional conversation to link to
+            
+        Returns:
+            Job ID for status polling
+        """
+        self._require_unlock()
+        
+        if not self._file_processor:
+            raise RuntimeError("File processor not initialized")
+        
+        job = self._file_processor.process_file_async(
+            content=content,
+            filename=filename,
+            content_type=content_type,
+            conversation_id=conversation_id,
+        )
+        
+        return job.id
+
+    def get_upload_job(self, job_id: str) -> Optional[dict]:
+        """
+        Get upload job status.
+        
+        Args:
+            job_id: Job ID from process_file_async
+            
+        Returns:
+            Job status dict, or None if not found
+        """
+        self._require_unlock()
+        
+        if not self._file_processor:
+            return None
+        
+        job = self._file_processor.get_job(job_id)
+        if not job:
+            return None
+        
+        return job.to_dict()
+
+    def get_upload_result(self, job_id: str) -> Optional[dict]:
+        """
+        Get upload job result (only if complete).
+        
+        Args:
+            job_id: Job ID from process_file_async
+            
+        Returns:
+            Result dict with redacted_text and spans, or None if not complete
+        """
+        self._require_unlock()
+        
+        if not self._file_processor:
+            return None
+        
+        return self._file_processor.get_job_result(job_id)
+
+    def list_upload_jobs(
+        self,
+        conversation_id: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[dict]:
+        """
+        List upload jobs.
+        
+        Args:
+            conversation_id: Filter by conversation
+            limit: Maximum jobs to return
+            
+        Returns:
+            List of job status dicts
+        """
+        self._require_unlock()
+        
+        if not self._file_processor:
+            return []
+        
+        jobs = self._file_processor.list_jobs(
+            conversation_id=conversation_id,
+            limit=limit,
+        )
+        
+        return [j.to_dict() for j in jobs]
+
     def close(self):
         """Clean shutdown with key destruction."""
+        if self._file_processor:
+            self._file_processor.shutdown()
         if self._keys:
             self._keys.destroy()
             self._keys = None

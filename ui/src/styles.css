@@ -1253,3 +1253,316 @@ textarea:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
+
+/* =============================================================================
+   FILE UPLOAD UI
+   ============================================================================= */
+
+/* Drop zone overlay */
+.drop-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(138, 110, 78, 0.15);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    border: 3px dashed var(--primary);
+    border-radius: 12px;
+    margin: 12px;
+}
+
+.drop-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 40px;
+    background: var(--bg-surface);
+    border-radius: 16px;
+    box-shadow: var(--shadow-md);
+}
+
+.drop-content svg {
+    width: 48px;
+    height: 48px;
+    color: var(--primary);
+}
+
+.drop-content span {
+    font-family: var(--font-ui);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.drop-content .drop-hint {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.chat-area.dragging {
+    position: relative;
+}
+
+/* Attachments area */
+.attachments-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    margin-bottom: -1px;
+}
+
+/* Attach button */
+.attach-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all var(--transition-fast);
+    flex-shrink: 0;
+}
+
+.attach-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.attach-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Update input wrapper for attach button */
+.input-wrapper {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 8px 12px;
+    transition: all var(--transition-fast);
+}
+
+.attachments-area + form .input-wrapper {
+    border-radius: 0 0 12px 12px;
+}
+
+/* File chip styles */
+.file-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--bg-base);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    font-size: 13px;
+    max-width: 280px;
+}
+
+.file-chip.processing {
+    border-color: var(--primary-light);
+}
+
+.file-chip.complete {
+    border-color: var(--success);
+    background: color-mix(in srgb, var(--success) 5%, var(--bg-base));
+}
+
+.file-chip.failed {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 5%, var(--bg-base));
+}
+
+.file-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.file-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.file-name {
+    font-family: var(--font-ui);
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.file-meta {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.file-status-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.file-status {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.progress-bar {
+    width: 50px;
+    height: 4px;
+    background: var(--border-light);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--primary);
+    transition: width 0.2s ease;
+}
+
+.phi-badge {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    background: var(--token-bg);
+    border-radius: 4px;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--token-text);
+}
+
+.error-text {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    color: var(--error);
+}
+
+.remove-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all var(--transition-fast);
+    flex-shrink: 0;
+}
+
+.remove-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.remove-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Dark mode adjustments for file UI */
+.dark .drop-overlay {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.dark .file-chip {
+    background: var(--bg-elevated);
+}
+
+.dark .file-chip.complete {
+    background: color-mix(in srgb, var(--success) 10%, var(--bg-elevated));
+}
+
+.dark .file-chip.failed {
+    background: color-mix(in srgb, var(--error) 10%, var(--bg-elevated));
+}
+
+/* =============================================================================
+   MESSAGE FILE BADGES
+   ============================================================================= */
+
+.message-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.message-file-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    font-family: var(--font-ui);
+    font-size: 12px;
+}
+
+.message-file-badge .file-icon {
+    font-size: 14px;
+}
+
+.message-file-badge .file-name {
+    font-weight: 500;
+    color: var(--text-primary);
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.message-file-badge .file-pages {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.message-file-badge .file-phi {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 5px;
+    background: var(--token-bg);
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--token-text);
+}
+
+.message.user .message-file-badge {
+    background: var(--bg-base);
+}
+
+/* Dark mode */
+.dark .message-file-badge {
+    background: var(--bg-elevated);
+    border-color: var(--border-medium);
+}

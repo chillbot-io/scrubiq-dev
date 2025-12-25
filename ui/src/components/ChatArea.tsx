@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
-import { chat, getConversation, Message, SpanInfo } from '../api';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { chat, getConversation, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '../api';
+import FileChip, { FileAttachment } from './FileChip';
 
 // Provider config - one model per provider
 const PROVIDERS: Record<string, { name: string; model: string; displayName: string }> = {
@@ -48,6 +49,15 @@ function ArrowDownIcon() {
   );
 }
 
+// Paperclip icon for file attachment
+function PaperclipIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+    </svg>
+  );
+}
+
 interface ChatAreaProps {
   messages: Message[];
   privacyMode: boolean;
@@ -77,16 +87,20 @@ export default function ChatArea({
   conversationTitle,
   provider,
   onProviderChange,
-  modelsReady,
+  modelsReady: _modelsReady,  // May be used for loading indicator
   greeting,
 }: ChatAreaProps) {
   const [input, setInput] = useState('');
   const [loadingStage, setLoadingStage] = useState<LoadingStage>('idle');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
+  const [attachments, setAttachments] = useState<FileAttachment[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dropZoneRef = useRef<HTMLDivElement>(null);
 
   const isProcessing = loadingStage !== 'idle';
 
@@ -118,16 +132,170 @@ export default function ChatArea({
     return () => container.removeEventListener('scroll', handleScroll);
   }, [messages.length]);
 
+  // Allowed file types
+  const ALLOWED_EXTENSIONS = [
+    '.pdf', '.docx', '.doc', '.xlsx', '.xls', '.csv', '.txt', '.rtf',
+    '.jpg', '.jpeg', '.png', '.tiff', '.tif', '.heic', '.gif', '.bmp', '.webp'
+  ];
+
+  const isAllowedFile = (file: File): boolean => {
+    const ext = '.' + file.name.split('.').pop()?.toLowerCase();
+    return ALLOWED_EXTENSIONS.includes(ext);
+  };
+
+  // Handle file selection (from input or drop)
+  const handleFiles = useCallback(async (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    const validFiles = fileArray.filter(isAllowedFile);
+    
+    if (validFiles.length < fileArray.length) {
+      console.warn('Some files were rejected (unsupported type)');
+    }
+
+    for (const file of validFiles) {
+      const id = crypto.randomUUID();
+      
+      // Add pending attachment
+      const attachment: FileAttachment = {
+        id,
+        file,
+        status: 'pending',
+        progress: 0,
+      };
+      setAttachments(prev => [...prev, attachment]);
+
+      // Start upload
+      try {
+        setAttachments(prev => 
+          prev.map(a => a.id === id ? { ...a, status: 'uploading' } : a)
+        );
+
+        const response = await uploadFile(file, conversationId || undefined);
+        
+        setAttachments(prev => 
+          prev.map(a => a.id === id ? { 
+            ...a, 
+            jobId: response.job_id, 
+            status: response.status as FileAttachment['status'],
+          } : a)
+        );
+      } catch (err) {
+        console.error('Upload failed:', err);
+        setAttachments(prev => 
+          prev.map(a => a.id === id ? { 
+            ...a, 
+            status: 'failed',
+            error: err instanceof Error ? err.message : 'Upload failed',
+          } : a)
+        );
+      }
+    }
+  }, [conversationId]);
+
+  // Handle file status update (called by FileChip during polling)
+  const handleStatusUpdate = useCallback((
+    id: string, 
+    status: FileAttachment['status'], 
+    progress: number,
+    error?: string
+  ) => {
+    setAttachments(prev => 
+      prev.map(a => a.id === id ? { 
+        ...a, 
+        status,
+        progress,
+        error,
+      } : a)
+    );
+  }, []);
+
+  // Handle file completion (called by FileChip when polling completes)
+  const handleFileComplete = useCallback((id: string, result: UploadResultResponse) => {
+    setAttachments(prev => 
+      prev.map(a => a.id === id ? { 
+        ...a, 
+        status: 'complete',
+        progress: 1,
+        result,
+      } : a)
+    );
+  }, []);
+
+  // Remove attachment
+  const handleRemoveAttachment = useCallback((id: string) => {
+    setAttachments(prev => prev.filter(a => a.id !== id));
+  }, []);
+
+  // Drag and drop handlers
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Only set to false if leaving the drop zone entirely
+    if (e.currentTarget === dropZoneRef.current && !e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragging(false);
+    }
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFiles(e.dataTransfer.files);
+    }
+  }, [handleFiles]);
+
+  // File input change handler
+  const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleFiles(e.target.files);
+      e.target.value = ''; // Reset input
+    }
+  }, [handleFiles]);
+
   function scrollToBottom() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || isProcessing) return;
+    
+    // Get completed file attachments
+    const completedFiles = attachments.filter(a => a.status === 'complete' && a.result && a.jobId);
+    const hasFiles = completedFiles.length > 0;
+    const hasText = input.trim().length > 0;
+    
+    // Need either text or files
+    if ((!hasText && !hasFiles) || isProcessing) return;
 
     const userText = input.trim();
     setInput('');
+    
+    // Build file info for display (not sending content - backend will fetch via job IDs)
+    const fileInfos: FileInfo[] = completedFiles.map(attachment => ({
+      name: attachment.file.name,
+      size: attachment.file.size,
+      pages: attachment.result?.pages,
+      phiCount: attachment.result?.spans?.length || 0,
+    }));
+    
+    // Get job IDs for backend to fetch file content
+    const fileIds = completedFiles.map(a => a.jobId!);
+    
+    // Clear attachments
+    setAttachments([]);
     
     // Show loading immediately
     setLoadingStage('processing');
@@ -136,6 +304,10 @@ export default function ChatArea({
       // Get model for current provider
       const model = PROVIDERS[provider]?.model || 'gpt-4o';
       
+      // Send user text + file IDs (backend fetches file content and constructs full message)
+      // If no text but has files, send a default message
+      const messageText = hasText ? userText : `Please analyze the attached file${fileInfos.length > 1 ? 's' : ''}.`;
+      
       // Retry loop for when models are still loading
       let result;
       let retries = 0;
@@ -143,7 +315,13 @@ export default function ChatArea({
       
       while (retries < maxRetries) {
         try {
-          result = await chat(userText, model, provider, conversationId || undefined);
+          result = await chat(
+            messageText, 
+            model, 
+            provider, 
+            conversationId || undefined,
+            fileIds.length > 0 ? fileIds : undefined  // Pass file IDs to backend
+          );
           break; // Success, exit retry loop
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
@@ -162,14 +340,16 @@ export default function ChatArea({
       }
 
       // Create user message with redaction info
+      // Display the user text (or file summary), track files separately
       const userMessage: Message = {
         id: crypto.randomUUID(),
         role: 'user',
-        content: userText,
+        content: hasText ? userText : `Uploaded ${fileInfos.length} file${fileInfos.length > 1 ? 's' : ''}`,
         redacted_content: result.user_redacted,
         normalized_content: result.user_normalized,
         spans: result.spans || [],
         timestamp: new Date(),
+        files: fileInfos.length > 0 ? fileInfos : undefined,
       };
       onNewMessage(userMessage, result.spans || [], result.conversation_id || undefined);
 
@@ -305,7 +485,25 @@ export default function ChatArea({
   }
 
   return (
-    <main className={`chat-area ${!privacyMode ? 'research-mode' : ''}`}>
+    <main 
+      className={`chat-area ${!privacyMode ? 'research-mode' : ''} ${isDragging ? 'dragging' : ''}`}
+      ref={dropZoneRef}
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      {/* Drop zone overlay */}
+      {isDragging && (
+        <div className="drop-overlay">
+          <div className="drop-content">
+            <PaperclipIcon />
+            <span>Drop files to attach</span>
+            <span className="drop-hint">PDF, DOCX, images, spreadsheets</span>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="chat-header">
         <div className="chat-title-section">
@@ -356,6 +554,23 @@ export default function ChatArea({
 
         {messages.map((message) => (
           <div key={message.id} className={`message ${message.role}`}>
+            {/* File attachments badges */}
+            {message.files && message.files.length > 0 && (
+              <div className="message-files">
+                {message.files.map((file, idx) => (
+                  <div key={idx} className="message-file-badge">
+                    <span className="file-icon">📄</span>
+                    <span className="file-name">{file.name}</span>
+                    {file.pages && file.pages > 1 && (
+                      <span className="file-pages">{file.pages} pages</span>
+                    )}
+                    {file.phiCount > 0 && (
+                      <span className="file-phi">🛡️ {file.phiCount}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="message-content">
               {renderContent(message)}
             </div>
@@ -401,8 +616,45 @@ export default function ChatArea({
 
       {/* Input */}
       <div className="chat-input-area">
+        {/* File attachments */}
+        {attachments.length > 0 && (
+          <div className="attachments-area">
+            {attachments.map(attachment => (
+              <FileChip
+                key={attachment.id}
+                attachment={attachment}
+                onRemove={handleRemoveAttachment}
+                onStatusUpdate={handleStatusUpdate}
+                onComplete={handleFileComplete}
+                privacyMode={privacyMode}
+              />
+            ))}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit}>
           <div className="input-wrapper">
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.rtf,.jpg,.jpeg,.png,.tiff,.tif,.heic,.gif,.bmp,.webp"
+              onChange={handleFileInputChange}
+              style={{ display: 'none' }}
+            />
+            
+            {/* Attachment button */}
+            <button
+              type="button"
+              className="attach-btn"
+              onClick={() => fileInputRef.current?.click()}
+              title="Attach file (PDF, DOCX, images)"
+              disabled={isProcessing}
+            >
+              <PaperclipIcon />
+            </button>
+
             <textarea
               ref={textareaRef}
               className="chat-input"
@@ -416,7 +668,7 @@ export default function ChatArea({
             <button
               type="submit"
               className="send-btn"
-              disabled={!input.trim() || isProcessing}
+              disabled={(!input.trim() && attachments.filter(a => a.status === 'complete').length === 0) || isProcessing}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -430,6 +682,12 @@ export default function ChatArea({
           <span>PHI redacted locally</span>
           <span className="sep">·</span>
           <span>HIPAA compliant</span>
+          {attachments.length > 0 && (
+            <>
+              <span className="sep">·</span>
+              <span>{attachments.length} file{attachments.length > 1 ? 's' : ''}</span>
+            </>
+          )}
         </div>
       </div>
     </main>

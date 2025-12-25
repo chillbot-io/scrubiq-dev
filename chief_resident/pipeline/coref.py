@@ -51,12 +51,14 @@ PRONOUNS = frozenset([
 
 _ONNX_SESSION = None
 _TOKENIZER = None
+_USE_FAST_TOKENIZER = False
 _ONNX_AVAILABLE = None
 
 # Model paths
 MODEL_DIR = Path.home() / ".chief_resident" / "models"
 ONNX_PATH = MODEL_DIR / "fastcoref.onnx"
-TOKENIZER_PATH = MODEL_DIR / "fastcoref_tokenizer"
+TOKENIZER_JSON_PATH = MODEL_DIR / "fastcoref.tokenizer.json"  # Standalone (preferred)
+TOKENIZER_DIR_PATH = MODEL_DIR / "fastcoref_tokenizer"  # HuggingFace fallback
 CONFIG_PATH = MODEL_DIR / "fastcoref.config.json"
 
 
@@ -73,16 +75,21 @@ def _check_onnx_available() -> bool:
         _ONNX_AVAILABLE = False
         return False
     
-    if not TOKENIZER_PATH.exists():
+    # Check for tokenizer (either standalone or HF directory)
+    if not TOKENIZER_JSON_PATH.exists() and not TOKENIZER_DIR_PATH.exists():
         logger.warning(
-            f"FastCoref tokenizer not found at {TOKENIZER_PATH} - using rule-based fallback"
+            f"FastCoref tokenizer not found - using rule-based fallback"
         )
         _ONNX_AVAILABLE = False
         return False
     
     try:
         import onnxruntime
-        from transformers import AutoTokenizer
+        # Check for tokenizer library (preferred) or transformers (fallback)
+        try:
+            from tokenizers import Tokenizer
+        except ImportError:
+            from transformers import AutoTokenizer
         _ONNX_AVAILABLE = True
         logger.info("FastCoref ONNX model available")
     except ImportError as e:
@@ -113,13 +120,65 @@ def _get_onnx_session():
 
 
 def _get_tokenizer():
-    """Lazy-load tokenizer."""
-    global _TOKENIZER
-    if _TOKENIZER is None:
+    """Lazy-load tokenizer. Prefers standalone .tokenizer.json."""
+    global _TOKENIZER, _USE_FAST_TOKENIZER
+    
+    if _TOKENIZER is not None:
+        return _TOKENIZER, _USE_FAST_TOKENIZER
+    
+    # Try standalone tokenizer first (no transformers needed)
+    if TOKENIZER_JSON_PATH.exists():
+        from tokenizers import Tokenizer
+        _TOKENIZER = Tokenizer.from_file(str(TOKENIZER_JSON_PATH))
+        _TOKENIZER.enable_truncation(max_length=512)
+        _TOKENIZER.enable_padding(length=512, pad_id=0, pad_token="[PAD]")
+        _USE_FAST_TOKENIZER = True
+        logger.info("FastCoref tokenizer loaded (standalone)")
+        return _TOKENIZER, _USE_FAST_TOKENIZER
+    
+    # Fallback to HuggingFace tokenizer
+    if TOKENIZER_DIR_PATH.exists():
         from transformers import AutoTokenizer
-        _TOKENIZER = AutoTokenizer.from_pretrained(str(TOKENIZER_PATH))
-        logger.info("FastCoref tokenizer loaded")
-    return _TOKENIZER
+        _TOKENIZER = AutoTokenizer.from_pretrained(str(TOKENIZER_DIR_PATH))
+        _USE_FAST_TOKENIZER = False
+        logger.info("FastCoref tokenizer loaded (HuggingFace)")
+        return _TOKENIZER, _USE_FAST_TOKENIZER
+    
+    raise FileNotFoundError(
+        f"No tokenizer found. Expected {TOKENIZER_JSON_PATH} or {TOKENIZER_DIR_PATH}"
+    )
+
+
+def _tokenize_for_coref(text: str) -> Tuple[np.ndarray, np.ndarray, List[Tuple[int, int]]]:
+    """Tokenize text for coref model.
+    
+    Returns:
+        (input_ids, attention_mask, offset_mapping)
+    """
+    tokenizer, is_fast = _get_tokenizer()
+    
+    if is_fast:
+        # tokenizers library
+        encoded = tokenizer.encode(text)
+        input_ids = np.array([encoded.ids], dtype=np.int64)
+        attention_mask = np.array([encoded.attention_mask], dtype=np.int64)
+        offset_mapping = encoded.offsets
+    else:
+        # transformers library
+        inputs = tokenizer(
+            text,
+            return_tensors="np",
+            padding="max_length",
+            truncation=True,
+            max_length=512,
+            return_offsets_mapping=True,
+        )
+        input_ids = inputs['input_ids']
+        attention_mask = inputs['attention_mask']
+        offset_mapping = inputs['offset_mapping'][0].tolist()
+        offset_mapping = [(int(s), int(e)) for s, e in offset_mapping]
+    
+    return input_ids, attention_mask, offset_mapping
 
 
 def _get_mention_candidates(
@@ -272,25 +331,16 @@ def _resolve_with_onnx(
     6. Expand to pronouns in those clusters
     """
     session = _get_onnx_session()
-    tokenizer = _get_tokenizer()
     
     # Tokenize with offset mapping
-    encoded = tokenizer(
-        text,
-        return_tensors='np',
-        return_offsets_mapping=True,
-        truncation=True,
-        max_length=512,
-    )
-    
-    offset_mapping = encoded.pop('offset_mapping')[0].tolist()
+    input_ids, attention_mask, offset_mapping = _tokenize_for_coref(text)
     
     # Run ONNX inference
     outputs = session.run(
         None,
         {
-            'input_ids': encoded['input_ids'],
-            'attention_mask': encoded['attention_mask'],
+            'input_ids': input_ids,
+            'attention_mask': attention_mask,
         }
     )
     
@@ -308,7 +358,7 @@ def _resolve_with_onnx(
     mentions = _get_mention_candidates(
         mention_start_scores,
         mention_end_scores,
-        encoded['attention_mask'][0],
+        attention_mask[0],
     )
     
     if not mentions:
