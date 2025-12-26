@@ -159,6 +159,55 @@ class AnthropicClient(LLMClient):
                 latency_ms=latency,
                 error=str(e),
             )
+    
+    def chat_stream(
+        self,
+        messages: List[Dict[str, str]],
+        model: str = "claude-3.5-sonnet"
+    ):
+        """
+        Stream chat response from Claude.
+        
+        Yields text chunks as they arrive.
+        Final chunk will be None to signal completion.
+        """
+        if not self.is_available():
+            yield None  # Signal completion with error
+            return
+        
+        # Map friendly name to API model ID
+        api_model = self.MODEL_MAP.get(model, model)
+        
+        # Extract system message
+        system_content = None
+        chat_messages = []
+        for msg in messages:
+            if msg.get("role") == "system":
+                system_content = msg.get("content", "")
+            else:
+                chat_messages.append(msg)
+        
+        try:
+            # Build request kwargs
+            request_kwargs = {
+                "model": api_model,
+                "max_tokens": 4096,
+                "messages": chat_messages,
+            }
+            if system_content:
+                request_kwargs["system"] = system_content
+            
+            # Use streaming API
+            with self._client.messages.stream(**request_kwargs) as stream:
+                for text in stream.text_stream:
+                    yield text
+            
+            # Signal completion
+            yield None
+            
+        except Exception as e:
+            logger.error(f"Anthropic streaming error: {e}")
+            yield None
 
 
 class OpenAIClient(LLMClient):
@@ -675,6 +724,43 @@ class MultiLLMClient:
             )
         
         return client.chat(messages, actual_model)
+    
+    def chat_stream(
+        self,
+        messages: List[Dict[str, str]],
+        model: str,
+        provider: Optional[str] = None,
+    ):
+        """
+        Stream chat response from appropriate provider.
+        
+        Currently only Anthropic supports streaming.
+        Other providers will yield the full response as a single chunk.
+        
+        Yields text chunks. Final chunk is None.
+        """
+        # Handle azure: prefix
+        actual_model = model
+        if model.lower().startswith("azure:"):
+            actual_model = model[6:]
+        
+        # Determine provider
+        provider_name = provider or self.get_provider(model)
+        client = self.clients.get(provider_name)
+        
+        if not client or not client.is_available():
+            yield None
+            return
+        
+        # Anthropic supports streaming
+        if provider_name == "anthropic" and hasattr(client, 'chat_stream'):
+            yield from client.chat_stream(messages, actual_model)
+        else:
+            # Fallback: get full response and yield as single chunk
+            response = client.chat(messages, actual_model)
+            if response.success:
+                yield response.text
+            yield None
 
 
 # Convenience function

@@ -25,15 +25,12 @@ export default function App() {
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [privacyMode, setPrivacyMode] = useState(true);
   
-  // Dark mode state
-  const [darkMode, setDarkMode] = useState(() => {
+  // Dark mode state (for future use)
+  const [darkMode] = useState(() => {
     // Check localStorage first, default to dark
     const stored = localStorage.getItem('chief-resident-theme');
     return stored ? stored === 'dark' : true;
   });
-
-  // Provider state
-  const [provider, setProvider] = useState('openai');
 
   // Model loading state
   const [modelsReady, setModelsReady] = useState(false);
@@ -137,10 +134,6 @@ export default function App() {
       // Use default greeting on failure
       setGreeting(DEFAULT_GREETING);
     }
-  }
-
-  function handleThemeToggle() {
-    setDarkMode(prev => !prev);
   }
 
   function handleUnlock() {
@@ -273,8 +266,6 @@ export default function App() {
         isInitialized={status?.initialized ?? false}
         isNewVault={status?.is_new_vault ?? true}
         vaultNeedsUpgrade={status?.vault_needs_upgrade ?? false}
-        provider={provider}
-        onProviderChange={setProvider}
       />
     );
   }
@@ -302,11 +293,7 @@ export default function App() {
         onTitleUpdate={handleTitleUpdate}
         conversationId={conversationId}
         conversationTitle={conversationTitle}
-        provider={provider}
-        onProviderChange={setProvider}
         modelsReady={modelsReady}
-        darkMode={darkMode}
-        onThemeToggle={handleThemeToggle}
         greeting={greeting}
       />
 

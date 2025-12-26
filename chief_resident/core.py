@@ -16,16 +16,22 @@ from .auth.timeout import SessionTimeout
 from .pipeline.normalizer import normalize_text
 from .pipeline.merger import merge_spans, normalize_name_types
 from .pipeline.repeats import expand_repeated_values
-from .pipeline.coref import resolve_coreferences
+# LAZY IMPORT: from .pipeline.coref import resolve_coreferences  # Loaded in redact()
 from .pipeline.safe_harbor import apply_safe_harbor
 from .pipeline.allowlist import apply_allowlist
 from .pipeline.tokenizer import tokenize
 from .pipeline.restorer import restore
-from .detectors.orchestrator import DetectorOrchestrator
+# LAZY IMPORT: from .detectors.orchestrator import DetectorOrchestrator  # Loaded in background thread
 from .gateway import GatewayClient, GatewayResponse
 from .llm_client import MultiLLMClient, LLMResponse
 from .review import ReviewQueue
-from .files import FileProcessor, OCREngine
+# LAZY IMPORT: from .files import FileProcessor, OCREngine  # Loaded in background thread
+
+# Type hints for lazy-loaded classes (for IDE support)
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from .detectors.orchestrator import DetectorOrchestrator
+    from .files import FileProcessor, OCREngine
 
 
 # =============================================================================
@@ -362,12 +368,10 @@ class ChiefResident:
             # Initialize direct LLM client (works without gateway)
             self._llm_client = MultiLLMClient()
 
-            # Initialize OCR engine and file processor
-            self._ocr_engine = OCREngine(self.config.models_dir)
-            self._file_processor = FileProcessor(
-                chief_resident=self,
-                ocr_engine=self._ocr_engine,
-            )
+            # OCR engine and file processor are initialized in background thread
+            # to avoid blocking unlock
+            self._ocr_engine = None
+            self._file_processor = None
 
             # Log session start
             self._audit.log(AuditEventType.SESSION_UNLOCK, {
@@ -386,7 +390,16 @@ class ChiefResident:
             return True
     
     def _load_detectors_background(self):
-        """Load ML models in background thread."""
+        """Load ML models in background thread.
+        
+        This runs AFTER unlock returns, so the user sees immediate response.
+        Heavy imports (ONNX, numpy, OCR) happen here, not at module load.
+        """
+        # LAZY IMPORTS - only load when background thread runs
+        from .detectors.orchestrator import DetectorOrchestrator
+        from .files import OCREngine, FileProcessor
+        from .pipeline.coref import resolve_coreferences  # Pre-cache for later use
+        
         import logging
         logger = logging.getLogger(__name__)
         
@@ -396,13 +409,26 @@ class ChiefResident:
             # Log but don't crash - pattern detector still works
             logger.error(f"Detector loading failed: {e}")
         
-        # Pre-warm OCR engine (reduces first-call latency from ~3s to ~0.2s)
+        # Initialize OCR engine (moved from unlock)
         try:
+            self._ocr_engine = OCREngine(self.config.models_dir)
+            # Pre-warm OCR engine (reduces first-call latency from ~3s to ~0.2s)
             if self._ocr_engine and self._ocr_engine.is_available:
                 logger.info("Pre-warming OCR engine...")
                 self._ocr_engine.warm_up()
         except Exception as e:
-            logger.warning(f"OCR warm-up failed: {e}")
+            logger.warning(f"OCR initialization failed: {e}")
+            self._ocr_engine = None
+        
+        # Initialize FileProcessor (moved from unlock)
+        try:
+            self._file_processor = FileProcessor(
+                chief_resident=self,
+                ocr_engine=self._ocr_engine,
+            )
+        except Exception as e:
+            logger.warning(f"FileProcessor initialization failed: {e}")
+            self._file_processor = None
         
         self._models_loading = False
 
@@ -482,6 +508,8 @@ class ChiefResident:
 
         # 4. Coreference
         if self.config.coref_enabled:
+            # Lazy import - already cached after first call from background thread
+            from .pipeline.coref import resolve_coreferences
             merged = resolve_coreferences(
                 normalized,
                 merged,
@@ -1039,6 +1067,8 @@ class ChiefResident:
         self._require_unlock()
         
         if not self._file_processor:
+            if self._models_loading:
+                raise RuntimeError("MODELS_LOADING: File processing not ready yet. Please wait for initialization to complete.")
             raise RuntimeError("File processor not initialized")
         
         job = self._file_processor.process_file(
@@ -1074,6 +1104,8 @@ class ChiefResident:
         self._require_unlock()
         
         if not self._file_processor:
+            if self._models_loading:
+                raise RuntimeError("MODELS_LOADING: File processing not ready yet. Please wait for initialization to complete.")
             raise RuntimeError("File processor not initialized")
         
         job = self._file_processor.process_file_async(

@@ -1,7 +1,9 @@
 """API routes for Chief Resident."""
 
+import json
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..types import PrivacyMode
@@ -184,10 +186,24 @@ class AuditVerifyResponse(BaseModel):
 @router.post("/unlock", response_model=UnlockResponse)
 def unlock(req: UnlockRequest, cr: ChiefResident = Depends(get_chief_resident)):
     """Unlock session with PIN."""
+    import time
+    
+    start = time.time()
+    print(f"[TIMING] unlock endpoint started", flush=True)
+    
     try:
+        t1 = time.time()
         success = cr.unlock(req.pin)
-        return UnlockResponse(success=success)
+        print(f"[TIMING] cr.unlock() took {time.time() - t1:.2f}s", flush=True)
+        
+        t2 = time.time()
+        resp = UnlockResponse(success=success)
+        print(f"[TIMING] response creation took {time.time() - t2:.2f}s", flush=True)
+        
+        print(f"[TIMING] total endpoint: {time.time() - start:.2f}s", flush=True)
+        return resp
     except Exception as e:
+        print(f"[TIMING] exception after {time.time() - start:.2f}s: {e}", flush=True)
         return UnlockResponse(success=False, error=str(e))
 
 
@@ -343,6 +359,127 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
         conversation_id=result.conversation_id,
         error=result.error,
     )
+
+
+@router.post("/chat/stream")
+def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
+    """
+    Streaming chat flow: redact user message → stream LLM response → restore.
+    
+    Returns Server-Sent Events (SSE):
+    - type: "redaction" - Initial redaction info (spans, redacted text)
+    - type: "token" - LLM response text chunk
+    - type: "done" - Stream complete
+    """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    def generate():
+        # Build message with file context if provided
+        message = req.text
+        
+        if req.file_ids:
+            file_contents = []
+            for job_id in req.file_ids:
+                result = cr.get_upload_result(job_id)
+                if result and result.get("redacted_text"):
+                    filename = result.get("filename", "document")
+                    file_contents.append(f"[{filename}]\n{result['redacted_text']}")
+            
+            if file_contents:
+                files_section = "\n\n---\n".join(file_contents)
+                message = f"Attached document(s):\n\n{files_section}\n\n---\n\nUser message: {req.text}"
+        
+        # Ensure conversation context
+        if req.conversation_id:
+            cr.set_current_conversation(req.conversation_id)
+        elif cr._current_conversation_id is None:
+            cr.create_conversation("New conversation")
+        
+        # Redact user message
+        redaction = cr.redact(message)
+        
+        # Send redaction info first
+        spans_data = [
+            {
+                "start": s.start,
+                "end": s.end,
+                "text": s.text,
+                "entity_type": s.entity_type,
+                "confidence": s.confidence,
+                "detector": s.detector,
+                "token": getattr(s, 'token', None),
+            }
+            for s in redaction.spans
+        ]
+        
+        redaction_event = {
+            "type": "redaction",
+            "user_redacted": redaction.redacted,
+            "user_normalized": redaction.normalized_input,
+            "spans": spans_data,
+            "conversation_id": cr._current_conversation_id,
+        }
+        yield f"data: {json.dumps(redaction_event)}\n\n"
+        
+        # Build messages for LLM
+        from ..core import SYSTEM_PROMPT
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": redaction.redacted},
+        ]
+        
+        # Stream from LLM
+        full_response = ""
+        for chunk in cr._llm_client.chat_stream(
+            messages=messages,
+            model=req.model,
+            provider=req.provider,
+        ):
+            if chunk is None:
+                break
+            full_response += chunk
+            token_event = {"type": "token", "text": chunk}
+            yield f"data: {json.dumps(token_event)}\n\n"
+        
+        # Restore the full response
+        restored = cr.restore(full_response)
+        
+        # Save messages to conversation
+        cr.add_message(
+            conv_id=cr._current_conversation_id,
+            role="user",
+            content=message,
+            redacted_content=redaction.redacted,
+            spans=[{
+                "start": s.start,
+                "end": s.end,
+                "text": s.text,
+                "entity_type": s.entity_type,
+                "confidence": s.confidence,
+                "detector": s.detector,
+                "token": getattr(s, 'token', None),
+            } for s in redaction.spans],
+        )
+        
+        cr.add_message(
+            conv_id=cr._current_conversation_id,
+            role="assistant",
+            content=restored.restored,
+            redacted_content=full_response,
+            model=req.model,
+            provider=req.provider or cr._llm_client.get_provider(req.model),
+        )
+        
+        # Send done event with final info
+        done_event = {
+            "type": "done",
+            "assistant_redacted": full_response,
+            "assistant_restored": restored.restored,
+        }
+        yield f"data: {json.dumps(done_event)}\n\n"
+    
+    return StreamingResponse(generate(), media_type="text/event-stream")
 
 
 @router.get("/tokens", response_model=List[TokenInfo])

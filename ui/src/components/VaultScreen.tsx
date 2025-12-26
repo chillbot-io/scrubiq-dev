@@ -1,22 +1,11 @@
 import { useState } from 'react';
 import { unlock } from '../api';
 
-// Provider config - one model per provider
-const PROVIDERS = [
-  { id: 'openai', name: 'OpenAI', model: 'gpt-4o' },
-  { id: 'anthropic', name: 'Anthropic Claude', model: 'claude-3.5-sonnet' },
-  { id: 'gemini', name: 'Google Gemini', model: 'gemini-1.5-flash' },
-  { id: 'azure', name: 'Azure OpenAI', model: 'azure:gpt-4o' },
-  { id: 'ollama', name: 'Ollama (Local)', model: 'llama3.2' },
-];
-
 interface VaultScreenProps {
   onUnlock: () => void;
   isInitialized: boolean;
   isNewVault: boolean;
   vaultNeedsUpgrade: boolean;
-  provider: string;
-  onProviderChange: (provider: string) => void;
 }
 
 export default function VaultScreen({ 
@@ -24,8 +13,6 @@ export default function VaultScreen({
   isInitialized, 
   isNewVault,
   vaultNeedsUpgrade,
-  provider, 
-  onProviderChange 
 }: VaultScreenProps) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -86,19 +73,6 @@ export default function VaultScreen({
 
         <div className="vault-card">
           <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label className="form-label">LLM Provider</label>
-              <select 
-                className="form-select"
-                value={provider}
-                onChange={(e) => onProviderChange(e.target.value)}
-              >
-                {PROVIDERS.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-            </div>
-
             <div className="form-group">
               <label className="form-label">
                 {isInitialized ? 'Enter PIN' : 'Create PIN'}

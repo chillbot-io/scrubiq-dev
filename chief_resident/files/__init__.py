@@ -2,22 +2,9 @@
 File processing module for Chief Resident.
 
 Handles file upload, text extraction, OCR, and PHI detection for documents.
-"""
 
-from .ocr import OCREngine
-from .validators import validate_file, ALLOWED_TYPES, FileValidationError
-from .extractor import (
-    ExtractionResult,
-    BaseExtractor,
-    PDFExtractor,
-    DOCXExtractor,
-    XLSXExtractor,
-    ImageExtractor,
-    TextExtractor,
-    RTFExtractor,
-)
-from .jobs import FileJob, JobStatus, JobManager
-from .processor import FileProcessor
+Uses lazy imports to avoid loading heavy dependencies (RapidOCR, etc.) at module load time.
+"""
 
 __all__ = [
     # OCR
@@ -42,3 +29,36 @@ __all__ = [
     # Processing
     "FileProcessor",
 ]
+
+
+def __getattr__(name):
+    """Lazy import for heavy modules."""
+    if name == "OCREngine":
+        from .ocr import OCREngine
+        return OCREngine
+    elif name in ("validate_file", "ALLOWED_TYPES", "FileValidationError"):
+        from .validators import validate_file, ALLOWED_TYPES, FileValidationError
+        return {"validate_file": validate_file, "ALLOWED_TYPES": ALLOWED_TYPES, "FileValidationError": FileValidationError}[name]
+    elif name in ("ExtractionResult", "BaseExtractor", "PDFExtractor", "DOCXExtractor", 
+                  "XLSXExtractor", "ImageExtractor", "TextExtractor", "RTFExtractor"):
+        from .extractor import (
+            ExtractionResult, BaseExtractor, PDFExtractor, DOCXExtractor,
+            XLSXExtractor, ImageExtractor, TextExtractor, RTFExtractor,
+        )
+        return {
+            "ExtractionResult": ExtractionResult,
+            "BaseExtractor": BaseExtractor,
+            "PDFExtractor": PDFExtractor,
+            "DOCXExtractor": DOCXExtractor,
+            "XLSXExtractor": XLSXExtractor,
+            "ImageExtractor": ImageExtractor,
+            "TextExtractor": TextExtractor,
+            "RTFExtractor": RTFExtractor,
+        }[name]
+    elif name in ("FileJob", "JobStatus", "JobManager"):
+        from .jobs import FileJob, JobStatus, JobManager
+        return {"FileJob": FileJob, "JobStatus": JobStatus, "JobManager": JobManager}[name]
+    elif name == "FileProcessor":
+        from .processor import FileProcessor
+        return FileProcessor
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

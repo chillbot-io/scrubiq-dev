@@ -83,6 +83,8 @@ export interface Message {
   timestamp: Date;
   // File attachments (for display)
   files?: FileInfo[];
+  // Pending state for user-side loading
+  isPending?: boolean;
 }
 
 // API Error
@@ -190,6 +192,86 @@ export async function chat(
       file_ids: fileIds,
     }),
   });
+}
+
+// Streaming chat events
+export interface StreamRedactionEvent {
+  type: 'redaction';
+  user_redacted: string;
+  user_normalized: string;
+  spans: SpanInfo[];
+  conversation_id: string;
+}
+
+export interface StreamTokenEvent {
+  type: 'token';
+  text: string;
+}
+
+export interface StreamDoneEvent {
+  type: 'done';
+  assistant_redacted: string;
+  assistant_restored: string;
+}
+
+export type StreamEvent = StreamRedactionEvent | StreamTokenEvent | StreamDoneEvent;
+
+/**
+ * Streaming chat - returns an async iterator of events.
+ */
+export async function* chatStream(
+  text: string,
+  model: string = 'claude-3.5-sonnet',
+  provider?: string,
+  conversationId?: string,
+  fileIds?: string[]
+): AsyncGenerator<StreamEvent> {
+  const url = `${API_BASE}/chat/stream`;
+  
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text,
+      model,
+      provider,
+      conversation_id: conversationId,
+      file_ids: fileIds,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: 'Stream failed' }));
+    throw new ApiError(response.status, error.detail || `HTTP ${response.status}`);
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('No response body');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    
+    // Parse SSE events
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || ''; // Keep incomplete line in buffer
+
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        try {
+          const event = JSON.parse(line.slice(6)) as StreamEvent;
+          yield event;
+        } catch {
+          // Ignore parse errors
+        }
+      }
+    }
+  }
 }
 
 // Conversations

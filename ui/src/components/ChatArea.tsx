@@ -1,15 +1,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { chat, getConversation, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '../api';
+import { chatStream, getConversation, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '../api';
 import FileChip, { FileAttachment } from './FileChip';
 
-// Provider config - one model per provider
-const PROVIDERS: Record<string, { name: string; model: string; displayName: string }> = {
-  openai: { name: 'OpenAI', model: 'gpt-4o', displayName: 'ChatGPT' },
-  anthropic: { name: 'Claude', model: 'claude-3.5-sonnet', displayName: 'Claude' },
-  gemini: { name: 'Gemini', model: 'gemini-1.5-flash', displayName: 'Gemini' },
-  azure: { name: 'Azure', model: 'azure:gpt-4o', displayName: 'Azure' },
-  ollama: { name: 'Ollama', model: 'llama3.2', displayName: 'Ollama' },
-};
+// Claude only - hardcoded for demo
+const MODEL = 'claude-3-5-haiku-20241022';
+const PROVIDER = 'anthropic';
+const PROVIDER_NAME = 'Claude';
 
 // Shield icon component
 function ShieldIcon({ className = '' }: { className?: string }) {
@@ -67,11 +63,7 @@ interface ChatAreaProps {
   onTitleUpdate: (title: string) => void;
   conversationId: string | null;
   conversationTitle: string;
-  provider: string;
-  onProviderChange: (provider: string) => void;
   modelsReady: boolean;
-  darkMode: boolean;
-  onThemeToggle: () => void;
   greeting: string;
 }
 
@@ -82,11 +74,10 @@ export default function ChatArea({
   privacyMode,
   onPrivacyToggle,
   onNewMessage,
+  onUpdateMessage,
   onTitleUpdate,
   conversationId,
   conversationTitle,
-  provider,
-  onProviderChange,
   modelsReady: _modelsReady,  // May be used for loading indicator
   greeting,
 }: ChatAreaProps) {
@@ -297,32 +288,79 @@ export default function ChatArea({
     // Clear attachments
     setAttachments([]);
     
-    // Show loading immediately
+    // Create user message IMMEDIATELY with pending state
+    const userMessageId = crypto.randomUUID();
+    const userMessage: Message = {
+      id: userMessageId,
+      role: 'user',
+      content: hasText ? userText : `Uploaded ${fileInfos.length} file${fileInfos.length > 1 ? 's' : ''}`,
+      timestamp: new Date(),
+      files: fileInfos.length > 0 ? fileInfos : undefined,
+      isPending: true,  // Show pending indicator
+    };
+    onNewMessage(userMessage, []);
+    
+    // Show processing state (but user message is already visible)
     setLoadingStage('processing');
 
+    const messageText = hasText ? userText : `Please analyze the attached file${fileInfos.length > 1 ? 's' : ''}.`;
+    
+    // Create assistant message placeholder for streaming
+    const assistantMessageId = crypto.randomUUID();
+    let assistantContent = '';
+    let conversationIdFromStream: string | undefined;
+
     try {
-      // Get model for current provider
-      const model = PROVIDERS[provider]?.model || 'gpt-4o';
-      
-      // Send user text + file IDs (backend fetches file content and constructs full message)
-      // If no text but has files, send a default message
-      const messageText = hasText ? userText : `Please analyze the attached file${fileInfos.length > 1 ? 's' : ''}.`;
-      
-      // Retry loop for when models are still loading
-      let result;
+      // Try streaming first
       let retries = 0;
-      const maxRetries = 30; // 30 seconds max wait
+      const maxRetries = 30;
       
       while (retries < maxRetries) {
         try {
-          result = await chat(
-            messageText, 
-            model, 
-            provider, 
+          // Use streaming API
+          for await (const event of chatStream(
+            messageText,
+            MODEL,
+            PROVIDER,
             conversationId || undefined,
-            fileIds.length > 0 ? fileIds : undefined  // Pass file IDs to backend
-          );
+            fileIds.length > 0 ? fileIds : undefined
+          )) {
+            if (event.type === 'redaction') {
+              // Update user message with redaction info
+              conversationIdFromStream = event.conversation_id;
+              onUpdateMessage(userMessageId, {
+                redacted_content: event.user_redacted,
+                normalized_content: event.user_normalized,
+                spans: event.spans || [],
+                isPending: false,
+              }, event.spans || [], event.conversation_id);
+              
+              // Create empty assistant message for streaming
+              const assistantMessage: Message = {
+                id: assistantMessageId,
+                role: 'assistant',
+                content: '',
+                timestamp: new Date(),
+              };
+              onNewMessage(assistantMessage, []);
+              
+            } else if (event.type === 'token') {
+              // Append token to assistant message
+              assistantContent += event.text;
+              onUpdateMessage(assistantMessageId, {
+                content: assistantContent,
+              }, []);
+              
+            } else if (event.type === 'done') {
+              // Finalize assistant message
+              onUpdateMessage(assistantMessageId, {
+                content: event.assistant_restored || assistantContent,
+                redacted_content: event.assistant_redacted,
+              }, []);
+            }
+          }
           break; // Success, exit retry loop
+          
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           if (errMsg.includes('MODELS_LOADING') && retries < maxRetries - 1) {
@@ -334,39 +372,12 @@ export default function ChatArea({
           }
         }
       }
-      
-      if (!result) {
-        throw new Error('Failed to process message after retries');
-      }
-
-      // Create user message with redaction info
-      // Display the user text (or file summary), track files separately
-      const userMessage: Message = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: hasText ? userText : `Uploaded ${fileInfos.length} file${fileInfos.length > 1 ? 's' : ''}`,
-        redacted_content: result.user_redacted,
-        normalized_content: result.user_normalized,
-        spans: result.spans || [],
-        timestamp: new Date(),
-        files: fileInfos.length > 0 ? fileInfos : undefined,
-      };
-      onNewMessage(userMessage, result.spans || [], result.conversation_id || undefined);
-
-      // Create assistant message with both restored and redacted versions
-      const assistantMessage: Message = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: result.assistant_restored || result.assistant_redacted || result.error || 'No response',
-        redacted_content: result.assistant_redacted || result.error || 'No response',
-        timestamp: new Date(),
-      };
-      onNewMessage(assistantMessage, []);
 
       // Fetch updated conversation to get auto-generated title
-      if (result.conversation_id && messages.length === 0) {
+      const convId = conversationIdFromStream || conversationId;
+      if (convId && messages.length === 0) {
         try {
-          const conv = await getConversation(result.conversation_id);
+          const conv = await getConversation(convId);
           if (conv.title && conv.title !== 'New conversation') {
             onTitleUpdate(conv.title);
           }
@@ -377,6 +388,10 @@ export default function ChatArea({
 
     } catch (err) {
       console.error('Chat failed:', err);
+      
+      // Update user message to clear pending state
+      onUpdateMessage(userMessageId, { isPending: false }, []);
+      
       // Show error as assistant message
       const errorMessage: Message = {
         id: crypto.randomUUID(),
@@ -511,15 +526,9 @@ export default function ChatArea({
         </div>
 
         <div className="header-actions">
-          <select 
-            className="provider-select"
-            value={provider} 
-            onChange={(e) => onProviderChange(e.target.value)}
-          >
-            {Object.entries(PROVIDERS).map(([id, p]) => (
-              <option key={id} value={id}>{p.name}</option>
-            ))}
-          </select>
+          <div className="provider-badge">
+            <span>Claude</span>
+          </div>
 
           <div className="privacy-toggle">
             <span className="toggle-label">Privacy</span>
@@ -553,7 +562,7 @@ export default function ChatArea({
         )}
 
         {messages.map((message) => (
-          <div key={message.id} className={`message ${message.role}`}>
+          <div key={message.id} className={`message ${message.role} ${message.isPending ? 'pending' : ''}`}>
             {/* File attachments badges */}
             {message.files && message.files.length > 0 && (
               <div className="message-files">
@@ -574,33 +583,33 @@ export default function ChatArea({
             <div className="message-content">
               {renderContent(message)}
             </div>
-            <div className="message-meta">
-              {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              {message.role === 'user' && message.spans && message.spans.length > 0 && (
-                <> · {message.spans.length} entit{message.spans.length === 1 ? 'y' : 'ies'} redacted</>
-              )}
-              {message.role === 'assistant' && (
-                <> · {PROVIDERS[provider]?.name || provider}</>
-              )}
-              <button 
-                className={`copy-btn ${copiedId === message.id ? 'copied' : ''}`}
-                onClick={() => copyToClipboard(message)}
-                title="Copy to clipboard"
-              >
-                {copiedId === message.id ? <CheckIcon /> : <CopyIcon />}
-              </button>
-            </div>
+            {/* Pending indicator for user messages while processing */}
+            {message.isPending && (
+              <div className="message-pending">
+                <ShieldIcon className="pending-icon" />
+                <span>Initializing secure conversation...</span>
+              </div>
+            )}
+            {!message.isPending && (
+              <div className="message-meta">
+                {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {message.role === 'user' && message.spans && message.spans.length > 0 && (
+                  <> · {message.spans.length} entit{message.spans.length === 1 ? 'y' : 'ies'} redacted</>
+                )}
+                {message.role === 'assistant' && (
+                  <> · {PROVIDER_NAME}</>
+                )}
+                <button 
+                  className={`copy-btn ${copiedId === message.id ? 'copied' : ''}`}
+                  onClick={() => copyToClipboard(message)}
+                  title="Copy to clipboard"
+                >
+                  {copiedId === message.id ? <CheckIcon /> : <CopyIcon />}
+                </button>
+              </div>
+            )}
           </div>
         ))}
-
-        {/* Loading state */}
-        {isProcessing && (
-          <div className="message assistant">
-            <div className="message-content">
-              <LoadingIndicator text={getLoadingMessage()} />
-            </div>
-          </div>
-        )}
 
         <div ref={messagesEndRef} />
       </div>
@@ -677,7 +686,7 @@ export default function ChatArea({
           </div>
         </form>
         <div className="input-footer">
-          <span className="provider">{PROVIDERS[provider]?.name || provider}</span>
+          <span className="provider">{PROVIDER_NAME}</span>
           <span className="sep">·</span>
           <span>PHI redacted locally</span>
           <span className="sep">·</span>
