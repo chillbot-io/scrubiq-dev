@@ -1,107 +1,150 @@
-# Chief Resident - Changes Summary
-## December 25, 2025
+# Chief Resident - Fix Summary
 
----
+## Changes Made (December 27, 2025)
 
-## All 5 Priorities Implemented ✅
+### Phase 1: Critical Fixes
 
-### 1. ✅ Lazy Imports (Priority 1 - BIGGEST IMPACT)
+#### 1.1 PHI Debug Logging Removed ✅
+**Files changed:**
+- `chief_resident/core.py` - Replaced direct PHI logging with PHI-safe logger
+- `chief_resident/api/routes.py` - Removed timing debug prints from unlock endpoint
+- `ui/src/App.tsx` - Removed `[DEBUG]` console.logs
+- `ui/src/components/Sidebar.tsx` - Removed `[DEBUG]` console.logs
 
-**Problem:** Heavy imports (ONNX, numpy, OCR) happened at module load time.
+**New file:**
+- `chief_resident/logging_utils.py` - PHI-safe logging utilities
 
-**Solution:** 
-- Made `files/__init__.py` use `__getattr__` for lazy imports
-- Heavy imports only load in background thread after unlock returns
+The new `PHISafeLogger` class automatically sanitizes potential PHI patterns before logging:
+```python
+from .logging_utils import get_phi_safe_logger
 
-**Expected Result:**
+logger = get_phi_safe_logger(__name__)
+logger.info("Processing", text=user_input)  # Auto-sanitized
+logger.info_safe("Stats", tokens_created=5)  # Known-safe data
 ```
-Before: Module imports block unlock
-After:  Unlock returns immediately, models load in background
+
+#### 1.2 File Upload Fix ✅
+**Root cause:** `RuntimeError` from `process_file_async()` was not caught, resulting in:
+- 500 error without proper CORS headers
+- Browser couldn't read error body
+- Frontend showed generic "Upload failed"
+
+**Fix in `chief_resident/api/routes.py`:**
+```python
+try:
+    job_id = cr.process_file_async(...)
+except RuntimeError as e:
+    if "MODELS_LOADING" in str(e):
+        raise HTTPException(503, "File processing is initializing...")
+    elif "not initialized" in str(e):
+        raise HTTPException(503, "File processor not available...")
 ```
 
-**⚠️ IMPORTANT: Legacy Vault Migration**
+**Fix in `chief_resident/api/app.py`:**
+- Added global exception handler that returns proper JSON with CORS
+- Added origins for localhost:8741 (production mode)
+- Added PATCH to allowed methods
 
-If your vault was created before this update, the FIRST unlock will still be slow (~15s) because:
-1. Old vaults use legacy KDF parameters (scrypt_n=131072)
-2. First unlock derives key with old params (slow), then auto-upgrades
-3. Subsequent unlocks use new params (fast)
+#### 1.3 ADDRESS Collision - Regression Tests Added ✅
+The bug was already fixed (word boundary `\b` after street suffix). Added regression tests:
+- `test_mg_stat_not_address` - "325 mg stat" should not match
+- `test_drinks_not_address` - "2-3 drinks" should not match
+- `test_dosage_with_street_suffix` - Various dosages
+- `test_valid_address_still_detected` - Real addresses still work
 
-**To check/reset your vault:**
+### Phase 2: Production Build
+
+#### 2.1 Static File Serving ✅
+**File changed:** `chief_resident/api/app.py`
+
+FastAPI now serves static files from `ui/dist/` when it exists:
+```python
+if ui_dist.exists():
+    app.mount("/assets", StaticFiles(directory=assets_dir))
+    
+    @app.get("/{path:path}")
+    async def serve_spa(path: str):
+        # Returns index.html for SPA routing
+```
+
+#### 2.2 API Path Consistency ✅
+**Files changed:**
+- `ui/vite.config.ts` - Removed rewrite rule, `/api/*` proxies directly
+- `chief_resident/api/app.py` - Routes mounted at `/api` prefix only
+
+Both dev and prod now use `/api/*` endpoints consistently.
+
+#### 2.3 Startup Scripts ✅
+**New files:**
+- `start.sh` - Unix/Linux/macOS startup script
+- `start.bat` - Windows startup script
+
+Usage:
 ```bash
-python check_vault.py          # Check vault status
-python check_vault.py --reset  # Delete vault, start fresh (fast KDF)
+./start.sh        # Production mode (builds frontend if needed, opens browser)
+./start.sh --dev  # Development mode (run npm dev separately)
 ```
 
----
+#### 2.4 Environment Configuration ✅
+**New file:** `.env.example`
 
-### 2. ✅ CSS Alignment Fix (Priority 2)
-
-Empty state greeting now appears at top instead of center.
-
----
-
-### 3. ✅ Hardcode Anthropic Provider (Priority 3)
-
-Hardcoded `claude-3-5-haiku-20241022`. Removed provider dropdown.
-
----
-
-### 4. ✅ User-side Loading State (Priority 4)
-
-User message appears immediately with "Initializing secure conversation..." indicator.
-
----
-
-### 5. ✅ Streaming Responses (Priority 5)
-
-Added `/chat/stream` SSE endpoint. Response streams in real-time.
+Template with all configuration options documented.
 
 ---
 
 ## Files Modified
 
-| File | Changes |
-|------|---------|
-| `chief_resident/core.py` | Lazy imports in background thread |
-| `chief_resident/files/__init__.py` | **NEW**: Lazy imports via `__getattr__` |
-| `chief_resident/llm_client.py` | Added `chat_stream` methods |
-| `chief_resident/api/routes.py` | Added `/chat/stream` SSE endpoint |
-| `ui/src/api.ts` | Added `isPending`, `chatStream()` |
-| `ui/src/styles.css` | Pending state, alignment fixes |
-| `ui/src/App.tsx` | Added `handleUpdateMessage` |
-| `ui/src/components/ChatArea.tsx` | Streaming, pending state |
-| `ui/src/components/VaultScreen.tsx` | Removed provider selector |
-| `check_vault.py` | **NEW**: Vault diagnostic/reset script |
+| File | Change Type |
+|------|-------------|
+| `chief_resident/logging_utils.py` | **NEW** - PHI-safe logging |
+| `chief_resident/core.py` | Modified - Safe logging |
+| `chief_resident/api/app.py` | Modified - Exception handler, static files, CORS |
+| `chief_resident/api/routes.py` | Modified - Upload error handling, timing removed |
+| `ui/src/App.tsx` | Modified - Debug logs removed |
+| `ui/src/api.ts` | Modified - Updated comments |
+| `ui/src/components/Sidebar.tsx` | Modified - Debug logs removed |
+| `ui/vite.config.ts` | Modified - Proxy simplified |
+| `tests/test_unit.py` | Modified - Regression tests added |
+| `.env.example` | **NEW** - Config template |
+| `start.sh` | **NEW** - Unix startup |
+| `start.bat` | **NEW** - Windows startup |
 
 ---
 
-## Quick Start
+## Testing
+
+After applying changes:
 
 ```bash
-# 1. Reset vault for fast KDF (if needed)
-python check_vault.py --reset
+# Run unit tests
+pytest tests/test_unit.py -v
 
-# 2. Start backend
-uvicorn chief_resident.api.app:app --host 127.0.0.1 --port 8741
+# Run regression tests only
+pytest tests/test_unit.py -v -k "Regression"
 
-# 3. Start frontend (separate terminal)
-cd ui && npm run dev
+# Test production mode
+./start.sh  # or start.bat on Windows
 
-# 4. Open http://localhost:5173
+# Test development mode
+./start.sh --dev
+# (then in another terminal: cd ui && npm run dev)
 ```
 
----
+## File Upload Testing
 
-## Troubleshooting: Unlock Still Slow?
-
-1. **Check vault:** `python check_vault.py`
-2. **If legacy KDF:** Either do one slow unlock (auto-upgrades) or reset vault
-3. **Don't use:** `uvicorn --reload` (causes reimports)
-4. **PIN:** Set on first unlock after reset
+1. Start the app
+2. Wait for models to load (check `/api/status` - `models_ready: true`)
+3. Try uploading a file
+4. Should now show proper error message if models still loading
 
 ---
 
-## Notes
+## Remaining Checklist Items (Not Implemented)
 
-- Streaming requires `ANTHROPIC_API_KEY` environment variable
-- Model: `claude-3-5-haiku-20241022` (fast, cheap)
+- [ ] Security headers middleware (Phase 3.1)
+- [ ] Rate limiting on /unlock endpoint (Phase 3.3)
+- [ ] API docs disabled in production (Phase 3.4)
+- [ ] Request ID tracking (Phase 3.5)
+- [ ] Full test infrastructure (Phase 4)
+- [ ] SDK (Phase 5)
+- [ ] UX polish (Phase 6)

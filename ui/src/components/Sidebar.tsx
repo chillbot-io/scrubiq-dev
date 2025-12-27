@@ -47,7 +47,6 @@ function groupConversations(conversations: Conversation[]): ConversationGroup[] 
 
   // Filter out empty groups
   const result = groups.filter(g => g.conversations.length > 0);
-  console.log('[DEBUG] Grouped conversations:', result);
   return result;
 }
 
@@ -82,7 +81,6 @@ export default function Sidebar({
   async function fetchConversations() {
     try {
       const convs = await getConversations(50);
-      console.log('[DEBUG] Loaded conversations:', convs.length, convs);
       setConversations(convs);
     } catch (err) {
       console.error('Failed to fetch conversations:', err);
@@ -165,10 +163,7 @@ export default function Sidebar({
                   <div
                     key={conv.id}
                     className={`conversation-item ${currentConversationId === conv.id ? 'active' : ''}`}
-                    onClick={() => {
-                      console.log('[DEBUG] Conversation clicked:', conv.id, conv.title);
-                      onSelectConversation(conv.id);
-                    }}
+                    onClick={() => onSelectConversation(conv.id)}
                   >
                     <div className="conversation-title">{conv.title}</div>
                     <div className="conversation-meta">

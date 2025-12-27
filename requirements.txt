@@ -21,6 +21,15 @@ rapidocr-onnxruntime>=1.3.0
 cryptography>=41.0.0,<45.0.0
 sqlcipher3-binary>=0.5.0
 
+# === File Processing ===
+pymupdf>=1.23.0            # PDF extraction
+python-docx>=1.1.0         # DOCX extraction
+openpyxl>=3.1.0            # XLSX extraction
+xlrd>=2.0.0                # Legacy XLS extraction
+striprtf>=0.0.26           # RTF extraction
+Pillow>=10.0.0             # Image processing for OCR
+# pillow-heif>=0.13.0      # Optional: HEIC image support
+
 # === ML Detection (PyTorch CPU-only) ===
 # PINNED: torch 2.9+ uses AVX512 which breaks on older Intel CPUs
 # CPU-only build: ~200MB instead of 2GB
@@ -35,9 +44,6 @@ onnxruntime>=1.16.0,<2.0.0
 # PINNED: transformers 4.37+ has API changes incompatible with torch 2.1
 #fastcoref>=0.2.0
 
-# === LLM Clients ===
+# === LLM Client ===
 anthropic>=0.18.0,<1.0.0
-openai>=1.12.0,<2.0.0
-google-generativeai>=0.3.0,<1.0.0
 tokenizers>=0.15.0
-rapidocr-onnxruntime>=1.3.0

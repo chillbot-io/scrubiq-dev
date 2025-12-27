@@ -248,10 +248,56 @@ class TestEdgeCases:
 
 
 # =============================================================================
+# REGRESSION TESTS - Known bugs that were fixed
+# =============================================================================
+
+class TestRegressionBugs:
+    """Regression tests for bugs that were fixed. These should never fail."""
+    
+    def test_mg_stat_not_address(self, pattern_detector):
+        """
+        Bug: '325 mg stat' was matching as ADDRESS because 'st' matched Street.
+        Fix: Added word boundary \\b after street suffix in patterns.py
+        """
+        spans = pattern_detector.detect("Give 325 mg stat")
+        address_spans = [s for s in spans if s.entity_type == "ADDRESS"]
+        assert len(address_spans) == 0, f"'325 mg stat' should not match ADDRESS, got: {address_spans}"
+    
+    def test_drinks_not_address(self, pattern_detector):
+        """
+        Bug: '2-3 drinks' could match as ADDRESS.
+        Fix: Word boundary ensures partial matches don't trigger.
+        """
+        spans = pattern_detector.detect("Patient reports 2-3 drinks per day")
+        address_spans = [s for s in spans if s.entity_type == "ADDRESS"]
+        assert len(address_spans) == 0, f"'2-3 drinks' should not match ADDRESS, got: {address_spans}"
+    
+    def test_dosage_with_street_suffix(self, pattern_detector):
+        """Various medical dosages should not match as addresses."""
+        test_cases = [
+            "Take 100 mg daily",
+            "Prescribed 50 mg bid",
+            "Give 250 mg stat",
+            "Dose: 500 mg po",
+        ]
+        for text in test_cases:
+            spans = pattern_detector.detect(text)
+            address_spans = [s for s in spans if s.entity_type == "ADDRESS"]
+            assert len(address_spans) == 0, f"'{text}' should not match ADDRESS"
+    
+    def test_valid_address_still_detected(self, pattern_detector):
+        """Ensure we still detect real addresses after the fix."""
+        spans = pattern_detector.detect("Lives at 123 Main Street")
+        address_spans = [s for s in spans if s.entity_type == "ADDRESS"]
+        assert len(address_spans) >= 1, "Valid address '123 Main Street' should be detected"
+
+
+# =============================================================================
 # RUN COMMANDS
 # =============================================================================
-# pytest tests/test_unit.py -v                    # All tests
-# pytest tests/test_unit.py -v -k "Pattern"       # Just pattern tests
-# pytest tests/test_unit.py -v -k "Checksum"      # Just checksum tests
-# pytest tests/test_unit.py -v -k "Pipeline"      # Just pipeline tests
-# pytest tests/test_unit.py -v -x                 # Stop on first failure
+# pytest tests/test_unit.py -v                       # All tests
+# pytest tests/test_unit.py -v -k "Pattern"          # Just pattern tests
+# pytest tests/test_unit.py -v -k "Checksum"         # Just checksum tests
+# pytest tests/test_unit.py -v -k "Pipeline"         # Just pipeline tests
+# pytest tests/test_unit.py -v -k "Regression"       # Just regression tests
+# pytest tests/test_unit.py -v -x                    # Stop on first failure

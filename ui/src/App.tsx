@@ -187,13 +187,11 @@ export default function App() {
   }
 
   async function handleSelectConversation(id: string) {
-    console.log('[DEBUG] handleSelectConversation called with id:', id);
     try {
       const conv = await getConversation(id);
-      console.log('[DEBUG] getConversation returned:', conv);
       
       if (!conv) {
-        console.error('[DEBUG] getConversation returned null/undefined');
+        console.error('Failed to load conversation');
         return;
       }
       
@@ -205,7 +203,6 @@ export default function App() {
       
       // Handle case where messages might be null/undefined
       const messages = conv.messages || [];
-      console.log('[DEBUG] Messages count:', messages.length);
       
       // Convert API messages to UI messages
       const loadedMessages: Message[] = messages.map((m) => {
@@ -219,18 +216,18 @@ export default function App() {
           role: m.role as 'user' | 'assistant',
           content: m.content,
           redacted_content: m.redacted_content || undefined,
+          normalized_content: m.normalized_content || undefined,
           spans: m.spans || undefined,
           timestamp: new Date(m.created_at),
         };
       });
       
-      console.log('[DEBUG] Setting messages:', loadedMessages.length);
       setMessages(loadedMessages);
       
       // Set spans for redaction panel
       setCurrentSpans(allSpans);
     } catch (err) {
-      console.error('[DEBUG] Failed to load conversation:', err);
+      console.error('Failed to load conversation:', err);
     }
   }
 

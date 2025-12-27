@@ -1,8 +1,11 @@
 """Chief Resident core orchestrator."""
 
+import logging
 import secrets
 import threading
 import time
+
+logger = logging.getLogger(__name__)
 from dataclasses import dataclass
 from typing import Optional, List, Dict
 
@@ -346,8 +349,6 @@ class ChiefResident:
             # Transparent KDF upgrade for legacy vaults
             # This re-encrypts the DEK with faster parameters (one-time operation)
             if self._keys.needs_kdf_upgrade(SCRYPT_N_MAX):
-                import logging
-                logger = logging.getLogger(__name__)
                 logger.info(
                     f"Upgrading vault KDF parameters (n={self._keys.scrypt_n} → {SCRYPT_N_MAX}). "
                     "This is a one-time operation for improved unlock performance."
@@ -391,6 +392,8 @@ class ChiefResident:
             self._llm_loading = True
             self._background_threads = []
             
+            logger.debug("Starting background loader threads...")
+            
             # Thread 1: LLM client (imports anthropic SDK - ~6s)
             llm_thread = threading.Thread(
                 target=self._load_llm_background,
@@ -417,7 +420,10 @@ class ChiefResident:
             
             # Start all threads
             for t in self._background_threads:
+                logger.debug(f"Starting thread: {t.name}")
                 t.start()
+            
+            logger.info("Background loaders started")
 
             return True
     
@@ -426,73 +432,78 @@ class ChiefResident:
         
         This imports the anthropic SDK (~6s) and initializes the client.
         """
-        import logging
-        logger = logging.getLogger(__name__)
-        
+        logger.debug("LLM loader thread started")
         try:
-            logger.info("Background: Loading Anthropic SDK...")
+            logger.debug("Loading Anthropic SDK...")
             if self._llm_client:
                 self._llm_client.initialize()
-                logger.info("Background: Anthropic client ready")
+                logger.info("Anthropic client ready")
+            else:
+                logger.debug("No LLM client configured")
         except Exception as e:
-            logger.error(f"Background: Anthropic client failed: {e}")
+            logger.error(f"Anthropic client failed: {e}", exc_info=True)
         finally:
             self._llm_loading = False
+            logger.debug("LLM loader thread finished")
     
     def _load_detectors_background(self):
         """Load ML detection models in background thread.
         
         This imports ONNX runtime and loads PHI-BERT, PII-BERT, FastCoref models.
         """
-        from .detectors.orchestrator import DetectorOrchestrator
-        from .pipeline.coref import resolve_coreferences  # Pre-cache for later use
-        
-        import logging
-        logger = logging.getLogger(__name__)
-        
+        logger.debug("Detector loader thread started")
         try:
-            logger.info("Background: Loading detection models...")
+            logger.debug("Importing DetectorOrchestrator...")
+            from .detectors.orchestrator import DetectorOrchestrator
+            from .pipeline.coref import resolve_coreferences  # Pre-cache for later use
+            
+            logger.debug("Creating DetectorOrchestrator...")
             self._detectors = DetectorOrchestrator(self.config)
-            logger.info("Background: Detection models ready")
+            logger.info("Detection models ready")
         except Exception as e:
-            logger.error(f"Background: Detector loading failed: {e}")
+            logger.error(f"Detector loading failed: {e}", exc_info=True)
         finally:
             self._models_loading = False
+            logger.debug("Detector loader thread finished")
     
     def _load_ocr_background(self):
         """Load OCR engine and FileProcessor in background thread.
         
         This imports rapidocr and initializes the OCR pipeline.
         """
-        from .files import OCREngine, FileProcessor
-        
-        import logging
-        logger = logging.getLogger(__name__)
-        
+        logger.debug("OCR/FileProcessor loader thread started")
         try:
-            logger.info("Background: Loading OCR engine...")
+            logger.debug("Importing OCREngine, FileProcessor...")
+            from .files import OCREngine, FileProcessor
+            
+            logger.debug("Creating OCREngine...")
             self._ocr_engine = OCREngine(self.config.models_dir)
             
             # Pre-warm OCR engine (reduces first-call latency)
             if self._ocr_engine and self._ocr_engine.is_available:
-                logger.info("Background: Pre-warming OCR engine...")
+                logger.debug("Pre-warming OCR engine...")
                 self._ocr_engine.warm_up()
+            else:
+                logger.debug("OCR engine not available (models missing?)")
             
-            logger.info("Background: OCR engine ready")
+            logger.info("OCR engine ready")
         except Exception as e:
-            logger.warning(f"Background: OCR initialization failed: {e}")
+            logger.warning(f"OCR initialization failed: {e}", exc_info=True)
             self._ocr_engine = None
         
         # Initialize FileProcessor
         try:
+            logger.debug("Creating FileProcessor...")
             self._file_processor = FileProcessor(
                 chief_resident=self,
                 ocr_engine=self._ocr_engine,
             )
-            logger.info("Background: FileProcessor ready")
+            logger.info("FileProcessor ready")
         except Exception as e:
-            logger.warning(f"Background: FileProcessor initialization failed: {e}")
+            logger.warning(f"FileProcessor initialization failed: {e}", exc_info=True)
             self._file_processor = None
+        
+        logger.debug("OCR/FileProcessor loader thread finished")
 
     def lock(self):
         """Lock session, clear keys from memory."""
@@ -845,20 +856,18 @@ class ChiefResident:
         # Redact user message (will also check _models_loading)
         redaction = self.redact(message)
         
-        # DEBUG: Log what we're sending to LLM
-        import logging
-        _logger = logging.getLogger(__name__)
-        _logger.info(f"[CHAT DEBUG] Original: {message[:100]}...")
-        _logger.info(f"[CHAT DEBUG] Redacted: {redaction.redacted[:100]}...")
-        _logger.info(f"[CHAT DEBUG] Tokens created: {redaction.tokens_created}")
-
         # Build full message array with context
         llm_messages = self._build_llm_messages(conv_id, redaction.redacted)
         
-        # DEBUG: Log messages being sent
-        _logger.info(f"[CHAT DEBUG] LLM messages count: {len(llm_messages)}")
-        for i, msg in enumerate(llm_messages):
-            _logger.info(f"[CHAT DEBUG] Message {i} ({msg['role']}): {msg['content'][:200]}...")
+        # Safe logging - no PHI exposure
+        from .logging_utils import get_phi_safe_logger
+        _logger = get_phi_safe_logger(__name__)
+        _logger.info_safe(
+            "Chat request",
+            tokens_created=len(redaction.tokens_created),
+            spans_detected=len(redaction.spans),
+            message_count=len(llm_messages),
+        )
 
         # Call LLM (Anthropic only)
         if self._llm_client and self._llm_client.is_available():
@@ -900,16 +909,15 @@ class ChiefResident:
         # Restore response (replace tokens with original PHI)
         restored = ""
         if response.success:
-            # DEBUG: Log LLM response before restoration
-            _logger.info(f"[CHAT DEBUG] LLM response (raw): {response.text[:200]}...")
-            
             restoration = self.restore(response.text, PrivacyMode.RESEARCH)
             restored = restoration.restored
             
-            # DEBUG: Log after restoration
-            _logger.info(f"[CHAT DEBUG] After restore: {restored[:200]}...")
-            _logger.info(f"[CHAT DEBUG] Tokens found: {restoration.tokens_found}")
-            _logger.info(f"[CHAT DEBUG] Tokens unknown: {restoration.tokens_unknown}")
+            # Safe logging - tokens are safe, actual PHI is not logged
+            _logger.info_safe(
+                "Chat response restored",
+                tokens_found=len(restoration.tokens_found),
+                tokens_unknown=len(restoration.tokens_unknown),
+            )
 
         # Save messages to database
         if self._conversations:
@@ -1105,6 +1113,7 @@ class ChiefResident:
         role: str,
         content: str,
         redacted_content: Optional[str] = None,
+        normalized_content: Optional[str] = None,
         spans: Optional[List[Dict]] = None,
         model: Optional[str] = None,
         provider: Optional[str] = None,
@@ -1116,6 +1125,7 @@ class ChiefResident:
             role=role,
             content=content,
             redacted_content=redacted_content,
+            normalized_content=normalized_content,
             spans=spans,
             model=model,
             provider=provider,

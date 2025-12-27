@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { UploadStatusResponse, UploadResultResponse, getUploadStatus, getUploadResult, SpanInfo } from '../api';
+import { getUploadStatus, getUploadResult, UploadResultResponse } from '../api';
+import { usePollingEffect } from '../hooks/usePollingEffect';
 
 // File type icons
 function FileIcon({ type }: { type: string }) {
@@ -67,48 +67,36 @@ interface FileChipProps {
 }
 
 export default function FileChip({ attachment, onRemove, onStatusUpdate, onComplete, privacyMode: _privacyMode }: FileChipProps) {
-  const [polling, setPolling] = useState(false);
+  const { id, jobId, status, file, progress, error, result } = attachment;
+  
+  // Should we be polling?
+  const shouldPoll = !!jobId && !['complete', 'failed'].includes(status);
 
-  // Poll for status updates
-  useEffect(() => {
-    if (!attachment.jobId) return;
-    if (attachment.status === 'complete' || attachment.status === 'failed') return;
-    if (polling) return;
-
-    setPolling(true);
-
-    const pollInterval = setInterval(async () => {
-      try {
-        const status = await getUploadStatus(attachment.jobId!);
-        
-        // Update status and progress
-        const progress = status.progress || 0;
-        onStatusUpdate(attachment.id, status.status, progress, status.error || undefined);
-        
-        if (status.status === 'complete') {
-          clearInterval(pollInterval);
-          setPolling(false);
-          
-          // Fetch full result
-          const result = await getUploadResult(attachment.jobId!);
-          onComplete(attachment.id, result);
-        } else if (status.status === 'failed') {
-          clearInterval(pollInterval);
-          setPolling(false);
-        }
-      } catch (err) {
-        console.error('Poll failed:', err);
+  // Poll for status updates using our async-safe hook
+  usePollingEffect(
+    async () => {
+      const statusResponse = await getUploadStatus(jobId!);
+      
+      // Update parent with new status
+      onStatusUpdate(id, statusResponse.status, statusResponse.progress || 0, statusResponse.error || undefined);
+      
+      if (statusResponse.status === 'complete') {
+        const resultResponse = await getUploadResult(jobId!);
+        onComplete(id, resultResponse);
+        return false; // Stop polling
       }
-    }, 500); // Poll every 500ms
+      
+      if (statusResponse.status === 'failed') {
+        return false; // Stop polling
+      }
+      
+      return true; // Continue polling
+    },
+    { interval: 500, enabled: shouldPoll }
+  );
 
-    return () => {
-      clearInterval(pollInterval);
-      setPolling(false);
-    };
-  }, [attachment.jobId, attachment.status, attachment.id, onComplete, onStatusUpdate, polling]);
-
-  const phiCount = attachment.result?.spans?.length || 0;
-  const isProcessing = !['complete', 'failed', 'pending'].includes(attachment.status);
+  const phiCount = result?.spans?.length || 0;
+  const isProcessing = !['complete', 'failed', 'pending'].includes(status);
 
   // Format file size
   const formatSize = (bytes: number) => {
@@ -118,19 +106,19 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
   };
 
   return (
-    <div className={`file-chip ${attachment.status} ${isProcessing ? 'processing' : ''}`}>
-      <FileIcon type={attachment.file.type} />
+    <div className={`file-chip ${status} ${isProcessing ? 'processing' : ''}`}>
+      <FileIcon type={file.type} />
       
       <div className="file-info">
-        <span className="file-name" title={attachment.file.name}>
-          {attachment.file.name.length > 25 
-            ? attachment.file.name.slice(0, 22) + '...' 
-            : attachment.file.name}
+        <span className="file-name" title={file.name}>
+          {file.name.length > 25 
+            ? file.name.slice(0, 22) + '...' 
+            : file.name}
         </span>
         <span className="file-meta">
-          {formatSize(attachment.file.size)}
-          {attachment.result?.pages && attachment.result.pages > 1 && (
-            <> · {attachment.result.pages} pages</>
+          {formatSize(file.size)}
+          {result?.pages && result.pages > 1 && (
+            <> · {result.pages} pages</>
           )}
         </span>
       </div>
@@ -140,29 +128,29 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
           <div className="progress-bar">
             <div 
               className="progress-fill" 
-              style={{ width: `${attachment.progress * 100}%` }}
+              style={{ width: `${progress * 100}%` }}
             />
           </div>
         )}
         
-        <StatusIndicator status={attachment.status} />
+        <StatusIndicator status={status} />
         
-        {attachment.status === 'complete' && phiCount > 0 && (
+        {status === 'complete' && phiCount > 0 && (
           <span className="phi-badge" title={`${phiCount} PHI entities detected`}>
             🛡️ {phiCount}
           </span>
         )}
 
-        {attachment.error && (
-          <span className="error-text" title={attachment.error}>
-            {attachment.error.slice(0, 30)}
+        {error && (
+          <span className="error-text" title={error}>
+            {error.slice(0, 30)}
           </span>
         )}
       </div>
 
       <button 
         className="remove-btn" 
-        onClick={() => onRemove(attachment.id)}
+        onClick={() => onRemove(id)}
         title="Remove file"
         disabled={isProcessing}
       >

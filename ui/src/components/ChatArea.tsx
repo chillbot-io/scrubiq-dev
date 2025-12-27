@@ -78,7 +78,7 @@ export default function ChatArea({
   onTitleUpdate,
   conversationId,
   conversationTitle,
-  modelsReady: _modelsReady,  // May be used for loading indicator
+  modelsReady,
   greeting,
 }: ChatAreaProps) {
   const [input, setInput] = useState('');
@@ -94,6 +94,7 @@ export default function ChatArea({
   const dropZoneRef = useRef<HTMLDivElement>(null);
 
   const isProcessing = loadingStage !== 'idle';
+  const canUpload = modelsReady && !isProcessing;
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -136,6 +137,12 @@ export default function ChatArea({
 
   // Handle file selection (from input or drop)
   const handleFiles = useCallback(async (files: FileList | File[]) => {
+    // Check if models are ready before attempting upload
+    if (!modelsReady) {
+      console.warn('File upload attempted before models ready');
+      return;
+    }
+    
     const fileArray = Array.from(files);
     const validFiles = fileArray.filter(isAllowedFile);
     
@@ -181,7 +188,7 @@ export default function ChatArea({
         );
       }
     }
-  }, [conversationId]);
+  }, [conversationId, modelsReady]);
 
   // Handle file status update (called by FileChip during polling)
   const handleStatusUpdate = useCallback((
@@ -269,7 +276,9 @@ export default function ChatArea({
     const hasText = input.trim().length > 0;
     
     // Need either text or files
-    if ((!hasText && !hasFiles) || isProcessing) return;
+    if ((!hasText && !hasFiles) || isProcessing) {
+      return;
+    }
 
     const userText = input.trim();
     setInput('');
@@ -328,6 +337,8 @@ export default function ChatArea({
             if (event.type === 'redaction') {
               // Update user message with redaction info
               conversationIdFromStream = event.conversation_id;
+              console.log('[DEBUG] Received redaction event with', event.spans?.length, 'spans');
+              console.log('[DEBUG] First 3 spans:', event.spans?.slice(0, 3));
               onUpdateMessage(userMessageId, {
                 redacted_content: event.user_redacted,
                 normalized_content: event.user_normalized,
@@ -426,12 +437,6 @@ export default function ChatArea({
     }
   }
 
-  // Get loading message
-  function getLoadingMessage(): string {
-    const providerName = PROVIDERS[provider]?.displayName || provider;
-    return `${providerName} is thinking...`;
-  }
-
   // Render message content with redaction highlighting
   function renderContent(message: Message) {
     if (message.role === 'assistant') {
@@ -440,6 +445,15 @@ export default function ChatArea({
     }
 
     // User message - show with redactions
+    console.log('[DEBUG] renderContent for user message:', {
+      id: message.id,
+      hasSpans: !!message.spans,
+      spanCount: message.spans?.length,
+      hasNormalized: !!message.normalized_content,
+      normalizedLen: message.normalized_content?.length,
+      contentLen: message.content?.length,
+    });
+    
     if (!message.spans || message.spans.length === 0) {
       // No spans - use redacted_content in privacy mode if available
       if (privacyMode && message.redacted_content) {
@@ -454,6 +468,11 @@ export default function ChatArea({
     const parts: React.ReactNode[] = [];
     let lastEnd = 0;
 
+    console.log('[DEBUG] Processing spans, content length:', content.length);
+    console.log('[DEBUG] First span:', spans[0]);
+    console.log('[DEBUG] Content at first span position:', content.slice(spans[0]?.start, spans[0]?.end));
+
+    let highlightedCount = 0;
     spans.forEach((span, idx) => {
       // Text before this span
       if (span.start > lastEnd) {
@@ -475,6 +494,7 @@ export default function ChatArea({
           {privacyMode ? tokenDisplay : originalText}
         </span>
       );
+      highlightedCount++;
 
       lastEnd = span.end;
     });
@@ -484,19 +504,9 @@ export default function ChatArea({
       parts.push(content.slice(lastEnd));
     }
 
-    return parts;
-  }
+    console.log('[DEBUG] Built parts array with', parts.length, 'elements,', highlightedCount, 'highlighted spans');
 
-  // Loading indicator with text
-  function LoadingIndicator({ text }: { text: string }) {
-    return (
-      <div className="loading-state">
-        <div className="shield-pulse">
-          <ShieldIcon />
-        </div>
-        <span className="loading-text">{text}</span>
-      </div>
-    );
+    return parts;
   }
 
   return (
@@ -513,8 +523,17 @@ export default function ChatArea({
         <div className="drop-overlay">
           <div className="drop-content">
             <PaperclipIcon />
-            <span>Drop files to attach</span>
-            <span className="drop-hint">PDF, DOCX, images, spreadsheets</span>
+            {modelsReady ? (
+              <>
+                <span>Drop files to attach</span>
+                <span className="drop-hint">PDF, DOCX, images, spreadsheets</span>
+              </>
+            ) : (
+              <>
+                <span>File processing initializing...</span>
+                <span className="drop-hint">Please wait a moment</span>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -658,8 +677,8 @@ export default function ChatArea({
               type="button"
               className="attach-btn"
               onClick={() => fileInputRef.current?.click()}
-              title="Attach file (PDF, DOCX, images)"
-              disabled={isProcessing}
+              title={canUpload ? "Attach file (PDF, DOCX, images)" : "File processing initializing..."}
+              disabled={!canUpload}
             >
               <PaperclipIcon />
             </button>

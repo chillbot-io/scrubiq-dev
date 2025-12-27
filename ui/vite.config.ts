@@ -7,10 +7,10 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // Proxy API calls to FastAPI backend
+      // Note: No rewrite - /api/unlock proxies to backend at /api/unlock
       '/api': {
         target: 'http://127.0.0.1:8741',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, '')
       }
     }
   }

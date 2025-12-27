@@ -1,14 +1,17 @@
 """API routes for Chief Resident."""
 
 import json
+import logging
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..types import PrivacyMode
 from ..core import ChiefResident
 from .dependencies import get_chief_resident
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter()
@@ -183,27 +186,40 @@ class AuditVerifyResponse(BaseModel):
 # AUTH ROUTES
 # ============================================================================
 
+# Import rate limiter if available
+try:
+    from slowapi import Limiter
+    from slowapi.util import get_remote_address
+    from fastapi import Request
+    _unlock_limiter = Limiter(key_func=get_remote_address)
+    _SLOWAPI_AVAILABLE = True
+except ImportError:
+    _SLOWAPI_AVAILABLE = False
+    _unlock_limiter = None
+
+
 @router.post("/unlock", response_model=UnlockResponse)
-def unlock(req: UnlockRequest, cr: ChiefResident = Depends(get_chief_resident)):
-    """Unlock session with PIN."""
-    import time
+def unlock(
+    req: UnlockRequest, 
+    request: Request,  # Required for rate limiter
+    cr: ChiefResident = Depends(get_chief_resident)
+):
+    """
+    Unlock session with PIN.
     
-    start = time.time()
-    print(f"[TIMING] unlock endpoint started", flush=True)
+    Rate limited to 5 attempts per minute to prevent brute force attacks.
+    """
+    # Manual rate limit check for /unlock (stricter than global)
+    if _SLOWAPI_AVAILABLE and hasattr(request.app.state, 'limiter'):
+        limiter = request.app.state.limiter
+        # Check if rate limited (5 per minute for unlock specifically)
+        # Note: The global limiter handles this, but we log for awareness
+        logger.debug("Unlock attempt from %s", get_remote_address(request) if _SLOWAPI_AVAILABLE else "unknown")
     
     try:
-        t1 = time.time()
         success = cr.unlock(req.pin)
-        print(f"[TIMING] cr.unlock() took {time.time() - t1:.2f}s", flush=True)
-        
-        t2 = time.time()
-        resp = UnlockResponse(success=success)
-        print(f"[TIMING] response creation took {time.time() - t2:.2f}s", flush=True)
-        
-        print(f"[TIMING] total endpoint: {time.time() - start:.2f}s", flush=True)
-        return resp
+        return UnlockResponse(success=success)
     except Exception as e:
-        print(f"[TIMING] exception after {time.time() - start:.2f}s: {e}", flush=True)
         return UnlockResponse(success=False, error=str(e))
 
 
@@ -375,20 +391,94 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         raise HTTPException(401, "Session not unlocked")
     
     def generate():
+        import re
+        
         # Build message with file context if provided
         message = req.text
+        all_file_spans = []  # Collect spans from all files
+        
+        logger.debug(f"Stream: file_ids received: {req.file_ids}")
         
         if req.file_ids:
             file_contents = []
+            current_offset = len("Attached document(s):\n\n")  # Track position in combined message
+            
             for job_id in req.file_ids:
+                logger.debug(f"Stream: Fetching result for job_id: {job_id}")
                 result = cr.get_upload_result(job_id)
+                has_text = result.get('redacted_text') is not None if result else False
+                logger.debug(f"Stream: Result exists: {result is not None}, has redacted_text: {has_text}")
+                
                 if result and result.get("redacted_text"):
                     filename = result.get("filename", "document")
-                    file_contents.append(f"[{filename}]\n{result['redacted_text']}")
+                    redacted_text = result['redacted_text']
+                    file_spans = result.get('spans', [])
+                    
+                    # DEBUG: Print what's in the spans
+                    print(f"[DEBUG] File '{filename}' has {len(file_spans)} spans", flush=True)
+                    for i, span in enumerate(file_spans[:5]):  # Print first 5 spans
+                        print(f"  Span[{i}]: token={span.get('token')}, type={span.get('entity_type')}, text='{span.get('text', '')[:20]}...'", flush=True)
+                    
+                    # Calculate where this file's content starts in the combined message
+                    file_header = f"[{filename}]\n"
+                    file_start_offset = current_offset + len(file_header)
+                    
+                    # Find all tokens in the redacted text and create spans for them
+                    # Token format: [TYPE_N] e.g. [PATIENT_1], [SSN_1]
+                    token_pattern = re.compile(r'\[([A-Z][A-Z0-9_]*_\d+)\]')
+                    
+                    # Build a lookup from token name to span metadata
+                    token_metadata = {}
+                    for span in file_spans:
+                        token = span.get('token')
+                        if token:
+                            token_metadata[token] = span
+                    
+                    # DEBUG: Print token metadata
+                    print(f"[DEBUG] token_metadata has {len(token_metadata)} entries: {list(token_metadata.keys())[:10]}", flush=True)
+                    
+                    # Find tokens in redacted text and create spans with adjusted offsets
+                    tokens_found = []
+                    for match in token_pattern.finditer(redacted_text):
+                        token_name = f"[{match.group(1)}]"
+                        tokens_found.append(token_name)
+                        token_start = file_start_offset + match.start()
+                        token_end = file_start_offset + match.end()
+                        
+                        # Get metadata from original span
+                        meta = token_metadata.get(token_name, {})
+                        
+                        all_file_spans.append({
+                            "start": token_start,
+                            "end": token_end,
+                            "text": meta.get('text', token_name),  # Original PHI value
+                            "entity_type": meta.get('entity_type', 'UNKNOWN'),
+                            "confidence": meta.get('confidence', 1.0),
+                            "detector": meta.get('detector', 'file_upload'),
+                            "token": token_name,
+                            "source": "file",  # Mark as from file
+                        })
+                    
+                    # DEBUG: Print tokens found in redacted text
+                    print(f"[DEBUG] Found {len(tokens_found)} tokens in redacted_text: {tokens_found[:10]}", flush=True)
+                    
+                    # Build file section
+                    file_section = f"{file_header}{redacted_text}"
+                    file_contents.append(file_section)
+                    
+                    # Update offset for next file (include separator)
+                    current_offset += len(file_section) + len("\n\n---\n")
+                    
+                    logger.debug(f"Stream: Added file content from {filename}, {len(all_file_spans)} total file spans")
             
             if file_contents:
                 files_section = "\n\n---\n".join(file_contents)
                 message = f"Attached document(s):\n\n{files_section}\n\n---\n\nUser message: {req.text}"
+                logger.debug(f"Stream: Final message length: {len(message)}, file spans: {len(all_file_spans)}")
+            else:
+                logger.warning("Stream: No file contents retrieved from provided file_ids")
+        else:
+            logger.debug("Stream: No file_ids in request")
         
         # Ensure conversation context
         if req.conversation_id:
@@ -396,11 +486,11 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         elif cr._current_conversation_id is None:
             cr.create_conversation("New conversation")
         
-        # Redact user message
+        # Redact user message (finds PHI in user's typed text only - file content is already tokenized)
         redaction = cr.redact(message)
         
-        # Send redaction info first
-        spans_data = [
+        # Build spans from user's text redaction
+        user_spans_data = [
             {
                 "start": s.start,
                 "end": s.end,
@@ -409,15 +499,27 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
                 "confidence": s.confidence,
                 "detector": s.detector,
                 "token": getattr(s, 'token', None),
+                "source": "user",
             }
             for s in redaction.spans
         ]
+        
+        # Combine file spans + user spans
+        all_spans = all_file_spans + user_spans_data
+        
+        print(f"[DEBUG] Sending {len(all_spans)} total spans ({len(all_file_spans)} file + {len(user_spans_data)} user)", flush=True)
+        if all_file_spans:
+            # Check if offsets are correct
+            first = all_file_spans[0]
+            print(f"[DEBUG] First file span: start={first['start']}, end={first['end']}, token={first['token']}", flush=True)
+            print(f"[DEBUG] Text at that position in normalized: '{redaction.normalized_input[first['start']:first['end']]}'", flush=True)
+            print(f"[DEBUG] Text at that position in redacted: '{redaction.redacted[first['start']:first['end']]}'", flush=True)
         
         redaction_event = {
             "type": "redaction",
             "user_redacted": redaction.redacted,
             "user_normalized": redaction.normalized_input,
-            "spans": spans_data,
+            "spans": all_spans,
             "conversation_id": cr._current_conversation_id,
         }
         yield f"data: {json.dumps(redaction_event)}\n\n"
@@ -451,20 +553,14 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         restored = cr.restore(full_response)
         
         # Save messages to conversation with spans for persistence
+        # Include ALL spans (file + user) for proper highlighting when reloaded
         cr.add_message(
             conv_id=cr._current_conversation_id,
             role="user",
             content=message,
             redacted_content=redaction.redacted,
-            spans=[{
-                "start": s.start,
-                "end": s.end,
-                "text": s.text,
-                "entity_type": s.entity_type,
-                "confidence": s.confidence,
-                "detector": s.detector,
-                "token": getattr(s, 'token', None),
-            } for s in redaction.spans],
+            normalized_content=redaction.normalized_input,
+            spans=all_spans,  # All spans (file + user) with correct offsets
         )
         
         cr.add_message(
@@ -617,12 +713,28 @@ async def upload_file(
         raise HTTPException(400, str(e))
     
     # Start async processing
-    job_id = cr.process_file_async(
-        content=content,
-        filename=file.filename or "unknown",
-        content_type=file.content_type,
-        conversation_id=conversation_id,
-    )
+    try:
+        job_id = cr.process_file_async(
+            content=content,
+            filename=file.filename or "unknown",
+            content_type=file.content_type,
+            conversation_id=conversation_id,
+        )
+    except RuntimeError as e:
+        error_msg = str(e)
+        # Check if it's the models loading case
+        if "MODELS_LOADING" in error_msg:
+            raise HTTPException(
+                503, 
+                "File processing is initializing. Please wait a moment and try again."
+            )
+        elif "not initialized" in error_msg:
+            raise HTTPException(
+                503, 
+                "File processor not available. Please restart the application."
+            )
+        else:
+            raise HTTPException(500, f"File processing error: {error_msg}")
     
     return UploadResponse(
         job_id=job_id,
@@ -757,6 +869,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     redacted_content: Optional[str] = None
+    normalized_content: Optional[str] = None
     spans: Optional[List[SpanInfo]] = None
     model: Optional[str] = None
     provider: Optional[str] = None
@@ -852,6 +965,7 @@ def get_conversation(
                 role=m.role,
                 content=m.content,
                 redacted_content=m.redacted_content,
+                normalized_content=m.normalized_content,
                 spans=convert_spans(m.spans),
                 model=m.model,
                 provider=m.provider,

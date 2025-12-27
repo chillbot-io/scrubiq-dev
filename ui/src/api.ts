@@ -2,9 +2,10 @@
  * API client for Chief Resident FastAPI backend.
  * 
  * In development: Vite proxies /api/* to localhost:8741
- * In production (desktop): Direct calls to localhost:8741
+ * In production: FastAPI serves both API (/api/*) and static files
  */
 
+// API base - always /api (works in both dev and prod)
 const API_BASE = '/api';
 
 // Types matching FastAPI schemas
@@ -293,6 +294,7 @@ export interface MessageResponse {
   role: 'user' | 'assistant' | 'system';
   content: string;
   redacted_content: string | null;
+  normalized_content: string | null;
   spans: SpanInfo[] | null;
   model: string | null;
   provider: string | null;

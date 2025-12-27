@@ -28,7 +28,7 @@ except ImportError:
         "Install with: pip install sqlcipher3-binary"
     )
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 -- Key storage (encrypted DEK, salt, KDF parameters)
@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS messages (
     role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
     content TEXT NOT NULL,
     redacted_content TEXT,
+    normalized_content TEXT,
     spans_json TEXT,
     model TEXT,
     provider TEXT,
@@ -278,7 +279,41 @@ class Database:
             logger.info("Migration to v4 complete")
             return
         
-        # Chain migrations (v1 → v2 → v3 → v4)
+        # Migration from v4 to v5: Add normalized_content column to messages table
+        if from_version == 4 and to_version == 5:
+            logger.info("Migrating database schema from v4 to v5...")
+            self._conn.execute("""
+                ALTER TABLE messages ADD COLUMN normalized_content TEXT
+            """)
+            self._conn.execute("UPDATE schema_version SET version = ?", (to_version,))
+            self._conn.commit()
+            logger.info("Migration to v5 complete")
+            return
+        
+        # Chain migrations (v1 → v2 → v3 → v4 → v5)
+        if from_version == 1 and to_version == 5:
+            self._migrate(1, 2)
+            self._migrate(2, 3)
+            self._migrate(3, 4)
+            self._migrate(4, 5)
+            return
+        
+        if from_version == 2 and to_version == 5:
+            self._migrate(2, 3)
+            self._migrate(3, 4)
+            self._migrate(4, 5)
+            return
+        
+        if from_version == 3 and to_version == 5:
+            self._migrate(3, 4)
+            self._migrate(4, 5)
+            return
+        
+        if from_version == 4 and to_version == 5:
+            self._migrate(4, 5)
+            return
+        
+        # Legacy chain migrations (to v4)
         if from_version == 1 and to_version == 4:
             self._migrate(1, 2)
             self._migrate(2, 3)

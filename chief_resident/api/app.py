@@ -1,12 +1,15 @@
 """FastAPI application factory."""
 
 import os
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from ..config import Config
 from ..core import ChiefResident
@@ -14,6 +17,10 @@ from .dependencies import set_chief_resident
 
 logger = logging.getLogger(__name__)
 
+
+# =============================================================================
+# ENVIRONMENT CONFIGURATION
+# =============================================================================
 
 def load_dotenv():
     """Load .env file from project directory or home directory."""
@@ -43,8 +50,14 @@ def load_dotenv():
 # Load .env on module import
 load_dotenv()
 
-# M3 FIX: Rate limiting
-# Try to import slowapi, fall back to no-op if not installed
+# Check if production mode
+IS_PRODUCTION = os.environ.get("PROD", "").lower() in ("1", "true", "yes")
+
+
+# =============================================================================
+# RATE LIMITING
+# =============================================================================
+
 _limiter = None
 _SLOWAPI_AVAILABLE = False
 
@@ -63,6 +76,54 @@ except ImportError:
     )
 
 
+# =============================================================================
+# SECURITY MIDDLEWARE
+# =============================================================================
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Add security headers to all responses."""
+    
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        
+        # Security headers
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        
+        # CSP - restrict to self and inline for Vite dev
+        # In production, this should be stricter
+        if IS_PRODUCTION:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; "
+                "font-src 'self'; "
+                "connect-src 'self'"
+            )
+        
+        return response
+
+
+class RequestIDMiddleware(BaseHTTPMiddleware):
+    """Add unique request ID to all requests for tracing."""
+    
+    async def dispatch(self, request: Request, call_next):
+        request_id = str(uuid.uuid4())[:8]  # Short ID for readability
+        request.state.request_id = request_id
+        
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        
+        return response
+
+
+# =============================================================================
+# APPLICATION FACTORY
+# =============================================================================
+
 # Track instance for cleanup
 _cr_instance: ChiefResident = None
 
@@ -79,9 +140,31 @@ async def lifespan(app: FastAPI):
         _cr_instance.close()
 
 
+def get_cors_origins() -> list[str]:
+    """Get CORS origins from environment or use secure defaults."""
+    env_origins = os.environ.get("CORS_ORIGINS", "")
+    
+    if env_origins:
+        # Parse comma-separated origins from env
+        return [origin.strip() for origin in env_origins.split(",") if origin.strip()]
+    
+    # Default: localhost only (secure for local-first deployment)
+    return [
+        "tauri://localhost",
+        "http://localhost",
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+        "http://localhost:8741",
+        "http://127.0.0.1:8741",
+    ]
+
+
 def create_app(config: "Config | None" = None) -> FastAPI:
     """
-    Create FastAPI application.
+    Create FastAPI application with security hardening.
     
     Args:
         config: Optional config override
@@ -89,40 +172,111 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     Returns:
         FastAPI app ready to run
     """
-    # Import router here to avoid circular import
     from .routes import router
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import FileResponse
+    
+    # Disable docs in production for security
+    docs_url = None if IS_PRODUCTION else "/docs"
+    redoc_url = None if IS_PRODUCTION else "/redoc"
+    openapi_url = None if IS_PRODUCTION else "/openapi.json"
     
     app = FastAPI(
         title="Chief Resident",
         description="PHI/PII Detection & Redaction API",
-        version="2.6.0",  # Version bump
+        version="2.6.0",
         lifespan=lifespan,
+        docs_url=docs_url,
+        redoc_url=redoc_url,
+        openapi_url=openapi_url,
     )
-
-    # M3 FIX: Add rate limiting if slowapi available
+    
+    # ==========================================================================
+    # MIDDLEWARE (order matters - first added = outermost)
+    # ==========================================================================
+    
+    # Request ID tracking (outermost - runs first)
+    app.add_middleware(RequestIDMiddleware)
+    
+    # Security headers
+    app.add_middleware(SecurityHeadersMiddleware)
+    
+    # CORS
+    cors_origins = get_cors_origins()
+    logger.info(f"CORS origins: {cors_origins}")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["*"],
+    )
+    
+    # ==========================================================================
+    # RATE LIMITING
+    # ==========================================================================
+    
     if _SLOWAPI_AVAILABLE and _limiter:
         app.state.limiter = _limiter
         app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-
-    # CORS for Tauri webview - restrict to local origins
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[
-            "tauri://localhost",
-            "http://localhost",
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1",
-            "http://127.0.0.1:3000",
-            "http://127.0.0.1:5173",
-        ],
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["*"],
-    )
-
-    # Include routes
+    
+    # ==========================================================================
+    # EXCEPTION HANDLERS
+    # ==========================================================================
+    
+    @app.exception_handler(Exception)
+    async def global_exception_handler(request: Request, exc: Exception):
+        """Catch-all exception handler that returns proper JSON."""
+        request_id = getattr(request.state, 'request_id', 'unknown')
+        logger.error(f"[{request_id}] Unhandled exception: {type(exc).__name__}: {exc}")
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Internal server error: {type(exc).__name__}"},
+            headers={"X-Request-ID": request_id},
+        )
+    
+    # ==========================================================================
+    # ROUTES
+    # ==========================================================================
+    
+    # Mount at /api/* for production and new Vite config
+    app.include_router(router, prefix="/api")
+    # Also mount at root for backward compatibility
     app.include_router(router)
+    
+    # ==========================================================================
+    # STATIC FILE SERVING (production only)
+    # ==========================================================================
+    
+    ui_dist = Path(__file__).parent.parent.parent / "ui" / "dist"
+    
+    if ui_dist.exists():
+        logger.info(f"Serving static files from {ui_dist}")
+        
+        # Serve assets directory
+        assets_dir = ui_dist / "assets"
+        if assets_dir.exists():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+        
+        # SPA fallback - serve index.html for non-API routes
+        @app.get("/{path:path}")
+        async def serve_spa(path: str):
+            """Serve SPA - return index.html for all non-API, non-asset routes."""
+            if path.startswith("api/"):
+                raise HTTPException(404, "Not found")
+            
+            file_path = ui_dist / path
+            if file_path.exists() and file_path.is_file():
+                return FileResponse(file_path)
+            
+            index_path = ui_dist / "index.html"
+            if index_path.exists():
+                return FileResponse(index_path)
+            
+            raise HTTPException(404, "Not found")
+    else:
+        logger.info(f"No ui/dist found at {ui_dist} - static serving disabled")
+        logger.info("Run 'cd ui && npm run build' to enable production mode")
 
     return app
 

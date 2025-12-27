@@ -25,6 +25,7 @@ class Message:
     role: str  # 'user', 'assistant', 'system'
     content: str
     redacted_content: Optional[str] = None
+    normalized_content: Optional[str] = None  # Full combined message for span alignment
     spans: Optional[List[dict]] = None  # Span info for redaction panel
     model: Optional[str] = None
     provider: Optional[str] = None
@@ -169,6 +170,7 @@ class ConversationStore:
         role: str,
         content: str,
         redacted_content: Optional[str] = None,
+        normalized_content: Optional[str] = None,
         spans: Optional[List[dict]] = None,
         model: Optional[str] = None,
         provider: Optional[str] = None,
@@ -183,9 +185,9 @@ class ConversationStore:
         with self._db.transaction():
             self._db.conn.execute("""
                 INSERT INTO messages 
-                    (id, conversation_id, role, content, redacted_content, spans_json, model, provider, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (msg_id, conv_id, role, content, redacted_content, spans_json, model, provider, now))
+                    (id, conversation_id, role, content, redacted_content, normalized_content, spans_json, model, provider, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (msg_id, conv_id, role, content, redacted_content, normalized_content, spans_json, model, provider, now))
             
             # Update conversation timestamp
             self._db.conn.execute("""
@@ -198,6 +200,7 @@ class ConversationStore:
             role=role,
             content=content,
             redacted_content=redacted_content,
+            normalized_content=normalized_content,
             spans=spans,
             model=model,
             provider=provider,
@@ -212,7 +215,7 @@ class ConversationStore:
         """Get messages for a conversation, oldest first."""
         if limit:
             rows = self._db.fetchall("""
-                SELECT id, conversation_id, role, content, redacted_content, spans_json,
+                SELECT id, conversation_id, role, content, redacted_content, normalized_content, spans_json,
                        model, provider, created_at
                 FROM messages
                 WHERE conversation_id = ?
@@ -221,7 +224,7 @@ class ConversationStore:
             """, (conv_id, limit))
         else:
             rows = self._db.fetchall("""
-                SELECT id, conversation_id, role, content, redacted_content, spans_json,
+                SELECT id, conversation_id, role, content, redacted_content, normalized_content, spans_json,
                        model, provider, created_at
                 FROM messages
                 WHERE conversation_id = ?
@@ -244,6 +247,7 @@ class ConversationStore:
                 role=row["role"],
                 content=row["content"],
                 redacted_content=row["redacted_content"],
+                normalized_content=row["normalized_content"],
                 spans=spans,
                 model=row["model"],
                 provider=row["provider"],
