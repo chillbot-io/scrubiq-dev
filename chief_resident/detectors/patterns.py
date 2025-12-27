@@ -44,8 +44,25 @@ add_pattern(r'\b\d{1,2}\s+(January|February|March|April|May|June|July|August|Sep
 add_pattern(r'(?:DOB|Date\s+of\s+Birth|Birth\s*date)[:\s]+(\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4})', 'DATE_DOB', 0.95, 1, re.I)
 add_pattern(r'(?:admission|admit|discharge)[:\s]+(\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4})', 'DATE', 0.90, 1, re.I)
 
+# === Time ===
+# Safe Harbor requires removal of time elements (they're part of date under HIPAA)
+# Standard 12-hour: "11:30 PM", "9:42 AM", "11:30PM"
+add_pattern(r'\b(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm|a\.m\.|p\.m\.))\b', 'TIME', 0.88, 0, re.I)
+# With seconds: "11:30:45 PM"
+add_pattern(r'\b(\d{1,2}:\d{2}:\d{2}\s*(?:AM|PM|am|pm|a\.m\.|p\.m\.))\b', 'TIME', 0.88, 0, re.I)
+# Contextual: "at 3:30 PM", "@ 11:45"
+add_pattern(r'(?:at|@)\s*(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)\b', 'TIME', 0.85, 1, re.I)
+# Labeled: "Time: 14:30", "recorded at 2:15 PM"
+add_pattern(r'(?:time|recorded|documented|signed)[:\s]+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|am|pm)?)', 'TIME', 0.90, 1, re.I)
+
 # === Age ===
+# Standard forms: "46 years old", "46 year old"
 add_pattern(r'\b(\d{1,3})\s*(?:year|yr)s?\s*old\b', 'AGE', 0.90, 1, re.I)
+# Hyphenated form: "46-year-old" (common in clinical notes)
+add_pattern(r'\b(\d{1,3})[-‐‑–—]\s*(?:year|yr)s?[-‐‑–—]\s*old\b', 'AGE', 0.90, 1, re.I)
+# Abbreviations: "46 y/o", "46y/o", "46 yo", "46yo"
+add_pattern(r'\b(\d{1,3})\s*y/?o\b', 'AGE', 0.88, 1, re.I)
+# Labeled: "age 46", "aged 46"
 add_pattern(r'\b(?:age|aged)[:\s]+(\d{1,3})\b', 'AGE', 0.92, 1, re.I)  # \b prevents matching "Page 123"
 
 # === Names (labeled) ===
@@ -107,9 +124,19 @@ add_pattern(rf'(?:(?i:the)\s+)?(?i:patient),\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}})
 add_pattern(rf'(?i:Dr\.?|Doctor|Physician)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.92, 1)
 add_pattern(rf'(?i:Nurse|NP|PA|RN)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,1}})', 'NAME_PROVIDER', 0.85, 1)
 
-# Provider with label - catches "Provider: Emily K. Sanderson, MD"
-add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)[:\s]+({_NAME}(?:[ \t]+{_INITIAL})?(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.94, 1)
-add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_INITIAL})?(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.94, 1)
+# Provider with label
+# IMPORTANT: For middle initials (between first and last name), require period
+# to avoid "Jonathan Kim" being parsed as "Jonathan K" + orphan "im"
+# Middle initial: [A-Z]\. (period required), not [A-Z]\.? (period optional)
+_MIDDLE_INITIAL = r"[A-Z]\."
+
+# Primary patterns - First Last, First Middle Last
+add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1)
+# With middle initial (period required): "Provider: Jonathan K. Kim"
+add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)[:\s]+({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
+# Signature patterns
+add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1)
+add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
 
 # Patient patterns - Mr/Mrs/Ms/Miss indicate patient (non-provider) in clinical context
 add_pattern(rf'(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1)
@@ -128,6 +155,15 @@ add_pattern(r'\b(MRN-\d{6,12})\b', 'MRN', 0.92, 1, re.I)  # Bare MRN-1234567 for
 add_pattern(r'(?:patient\s+ID|patient\s*#|pt\s+ID)[:\s#]+([A-Z]*-?\d{6,12}[A-Z]*)', 'MRN', 0.88, 1, re.I)  # "patient ID" variant
 add_pattern(r'(?:Encounter|Visit)[:\s#]+([A-Z]*\d{6,12}[A-Z]*)', 'ENCOUNTER_ID', 0.90, 1, re.I)
 add_pattern(r'(?:Accession|Lab)[:\s#]+([A-Z]*\d{6,12}[A-Z]*)', 'ACCESSION_ID', 0.90, 1, re.I)
+
+# === NPI (National Provider Identifier) ===
+# NPI is a 10-digit number with Luhn checksum (same algorithm as credit cards)
+# Labeled: "NPI: 1234567890", "NPI# 1234567890"
+add_pattern(r'(?:NPI)[:\s#]+(\d{10})\b', 'NPI', 0.95, 1, re.I)
+# Contextual: "provider NPI 1234567890"
+add_pattern(r'(?:provider|physician|prescriber|ordering)\s+NPI[:\s#]*(\d{10})\b', 'NPI', 0.92, 1, re.I)
+# DEA number (provider controlled substance license): 2 letters + 7 digits
+add_pattern(r'(?:DEA)[:\s#]+([A-Z]{2}\d{7})\b', 'DEA', 0.95, 1, re.I)
 
 # === Health Plan IDs ===
 add_pattern(r'(?:Member\s*ID|Subscriber)[:\s#]+([A-Z0-9]{6,15})', 'MEMBER_ID', 0.88, 1, re.I)
@@ -176,7 +212,8 @@ _STREET_SUFFIXES = (
     r'Row|Mews|Close|Gardens|Gdn|Estate|Estates'
 )
 # Allow multi-word street names (e.g., "Martin Luther King Blvd") and optional letter suffix on number (e.g., "221B")
-add_pattern(rf'\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?(?:\s+(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\s*[A-Za-z0-9]+)?', 'ADDRESS', 0.85, 0, re.I)
+# IMPORTANT: \b after suffix prevents matching "stat" as "st" (Street)
+add_pattern(rf'\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?\b(?:\s+(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\s*[A-Za-z0-9]+)?', 'ADDRESS', 0.85, 0, re.I)
 # PO Box
 add_pattern(r'P\.?O\.?\s*Box\s+\d+', 'ADDRESS', 0.88, 0, re.I)
 

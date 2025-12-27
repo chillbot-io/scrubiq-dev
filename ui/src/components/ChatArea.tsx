@@ -561,7 +561,7 @@ export default function ChatArea({
           </div>
         )}
 
-        {messages.map((message) => (
+        {messages.map((message, messageIndex) => (
           <div key={message.id} className={`message ${message.role} ${message.isPending ? 'pending' : ''}`}>
             {/* File attachments badges */}
             {message.files && message.files.length > 0 && (
@@ -587,7 +587,7 @@ export default function ChatArea({
             {message.isPending && (
               <div className="message-pending">
                 <ShieldIcon className="pending-icon" />
-                <span>Initializing secure conversation...</span>
+                {messageIndex === 0 && <span>Initializing secure conversation...</span>}
               </div>
             )}
             {!message.isPending && (

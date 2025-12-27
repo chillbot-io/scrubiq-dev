@@ -91,6 +91,11 @@ TYPE_NORMALIZE: Dict[str, str] = {
     "PASSPORT_NUMBER": "PASSPORT",
     "PASSPORTNUMBER": "PASSPORT",
     "ACCOUNT": "ACCOUNT_NUMBER",
+    # Provider identifiers
+    "NATIONAL_PROVIDER_IDENTIFIER": "NPI",
+    "PROVIDER_NPI": "NPI",
+    "DEA_NUMBER": "DEA",
+    "PRESCRIBER_DEA": "DEA",
     
     # === CONTACT ===
     "PHONE_NUMBER": "PHONE",
@@ -162,8 +167,8 @@ TYPE_NORMALIZE: Dict[str, str] = {
 }
 
 # Context-only types - detected for context but not output
-# Per Reference Architecture v2.4 §7.2: FACILITY is context-only
-# Facility names are NOT among HIPAA Safe Harbor's 18 identifiers
+# These are NOT among HIPAA Safe Harbor's 18 identifiers
+# NOTE: FACILITY is handled separately - redacted only when geographic signals present
 CONTEXT_ONLY_TYPES = frozenset([
     "DRUG",
     "LAB_TEST",
@@ -171,7 +176,8 @@ CONTEXT_ONLY_TYPES = frozenset([
     "PROCEDURE",
     "PAYER",
     "PROFESSION",  # Not a HIPAA Safe Harbor identifier - context only
-    "FACILITY",    # FIX: Per Reference Architecture v2.4 §7.2 - context only
+    # FACILITY removed - now conditionally redacted based on geo signals
+    # See geo_signals.py and core.py step 3d
 ])
 
 # Healthcare facility keywords - FACILITY spans must contain at least one

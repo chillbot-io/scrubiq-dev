@@ -16,6 +16,7 @@ from .auth.timeout import SessionTimeout
 from .pipeline.normalizer import normalize_text
 from .pipeline.merger import merge_spans, normalize_name_types
 from .pipeline.repeats import expand_repeated_values
+from .pipeline.geo_signals import load_geo_signals, should_redact_facility
 # LAZY IMPORT: from .pipeline.coref import resolve_coreferences  # Loaded in redact()
 from .pipeline.safe_harbor import apply_safe_harbor
 from .pipeline.allowlist import apply_allowlist
@@ -23,7 +24,7 @@ from .pipeline.tokenizer import tokenize
 from .pipeline.restorer import restore
 # LAZY IMPORT: from .detectors.orchestrator import DetectorOrchestrator  # Loaded in background thread
 from .gateway import GatewayClient, GatewayResponse
-from .llm_client import MultiLLMClient, LLMResponse
+from .llm_client import AnthropicClient, LLMResponse
 from .review import ReviewQueue
 # LAZY IMPORT: from .files import FileProcessor, OCREngine  # Loaded in background thread
 
@@ -32,6 +33,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .detectors.orchestrator import DetectorOrchestrator
     from .files import FileProcessor, OCREngine
+    from .llm_client import AnthropicClient
 
 
 # =============================================================================
@@ -161,7 +163,7 @@ class ChiefResident:
         self._audit: Optional[AuditLog] = None
         self._detectors: Optional[DetectorOrchestrator] = None
         self._gateway: Optional[GatewayClient] = None
-        self._llm_client: Optional[MultiLLMClient] = None
+        self._llm_client: Optional[AnthropicClient] = None
         self._conversations: Optional[ConversationStore] = None
         self._file_processor: Optional[FileProcessor] = None
         self._ocr_engine: Optional[OCREngine] = None
@@ -175,9 +177,10 @@ class ChiefResident:
         # API6 FIX: Lock for authentication operations to prevent TOCTOU
         self._auth_lock = threading.Lock()
         
-        # Background model loading
+        # Background loading - runs in parallel threads after unlock
         self._models_loading = False
-        self._detector_thread: Optional[threading.Thread] = None
+        self._llm_loading = False
+        self._background_threads: List[threading.Thread] = []
 
         # Unlock if PIN provided
         if pin:
@@ -231,32 +234,36 @@ class ChiefResident:
 
     @property
     def has_llm(self) -> bool:
-        """Check if any LLM provider is available."""
+        """Check if LLM provider is available."""
         return self._llm_client is not None and self._llm_client.is_available()
 
     def list_llm_providers(self) -> List[str]:
         """List available LLM providers."""
-        if self._llm_client is None:
+        if self._llm_client is None or not self._llm_client.is_available():
             return []
-        return self._llm_client.list_available_providers()
+        return ["anthropic"]
 
     def list_llm_models(self, provider: Optional[str] = None) -> Dict[str, List[str]]:
-        """List available models, optionally filtered by provider."""
+        """List available models."""
         if self._llm_client is None:
             return {}
-        return self._llm_client.list_models(provider)
+        return {"anthropic": self._llm_client.list_models()}
 
     def get_timeout_remaining(self) -> Optional[int]:
         """Get seconds until session timeout, or None if expired/not started."""
         return self._timeout.get_remaining_seconds()
 
     def is_models_ready(self) -> bool:
-        """Check if ML models are loaded and ready."""
+        """Check if ML models are loaded and ready for redaction."""
         return self._detectors is not None and not self._models_loading
 
     def is_models_loading(self) -> bool:
-        """Check if ML models are currently loading in background."""
-        return self._models_loading
+        """Check if any background loading is in progress."""
+        return self._models_loading or self._llm_loading
+    
+    def is_llm_ready(self) -> bool:
+        """Check if LLM client is initialized and ready."""
+        return self._llm_client is not None and self._llm_client.is_ready()
 
     def get_token_count(self) -> int:
         """Get number of tokens in current session."""
@@ -352,7 +359,7 @@ class ChiefResident:
                 self._db.conn.commit()
                 logger.info("Vault KDF upgrade complete. Future unlocks will be faster.")
 
-            # Initialize components (fast)
+            # Initialize components (fast - no heavy imports)
             # Note: TokenStore is created per-conversation, not per-session
             # See create_conversation() and set_current_conversation()
             self._store = None
@@ -365,11 +372,11 @@ class ChiefResident:
                     timeout_seconds=self.config.gateway_timeout_seconds,
                 )
 
-            # Initialize direct LLM client (works without gateway)
-            self._llm_client = MultiLLMClient()
+            # Create LLM client shell (NO SDK import yet - that's ~6s)
+            # The SDK import happens in background thread
+            self._llm_client = AnthropicClient()
 
             # OCR engine and file processor are initialized in background thread
-            # to avoid blocking unlock
             self._ocr_engine = None
             self._file_processor = None
 
@@ -378,59 +385,114 @@ class ChiefResident:
                 "session_id": self._session_id,
             })
 
-            # Start detector loading in background (slow - ONNX, FastCoref)
+            # Start ALL heavy loading in parallel background threads
+            # This runs AFTER unlock returns, so user sees main screen immediately
             self._models_loading = True
-            self._detector_thread = threading.Thread(
+            self._llm_loading = True
+            self._background_threads = []
+            
+            # Thread 1: LLM client (imports anthropic SDK - ~6s)
+            llm_thread = threading.Thread(
+                target=self._load_llm_background,
+                daemon=True,
+                name="llm-loader"
+            )
+            self._background_threads.append(llm_thread)
+            
+            # Thread 2: Detectors (ONNX models - ~2s)
+            detector_thread = threading.Thread(
                 target=self._load_detectors_background,
                 daemon=True,
                 name="detector-loader"
             )
-            self._detector_thread.start()
+            self._background_threads.append(detector_thread)
+            
+            # Thread 3: OCR + FileProcessor (~1.5s)
+            ocr_thread = threading.Thread(
+                target=self._load_ocr_background,
+                daemon=True,
+                name="ocr-loader"
+            )
+            self._background_threads.append(ocr_thread)
+            
+            # Start all threads
+            for t in self._background_threads:
+                t.start()
 
             return True
     
-    def _load_detectors_background(self):
-        """Load ML models in background thread.
+    def _load_llm_background(self):
+        """Load LLM client (Anthropic SDK) in background thread.
         
-        This runs AFTER unlock returns, so the user sees immediate response.
-        Heavy imports (ONNX, numpy, OCR) happen here, not at module load.
+        This imports the anthropic SDK (~6s) and initializes the client.
         """
-        # LAZY IMPORTS - only load when background thread runs
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        try:
+            logger.info("Background: Loading Anthropic SDK...")
+            if self._llm_client:
+                self._llm_client.initialize()
+                logger.info("Background: Anthropic client ready")
+        except Exception as e:
+            logger.error(f"Background: Anthropic client failed: {e}")
+        finally:
+            self._llm_loading = False
+    
+    def _load_detectors_background(self):
+        """Load ML detection models in background thread.
+        
+        This imports ONNX runtime and loads PHI-BERT, PII-BERT, FastCoref models.
+        """
         from .detectors.orchestrator import DetectorOrchestrator
-        from .files import OCREngine, FileProcessor
         from .pipeline.coref import resolve_coreferences  # Pre-cache for later use
         
         import logging
         logger = logging.getLogger(__name__)
         
         try:
+            logger.info("Background: Loading detection models...")
             self._detectors = DetectorOrchestrator(self.config)
+            logger.info("Background: Detection models ready")
         except Exception as e:
-            # Log but don't crash - pattern detector still works
-            logger.error(f"Detector loading failed: {e}")
+            logger.error(f"Background: Detector loading failed: {e}")
+        finally:
+            self._models_loading = False
+    
+    def _load_ocr_background(self):
+        """Load OCR engine and FileProcessor in background thread.
         
-        # Initialize OCR engine (moved from unlock)
+        This imports rapidocr and initializes the OCR pipeline.
+        """
+        from .files import OCREngine, FileProcessor
+        
+        import logging
+        logger = logging.getLogger(__name__)
+        
         try:
+            logger.info("Background: Loading OCR engine...")
             self._ocr_engine = OCREngine(self.config.models_dir)
-            # Pre-warm OCR engine (reduces first-call latency from ~3s to ~0.2s)
+            
+            # Pre-warm OCR engine (reduces first-call latency)
             if self._ocr_engine and self._ocr_engine.is_available:
-                logger.info("Pre-warming OCR engine...")
+                logger.info("Background: Pre-warming OCR engine...")
                 self._ocr_engine.warm_up()
+            
+            logger.info("Background: OCR engine ready")
         except Exception as e:
-            logger.warning(f"OCR initialization failed: {e}")
+            logger.warning(f"Background: OCR initialization failed: {e}")
             self._ocr_engine = None
         
-        # Initialize FileProcessor (moved from unlock)
+        # Initialize FileProcessor
         try:
             self._file_processor = FileProcessor(
                 chief_resident=self,
                 ocr_engine=self._ocr_engine,
             )
+            logger.info("Background: FileProcessor ready")
         except Exception as e:
-            logger.warning(f"FileProcessor initialization failed: {e}")
+            logger.warning(f"Background: FileProcessor initialization failed: {e}")
             self._file_processor = None
-        
-        self._models_loading = False
 
     def lock(self):
         """Lock session, clear keys from memory."""
@@ -472,11 +534,10 @@ class ChiefResident:
         
         start = time.time()
         
-        # Wait for models to finish loading (with timeout)
-        if self._models_loading and self._detector_thread:
-            self._detector_thread.join(timeout=60.0)  # Max 60s wait
-            if self._models_loading:
-                raise RuntimeError("Model loading timed out")
+        # Fail fast if models still loading - don't block
+        # Frontend should poll /status and wait for models_ready=true
+        if self._models_loading:
+            raise RuntimeError("MODELS_LOADING")
         
         if self._detectors is None:
             raise RuntimeError("Detectors not initialized")
@@ -505,6 +566,25 @@ class ChiefResident:
             merged,
             min_confidence=self.config.min_confidence,
         )
+
+        # 3d. Filter FACILITY spans based on geographic signals
+        # Per HHS guidance: redact facilities only when they reveal sub-state geography
+        # (city, county, region). Generic facilities like "Mayo Clinic" pass through
+        # without redaction since they don't narrow location.
+        geo_signals = load_geo_signals(self.config.dictionaries_dir)
+        if geo_signals:
+            # Collect ADDRESS/ZIP spans for proximity check
+            address_spans = [
+                (s.start, s.end) for s in merged 
+                if s.entity_type in ("ADDRESS", "ZIP")
+            ]
+            # Keep FACILITY only if it has geo signal or is near an address
+            merged = [
+                s for s in merged
+                if s.entity_type != "FACILITY" or should_redact_facility(
+                    s.text, s.start, s.end, address_spans, geo_signals
+                )
+            ]
 
         # 4. Coreference
         if self.config.coref_enabled:
@@ -708,7 +788,7 @@ class ChiefResident:
                     "role": "user",
                     "content": f"Summarize this in 5 words or less, no punctuation, for use as a chat title:\n\n{text[:500]}"
                 }],
-                model="gpt-4o-mini",  # Use cheap/fast model for titles
+                model="claude-3.5-haiku",  # Use cheap/fast model for titles
             )
             
             if response.success and response.text:
@@ -723,7 +803,7 @@ class ChiefResident:
         self,
         message: str,
         model: str = "claude-3.5-sonnet",
-        provider: Optional[str] = None,
+        provider: Optional[str] = None,  # Kept for API compatibility, ignored
         conversation_id: Optional[str] = None,
     ) -> ChatResult:
         """
@@ -738,14 +818,18 @@ class ChiefResident:
         
         Args:
             message: User message (may contain PHI)
-            model: Model name (e.g., "claude-3.5-sonnet", "gpt-4o", "llama3.2")
-            provider: Override automatic provider detection
+            model: Model name (e.g., "claude-3.5-sonnet")
+            provider: Ignored (Anthropic only)
             conversation_id: ID of conversation (creates new if None)
         
         Returns:
             ChatResult with redacted request, response, and restored response
         """
         self._require_unlock()
+        
+        # Fail fast if LLM still loading
+        if self._llm_loading:
+            raise RuntimeError("MODELS_LOADING")
 
         # Create conversation if needed
         conv_id = conversation_id
@@ -758,7 +842,7 @@ class ChiefResident:
             # Switch token store to this conversation
             self.set_current_conversation(conv_id)
 
-        # Redact user message
+        # Redact user message (will also check _models_loading)
         redaction = self.redact(message)
         
         # DEBUG: Log what we're sending to LLM
@@ -776,12 +860,11 @@ class ChiefResident:
         for i, msg in enumerate(llm_messages):
             _logger.info(f"[CHAT DEBUG] Message {i} ({msg['role']}): {msg['content'][:200]}...")
 
-        # Call LLM
-        if self._llm_client and self._llm_client.is_available(provider):
+        # Call LLM (Anthropic only)
+        if self._llm_client and self._llm_client.is_available():
             response = self._llm_client.chat(
                 messages=llm_messages,
                 model=model,
-                provider=provider,
             )
         elif self._gateway is not None:
             # Fall back to gateway
@@ -805,12 +888,12 @@ class ChiefResident:
                 response_text="",
                 restored_response="",
                 model=model,
-                provider=provider or "unknown",
+                provider="anthropic",
                 tokens_used=0,
                 latency_ms=0,
                 spans=redaction.spans,
                 conversation_id=conv_id,
-                error="No LLM provider configured. Set API keys or start Ollama.",
+                error="No LLM provider configured. Set ANTHROPIC_API_KEY.",
                 normalized_input=redaction.normalized_input,
             )
 
@@ -1022,6 +1105,7 @@ class ChiefResident:
         role: str,
         content: str,
         redacted_content: Optional[str] = None,
+        spans: Optional[List[Dict]] = None,
         model: Optional[str] = None,
         provider: Optional[str] = None,
     ) -> Message:
@@ -1032,6 +1116,7 @@ class ChiefResident:
             role=role,
             content=content,
             redacted_content=redacted_content,
+            spans=spans,
             model=model,
             provider=provider,
         )

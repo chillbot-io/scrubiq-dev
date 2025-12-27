@@ -429,12 +429,17 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             {"role": "user", "content": redaction.redacted},
         ]
         
+        # Check if LLM is ready
+        if cr._llm_loading:
+            raise RuntimeError("MODELS_LOADING")
+        if not cr._llm_client:
+            raise RuntimeError("LLM client not initialized")
+        
         # Stream from LLM
         full_response = ""
         for chunk in cr._llm_client.chat_stream(
             messages=messages,
             model=req.model,
-            provider=req.provider,
         ):
             if chunk is None:
                 break
@@ -445,7 +450,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         # Restore the full response
         restored = cr.restore(full_response)
         
-        # Save messages to conversation
+        # Save messages to conversation with spans for persistence
         cr.add_message(
             conv_id=cr._current_conversation_id,
             role="user",
@@ -468,7 +473,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             content=restored.restored,
             redacted_content=full_response,
             model=req.model,
-            provider=req.provider or cr._llm_client.get_provider(req.model),
+            provider="anthropic",
         )
         
         # Send done event with final info
@@ -991,8 +996,6 @@ def get_greeting(cr: ChiefResident = Depends(get_chief_resident)):
     # Try to generate with LLM
     if cr.is_unlocked and cr.has_llm:
         try:
-            from ..llm_client import MultiLLMClient
-            
             prompt = """Generate a single warm, professional greeting for a healthcare AI assistant. 
 The greeting should:
 - Be friendly but professional
@@ -1010,7 +1013,7 @@ Respond with ONLY the greeting, no quotes or explanation."""
 
             response = cr._llm_client.chat(
                 messages=[{"role": "user", "content": prompt}],
-                model="gpt-4o-mini",  # Use cheap/fast model
+                model="claude-3.5-haiku",  # Use cheap/fast model
             )
             
             if response.success and response.text:

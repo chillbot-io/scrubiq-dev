@@ -779,6 +779,14 @@ body {
     margin: 0 auto 24px;
 }
 
+.message.user {
+    transform: translateX(20px);
+}
+
+.message.assistant {
+    transform: translateX(-20px);
+}
+
 .message.user .message-content {
     background: var(--bg-surface);
     border: 1px solid var(--border-light);
@@ -948,7 +956,7 @@ body {
 
 .input-wrapper {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 12px;
     background: var(--bg-surface);
     border: 2px solid var(--border-medium);
@@ -1390,7 +1398,7 @@ textarea:focus-visible {
 /* Update input wrapper for attach button */
 .input-wrapper {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 8px;
     background: var(--bg-surface);
     border: 1px solid var(--border-light);
