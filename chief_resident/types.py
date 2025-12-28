@@ -169,6 +169,14 @@ class Span:
     def __len__(self) -> int:
         return self.end - self.start
 
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI text."""
+        return (
+            f"Span(start={self.start}, end={self.end}, "
+            f"entity_type={self.entity_type!r}, confidence={self.confidence}, "
+            f"detector={self.detector!r}, tier={self.tier})"
+        )
+
 
 @dataclass
 class TokenEntry:
@@ -179,6 +187,13 @@ class TokenEntry:
     safe_harbor_value: str
     session_id: str
     created_at: datetime = field(default_factory=datetime.now)
+
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI (original_value, safe_harbor_value)."""
+        return (
+            f"TokenEntry(token={self.token!r}, entity_type={self.entity_type!r}, "
+            f"session_id={self.session_id!r})"
+        )
 
 
 @dataclass

@@ -128,18 +128,6 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
 _cr_instance: ChiefResident = None
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Application lifespan - init/cleanup."""
-    global _cr_instance
-    config = Config()
-    _cr_instance = ChiefResident(config)
-    set_chief_resident(_cr_instance)
-    yield
-    if _cr_instance:
-        _cr_instance.close()
-
-
 def get_cors_origins() -> list[str]:
     """Get CORS origins from environment or use secure defaults."""
     env_origins = os.environ.get("CORS_ORIGINS", "")
@@ -172,9 +160,25 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     Returns:
         FastAPI app ready to run
     """
+    global _cr_instance
     from .routes import router
     from fastapi.staticfiles import StaticFiles
     from fastapi.responses import FileResponse
+    
+    # Use provided config or create default
+    app_config = config or Config()
+    
+    # Define lifespan as closure to capture config
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        """Application lifespan - init/cleanup."""
+        global _cr_instance
+        _cr_instance = ChiefResident(app_config)
+        set_chief_resident(_cr_instance)
+        yield
+        if _cr_instance:
+            _cr_instance.close()
+            _cr_instance = None
     
     # Disable docs in production for security
     docs_url = None if IS_PRODUCTION else "/docs"

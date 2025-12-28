@@ -1,0 +1,1411 @@
+/mnt/d/chief_resident/tests/conftest.py:118: UserWarning: ChiefResident missing optional methods: ['list_tokens']. Some tests may be skipped.
+  warnings.warn(
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.0.2, pluggy-1.6.0 -- /mnt/d/chief_resident/venv/bin/python3
+cachedir: .pytest_cache
+hypothesis profile 'default'
+metadata: {'Python': '3.10.12', 'Platform': 'Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35', 'Packages': {'pytest': '9.0.2', 'pluggy': '1.6.0'}, 'Plugins': {'anyio': '4.12.0', 'hypothesis': '6.148.8', 'asyncio': '1.3.0', 'base-url': '2.1.0', 'cov': '7.0.0', 'html': '4.1.1', 'metadata': '3.1.1', 'mock': '3.15.1', 'playwright': '0.7.2', 'timeout': '2.4.0', 'xdist': '3.8.0'}, 'Base URL': ''}
+rootdir: /mnt/d/chief_resident/tests
+configfile: pytest.ini
+plugins: anyio-4.12.0, hypothesis-6.148.8, asyncio-1.3.0, base-url-2.1.0, cov-7.0.0, html-4.1.1, metadata-3.1.1, mock-3.15.1, playwright-0.7.2, timeout-2.4.0, xdist-3.8.0
+asyncio: mode=strict, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+timeout: 120.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 93 items
+
+tests/accuracy/test_clinical_scenarios.py::TestSOAPNoteScenarios::test_full_soap_note FAILED
+tests/accuracy/test_clinical_scenarios.py::TestSOAPNoteScenarios::test_discharge_summary PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Metformin 500mg BID] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Lisinopril 10mg daily] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Atorvastatin 40mg HS] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Aspirin 81mg daily] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Lantus 20 units at bedtime] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Humalog sliding scale per protocol] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Amoxicillin 500mg TID x 10 days] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_not_flagged_as_phi[Prednisone taper: 40mg x 3d, 30mg x 3d, 20mg x 3d] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMedicationFalsePositives::test_medication_list_preserved PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[WBC 12.5] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[Hgb 14.2 g/dL] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[Platelets 245,000] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[Creatinine 1.2 mg/dL] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[BUN 18] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[Glucose 126 mg/dL] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[HbA1c 7.2%] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[TSH 2.5 mIU/L] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[INR 2.3] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestLabValueFalsePositives::test_lab_value_not_flagged_as_phi[Potassium 4.2 mEq/L] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[BP 120/80 mmHg] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[HR 72 bpm] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[RR 16/min] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[Temp 98.6\xb0F] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[Temp 37\xb0C] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[SpO2 98% on RA] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[Weight 165 lbs] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[BMI 24.5] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestVitalSignsFalsePositives::test_vital_signs_not_flagged_as_phi[Height 5'10"] PASSED
+tests/accuracy/test_clinical_scenarios.py::TestMultiplePatientContext::test_family_members_detected PASSED
+tests/accuracy/test_clinical_scenarios.py::TestProviderPHI::test_provider_signature PASSED
+tests/accuracy/test_clinical_scenarios.py::TestProviderPHI::test_nurse_notes PASSED
+tests/accuracy/test_clinical_scenarios.py::TestFacilityInformation::test_facility_with_location PASSED
+tests/accuracy/test_clinical_scenarios.py::TestFacilityInformation::test_room_numbers_handled PASSED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_ssn_in_narrative PASSED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_email_in_contact_info PASSED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_hyphenated_names PASSED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_names_with_suffixes FAILED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_dates_various_formats PASSED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_medical_record_numbers FAILED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_insurance_information PASSED
+tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_physician_orders PASSED
+tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_medical_dosages_not_addresses PASSED
+tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_brand_names_not_patient_names PASSED
+tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_lab_values_not_identifiers PASSED
+tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_technical_ids_not_ssn FAILED
+tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_dates_not_dob PASSED
+tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_room_numbers_not_mrn PASSED
+tests/accuracy/test_precision.py::TestFullCorpusPrecision::test_overall_precision_threshold ERROR
+tests/accuracy/test_precision.py::TestFullCorpusPrecision::test_precision_by_entity_type ERROR
+tests/accuracy/test_precision.py::TestAdversarialNegatives::test_false_positive_traps PASSED
+tests/accuracy/test_precision.py::TestMedicalAbbreviations::test_common_abbreviations_not_names PASSED
+tests/accuracy/test_precision.py::TestCityMentions::test_city_names_in_context PASSED
+tests/accuracy/test_recall.py::TestOverallRecall::test_overall_recall_meets_threshold FAILED
+tests/accuracy/test_recall.py::TestOverallRecall::test_no_critical_misses FAILED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[SSN-0.995] PASSED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[DOB-0.995] FAILED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[MRN-0.995] PASSED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[NAME_PATIENT-0.95] FAILED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[NAME_PROVIDER-0.95] FAILED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[PHONE-0.98] PASSED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[EMAIL-0.99] FAILED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[ADDRESS-0.95] FAILED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[NPI-0.99] PASSED
+tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_summary 
+
+RECALL BY ENTITY TYPE:
+--------------------------------------------------
+  ADDRESS             : 10.00% (8/80)
+  CITY                : 97.50% (39/40)
+  DATE                : 80.00% (116/145)
+  DOB                 : 88.00% (88/100)
+  EMAIL               : 97.50% (39/40)
+  FACILITY            : 75.00% (15/20)
+  MRN                 : 100.00% (100/100)
+  NAME_FAMILY         : 100.00% (40/40)
+  NAME_PATIENT        : 99.31% (144/145)
+  NAME_PROVIDER       : 68.75% (110/160)
+  NPI                 : 100.00% (70/70)
+  PHONE               : 100.00% (100/100)
+  SSN                 : 100.00% (20/20)
+  STATE               :  0.00% (0/40)
+  ZIP                 : 100.00% (40/40)
+PASSED
+tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[easy-0.995] FAILED
+tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[medium-0.99] FAILED
+tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[hard-0.95] FAILED
+tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[adversarial-0.9] FAILED
+tests/accuracy/test_recall.py::TestFalseNegativeAnalysis::test_collect_false_negatives 
+
+False negatives saved to: /mnt/d/chief_resident/tests/reports/accuracy/false_negatives_20251228_115214.json
+Total false negatives: 211
+
+Sample false negatives:
+  - DATE: '12/24/25' (lab_result, medium, best_iou=0.00)
+  - DATE: '12/24/25' (lab_result, medium, best_iou=0.00)
+  - NAME_PROVIDER: 'J. Murphy, APRN' (lab_result, medium, best_iou=0.00)
+  - ADDRESS: '5734 Mill Highway, Apt 773, Springfield, IL 62701' (soap_note, medium, best_iou=0.35)
+  - STATE: 'IL' (soap_note, medium, best_iou=0.00)
+PASSED
+tests/accuracy/test_recall.py::TestAdversarialRecall::test_evasion_positives +++++++++++++++++++++++++++++++++++ Timeout ++++++++++++++++++++++++++++++++++++
+~~~~~~~~~~~~~~~~~~~~ Stack of detector__1 (134025086953024) ~~~~~~~~~~~~~~~~~~~~
+  File "/usr/lib/python3.10/threading.py", line 973, in _bootstrap
+    self._bootstrap_inner()
+  File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/lib/python3.10/concurrent/futures/thread.py", line 81, in _worker
+    work_item = work_queue.get(block=True)
+~~~~~~~~~~~~~~~~~~~~ Stack of detector__0 (134025730246208) ~~~~~~~~~~~~~~~~~~~~
+  File "/usr/lib/python3.10/threading.py", line 973, in _bootstrap
+    self._bootstrap_inner()
+  File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/lib/python3.10/concurrent/futures/thread.py", line 81, in _worker
+    work_item = work_queue.get(block=True)
++++++++++++++++++++++++++++++++++++ Timeout ++++++++++++++++++++++++++++++++++++
+FAILED
+tests/accuracy/test_recall.py::TestAdversarialRecall::test_unicode_detection FAILED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[names-Patient John Smith-expected_types0] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[geographic-123 Oak Street, Springfield IL 62701-expected_types1] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[dates-DOB: 03/15/1985-expected_types2] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[phone-Phone: (555) 123-4567-expected_types3] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[fax-Fax: (555) 987-6543-expected_types4] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[email-Email: john@example.com-expected_types5] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[ssn-SSN: 123-45-6789-expected_types6] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[mrn-MRN: 12345678-expected_types7] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[beneficiary-Medicare: 1EG4-TE5-MK72-expected_types8] XFAIL
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[account-Account: 98765432-expected_types9] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[license-License: DL12345678-expected_types10] FAILED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[vehicle-VIN: 1HGBH41JXMN109186-expected_types11] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[device-Device Serial: ABC123456-expected_types12] XFAIL
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[url-Website: http://patient-portal.example.com/john-expected_types13] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[ip-IP: 192.168.1.100-expected_types14] PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[biometric-Fingerprint ID: FP12345-expected_types15] XFAIL
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[photo-Photo ID: IMG_20231215.jpg-expected_types16] XFAIL
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[other-Employee ID: EMP12345-expected_types17] FAILED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_age_over_89 PASSED
+tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_zip_truncation PASSED
+
+==================================== ERRORS ====================================
+__ ERROR at setup of TestFullCorpusPrecision.test_overall_precision_threshold __
+file /mnt/d/chief_resident/tests/accuracy/test_precision.py, line 235
+      def test_overall_precision_threshold(self, recall_results, accuracy_thresholds):
+E       fixture 'recall_results' not found
+>       available fixtures: _artifacts_recorder, _class_scoped_runner, _function_scoped_runner, _module_scoped_runner, _package_scoped_runner, _pw_artifacts_folder, _session_scoped_runner, _verify_url, accuracy_thresholds, adversarial_negatives, adversarial_positives, anyio_backend, anyio_backend_name, anyio_backend_options, base_url, browser, browser_channel, browser_context_args, browser_name, browser_type, browser_type_launch_args, cache, capfd, capfdbinary, caplog, capsys, capsysbinary, capteesys, checksum_detector, chief_resident_config, chief_resident_module, chief_resident_unlocked, class_mocker, connect_options, context, cov, delete_output_dir, device, dictionary_detector, doctest_namespace, event_loop_policy, extra, extras, free_tcp_port, free_tcp_port_factory, free_udp_port, free_udp_port_factory, ground_truth_corpus, include_metadata_in_junit_xml, is_chromium, is_firefox, is_webkit, launch_browser, metadata, mocker, module_mocker, monkeypatch, new_context, no_cover, output_path, package_mocker, page, pattern_detector, performance_thresholds, playwright, project_root, pytestconfig, record_property, record_testsuite_property, record_xml_attribute, recwarn, redaction_pipeline, sample_dates, sample_emails, sample_phones, sample_soap_note, sample_ssns, session_mocker, subtests, temp_vault, test_data_dir, testrun_uid, tmp_path, tmp_path_factory, tmpdir, tmpdir_factory, unused_tcp_port, unused_tcp_port_factory, unused_udp_port, unused_udp_port_factory, worker_id
+>       use 'pytest --fixtures [testpath]' for help on them.
+
+/mnt/d/chief_resident/tests/accuracy/test_precision.py:235
+___ ERROR at setup of TestFullCorpusPrecision.test_precision_by_entity_type ____
+file /mnt/d/chief_resident/tests/accuracy/test_precision.py, line 258
+      def test_precision_by_entity_type(self, recall_results):
+E       fixture 'recall_results' not found
+>       available fixtures: _artifacts_recorder, _class_scoped_runner, _function_scoped_runner, _module_scoped_runner, _package_scoped_runner, _pw_artifacts_folder, _session_scoped_runner, _verify_url, accuracy_thresholds, adversarial_negatives, adversarial_positives, anyio_backend, anyio_backend_name, anyio_backend_options, base_url, browser, browser_channel, browser_context_args, browser_name, browser_type, browser_type_launch_args, cache, capfd, capfdbinary, caplog, capsys, capsysbinary, capteesys, checksum_detector, chief_resident_config, chief_resident_module, chief_resident_unlocked, class_mocker, connect_options, context, cov, delete_output_dir, device, dictionary_detector, doctest_namespace, event_loop_policy, extra, extras, free_tcp_port, free_tcp_port_factory, free_udp_port, free_udp_port_factory, ground_truth_corpus, include_metadata_in_junit_xml, is_chromium, is_firefox, is_webkit, launch_browser, metadata, mocker, module_mocker, monkeypatch, new_context, no_cover, output_path, package_mocker, page, pattern_detector, performance_thresholds, playwright, project_root, pytestconfig, record_property, record_testsuite_property, record_xml_attribute, recwarn, redaction_pipeline, sample_dates, sample_emails, sample_phones, sample_soap_note, sample_ssns, session_mocker, subtests, temp_vault, test_data_dir, testrun_uid, tmp_path, tmp_path_factory, tmpdir, tmpdir_factory, unused_tcp_port, unused_tcp_port_factory, unused_udp_port, unused_udp_port_factory, worker_id
+>       use 'pytest --fixtures [testpath]' for help on them.
+
+/mnt/d/chief_resident/tests/accuracy/test_precision.py:258
+=================================== FAILURES ===================================
+__________________ TestSOAPNoteScenarios.test_full_soap_note ___________________
+
+self = <tests.accuracy.test_clinical_scenarios.TestSOAPNoteScenarios object at 0x79e54f2d1b10>
+chief_resident_unlocked = <chief_resident.core.ChiefResident object at 0x79e54e04ee90>
+
+        def test_full_soap_note(self, chief_resident_unlocked):
+            """Full SOAP note should have all PHI detected."""
+            text = """
+    SUBJECTIVE:
+    45-year-old male John Smith (DOB 03/15/1979, MRN 12345678) presents with
+    chest pain for 2 days. Patient reports the pain is substernal, non-radiating.
+    
+    PMH: Hypertension, Type 2 DM
+    Medications: Lisinopril 10mg daily, Metformin 500mg BID
+    Allergies: NKDA
+    
+    Social History: Former smoker. Lives at 123 Oak Street, Springfield, IL 62701.
+    Emergency contact: Wife Mary Smith (555) 123-4567
+    
+    OBJECTIVE:
+    Vitals: BP 142/88, HR 78, Temp 98.6F, RR 16, SpO2 98% RA
+    General: Alert, oriented, no acute distress
+    
+    ASSESSMENT:
+    1. Chest pain - likely musculoskeletal
+    2. Hypertension - not at goal
+    
+    PLAN:
+    1. EKG to rule out cardiac etiology
+    2. Increase Lisinopril to 20mg daily
+    3. Follow up in 2 weeks
+    
+    Signed: Dr. Jane Wilson, MD
+    NPI: 1234567893
+    Date: 12/27/2025
+    """
+    
+            result = chief_resident_unlocked.redact(text)
+    
+            # Patient identifiers MUST be redacted
+>           assert "John Smith" not in result.redacted, "Patient name not redacted"
+E           AssertionError: Patient name not redacted
+E           assert 'John Smith' not in '\nSUBJECTIVE:\n[AGE_1]-year-old male John Smith (DOB [DOB_1], MRN [MRN_1]) presents with \nchest pain for 2 days. Patient reports the pain is substernal, non-radiating.\n\nPMH: Hypertension, Type 2 DM\nMedications: Lisinopril 10mg daily, Metformin 500mg BID\nAllergies: NKDA\n\nSocial History: Former smoker. Lives at [ADDRESS_2], [ADDRESS_1], IL [ZIP_1].\nEmergency contact: [RELATIVE_1] [PHONE_1]\n\nOBJECTIVE:\nVitals: BP 142/88, HR 78, Temp 98.6F, RR 16, SpO2 98% RA\nGeneral: Alert, oriented, no acute distress\n\nASSESSMENT:\n1. Chest pain - likely musculoskeletal\n2. Hypertension - not at goal\n\nPLAN:\n1. EKG to rule out cardiac etiology\n2. Increase Lisinopril to 20mg daily\n3. Follow up in 2 weeks\n\nSigned: Dr. [PROVIDER_1], MD\nNPI: [NPI_1]\nDate: [DATE_1]\n'
+E             
+E             'John Smith' is contained here:
+E               
+E               SUBJECTIVE:
+E               [AGE_1]-year-old male John Smith (DOB [DOB_1], MRN [MRN_1]) presents with 
+E             ?                       ++++++++++
+E               chest pain for 2 days. Patient reports the pain is substernal, non-radiating.
+E               
+E               PMH: Hypertension, Type 2 DM
+E               Medications: Lisinopril 10mg daily, Metformin 500mg BID
+E               Allergies: NKDA
+E               
+E               Social History: Former smoker. Lives at [ADDRESS_2], [ADDRESS_1], IL [ZIP_1].
+E               Emergency contact: [RELATIVE_1] [PHONE_1]
+E               
+E               OBJECTIVE:
+E               Vitals: BP 142/88, HR 78, Temp 98.6F, RR 16, SpO2 98% RA
+E               General: Alert, oriented, no acute distress
+E               
+E               ASSESSMENT:
+E               1. Chest pain - likely musculoskeletal
+E               2. Hypertension - not at goal
+E               
+E               PLAN:
+E               1. EKG to rule out cardiac etiology
+E               2. Increase Lisinopril to 20mg daily
+E               3. Follow up in 2 weeks
+E               
+E               Signed: Dr. [PROVIDER_1], MD
+E               NPI: [NPI_1]
+E               Date: [DATE_1]
+
+tests/accuracy/test_clinical_scenarios.py:60: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  chief_resident.llm_client:llm_client.py:73 ANTHROPIC_API_KEY not set
+------------------------------ Captured log call -------------------------------
+WARNING  chief_resident.pipeline.geo_signals:geo_signals.py:55 Geo dictionaries not found: /tmp/cr_test_vault_w88xjqs2/vault/dictionaries/geo
+_______________ TestRealWorldEdgeCases.test_names_with_suffixes ________________
+
+self = <tests.accuracy.test_clinical_scenarios.TestRealWorldEdgeCases object at 0x79e54ce1ded0>
+chief_resident_unlocked = <chief_resident.core.ChiefResident object at 0x79e548bd7d90>
+
+    def test_names_with_suffixes(self, chief_resident_unlocked):
+        """Names with suffixes should be handled."""
+        text = "Patient John Smith Jr. and his father John Smith Sr."
+    
+        result = chief_resident_unlocked.redact(text)
+    
+        # Both names should be detected
+>       assert result.redacted.count("John Smith") == 0, "Name not fully redacted"
+E       AssertionError: Name not fully redacted
+E       assert 1 == 0
+E        +  where 1 = <built-in method count of str object at 0x79e54063c340>('John Smith')
+E        +    where <built-in method count of str object at 0x79e54063c340> = 'Patient [PATIENT_1]. and his father John Smith Sr.'.count
+E        +      where 'Patient [PATIENT_1]. and his father John Smith Sr.' = RedactionResult(redacted=<50 chars>, spans=1, tokens=1, processing_time_ms=941.35).redacted
+
+tests/accuracy/test_clinical_scenarios.py:374: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  chief_resident.llm_client:llm_client.py:73 ANTHROPIC_API_KEY not set
+______________ TestRealWorldEdgeCases.test_medical_record_numbers ______________
+
+self = <tests.accuracy.test_clinical_scenarios.TestRealWorldEdgeCases object at 0x79e54e3511b0>
+chief_resident_unlocked = <chief_resident.core.ChiefResident object at 0x79e548bd7970>
+
+        def test_medical_record_numbers(self, chief_resident_unlocked):
+            """Various MRN formats should be detected."""
+            text = """
+    MRN: 12345678
+    Medical Record #: 87654321
+    Patient ID: P-2025-00123
+    Account: ACC123456789
+    """
+    
+            result = chief_resident_unlocked.redact(text)
+    
+            # MRN should definitely be redacted
+>           assert "12345678" not in result.redacted
+E           AssertionError: assert '12345678' not in '\nMRN: [MRN_2]\nMedical Record #: [MRN_1]\nPatient ID: P-2025-00123\nAccount: ACC123456789\n'
+E             
+E             '12345678' is contained here:
+E               
+E               MRN: [MRN_2]
+E               Medical Record #: [MRN_1]
+E               Patient ID: P-2025-00123
+E               Account: ACC123456789
+E             ?             ++++++++
+
+tests/accuracy/test_clinical_scenarios.py:403: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  chief_resident.llm_client:llm_client.py:73 ANTHROPIC_API_KEY not set
+______________ TestFalsePositiveTraps.test_technical_ids_not_ssn _______________
+
+self = <tests.accuracy.test_precision.TestFalsePositiveTraps object at 0x79e54e6f40a0>
+chief_resident_module = <chief_resident.core.ChiefResident object at 0x79e548bd73d0>
+
+    def test_technical_ids_not_ssn(self, chief_resident_module):
+        """Technical identifiers should NOT be detected as SSN."""
+        tech_ids = [
+            "Version 1.2.3.4",
+            "Build 12345678",
+            "Error code 123456789",
+            "Reference #987654321",
+            "Model ABC-123456789",
+            "Serial: SN12345678",
+            "Order #123-456-789",  # This looks like SSN format!
+        ]
+    
+        failures = []
+        for text in tech_ids:
+            result = chief_resident_module.redact(text)
+            ssn_spans = [s for s in result.spans if "SSN" in s.entity_type]
+    
+            if ssn_spans:
+                failures.append({
+                    "text": text,
+                    "detected": [(s.text, s.entity_type) for s in ssn_spans],
+                })
+    
+        # Order numbers that look like SSN are very tricky
+        # Just make sure we're not catching obvious non-SSN patterns
+        non_ssn_failures = [f for f in failures if "Order" not in f["text"]]
+    
+>       assert len(non_ssn_failures) == 0, (
+            f"Technical IDs incorrectly detected as SSN:\n" +
+            "\n".join(f"  - '{f['text']}' -> {f['detected']}" for f in non_ssn_failures)
+        )
+E       AssertionError: Technical IDs incorrectly detected as SSN:
+E           - 'Model ABC-123456789' -> [('123456789', 'SSN')]
+E       assert 1 == 0
+E        +  where 1 = len([{'text': 'Model ABC-123456789', 'detected': [('123456789', 'SSN')]}])
+
+tests/accuracy/test_precision.py:166: AssertionError
+____________ TestOverallRecall.test_overall_recall_meets_threshold _____________
+
+self = <tests.accuracy.test_recall.TestOverallRecall object at 0x79e54e6f6230>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+accuracy_thresholds = {'address_recall_min': 0.95, 'dob_recall_min': 0.995, 'email_recall_min': 0.99, 'mrn_recall_min': 0.995, ...}
+
+    def test_overall_recall_meets_threshold(self, recall_results, accuracy_thresholds):
+        """Overall recall must meet minimum threshold."""
+        from tests.conftest import calculate_metrics
+    
+        total_tp = 0
+        total_fn = 0
+    
+        for result in recall_results:
+            # Use IoU-based matching for fair comparison
+            metrics = calculate_metrics(
+                detected=result["detected"],
+                expected=result["expected"],
+                text=result["sample"].text,
+                iou_threshold=0.5  # 50% overlap is a match
+            )
+    
+            total_tp += metrics["tp"]
+            total_fn += metrics["fn"]
+    
+        recall = total_tp / (total_tp + total_fn) if (total_tp + total_fn) > 0 else 1.0
+        threshold = accuracy_thresholds["overall_recall_min"]
+    
+>       assert recall >= threshold, (
+            f"Overall recall {recall:.4f} below threshold {threshold}. "
+            f"TP={total_tp}, FN={total_fn}"
+        )
+E       AssertionError: Overall recall 0.8149 below threshold 0.99. TP=929, FN=211
+E       assert 0.8149122807017544 >= 0.99
+
+tests/accuracy/test_recall.py:91: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  chief_resident.llm_client:llm_client.py:73 ANTHROPIC_API_KEY not set
+__________________ TestOverallRecall.test_no_critical_misses ___________________
+
+self = <tests.accuracy.test_recall.TestOverallRecall object at 0x79e54e613c40>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+
+    def test_no_critical_misses(self, recall_results):
+        """
+        No SSN, DOB, or MRN should be completely missed.
+        These are the most sensitive identifiers.
+        """
+        from tests.conftest import span_iou, types_compatible
+    
+        critical_types = {"SSN", "DOB", "MRN"}
+        misses = []
+    
+        for result in recall_results:
+            for expected in result["expected"]:
+                # Check if this is a critical type
+                is_critical = any(
+                    expected.entity_type == ct or expected.entity_type.startswith(ct)
+                    for ct in critical_types
+                )
+    
+                if not is_critical:
+                    continue
+    
+                # Check if any detected span overlaps sufficiently (IoU >= 0.5)
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if not found:
+                    misses.append({
+                        "sample_id": result["sample"].id,
+                        "type": expected.entity_type,
+                        "text": expected.text,
+                        "context": result["sample"].text[max(0, expected.start-20):expected.end+20],
+                    })
+    
+>       assert len(misses) == 0, (
+            f"Found {len(misses)} critical PHI misses:\n" +
+            "\n".join(f"  - {m['type']}: '{m['text']}' in {m['sample_id']}" for m in misses[:10])
+        )
+E       AssertionError: Found 12 critical PHI misses:
+E           - DOB: 'Oct 11, 1984' in rad_44761
+E           - DOB: 'Feb 17, 1970' in soap_26341
+E           - DOB: 'Aug 12, 1938' in lab_17328
+E           - DOB: 'Sep 17, 1951' in soap_73736
+E           - DOB: 'Aug 22, 1933' in soap_94689
+E           - DOB: 'Jan 27, 1993' in discharge_80931
+E           - DOB: 'Mar 19, 1988' in prog_32570
+E           - DOB: 'Mar 09, 1937' in soap_66498
+E           - DOB: 'Sep 09, 1948' in soap_19071
+E           - DOB: 'Apr 26, 1977' in discharge_74154
+E       assert 12 == 0
+E        +  where 12 = len([{'sample_id': 'rad_44761', 'type': 'DOB', 'text': 'Oct 11, 1984', 'context': ': Keisha Jones\nDOB: Oct 11, 1984\nMRN: 39648058\nEXAM '}, {'sample_id': 'soap_26341', 'type': 'DOB', 'text': 'Feb 17, 1970', 'context': 'T: Paul Martin\nDOB: Feb 17, 1970 | MRN: 80669879\nDAT'}, {'sample_id': 'lab_17328', 'type': 'DOB', 'text': 'Aug 12, 1938', 'context': 'Carolyn Morris\nDOB: Aug 12, 1938 | AGE: 59\nMRN: 7743'}, {'sample_id': 'soap_73736', 'type': 'DOB', 'text': 'Sep 17, 1951', 'context': ': Gary Okonkwo\nDOB: Sep 17, 1951 | MRN: 31306555\nDAT'}, {'sample_id': 'soap_94689', 'type': 'DOB', 'text': 'Aug 22, 1933', 'context': 'NT: Luis Reyes\nDOB: Aug 22, 1933 | MRN: 96300902\nDAT'}, {'sample_id': 'discharge_80931', 'type': 'DOB', 'text': 'Jan 27, 1993', 'context': 'NT: Karen Wong\nDOB: Jan 27, 1993\nMRN: 77845324\nSSN: '}, {'sample_id': 'prog_32570', 'type': 'DOB', 'text': 'Mar 19, 1988', 'context': ' Sandra Turner\nDOB: Mar 19, 1988 | Age: 30\nMRN: 8820'}, {'sample_id': 'soap_66498', 'type': 'DOB', 'text': 'Mar 09, 1937', 'context': ' Steven M\xfcller\nDOB: Mar 09, 1937 | MRN: 91415657\nDAT'}, {'sample_id': 'soap_19071', 'type': 'DOB', 'text': 'Sep 09, 1948', 'context': ': Jerry Carter\nDOB: Sep 09, 1948 | MRN: 11540956\nDAT'}, {'sample_id': 'discharge_74154', 'type': 'DOB', 'text': 'Apr 26, 1977', 'context': 'Douglas Thomas\nDOB: Apr 26, 1977\nMRN: 57060874\nSSN: '}, {'sample_id': 'discharge_74157', 'type': 'DOB', 'text': 'Dec 08, 1986', 'context': 'argaret Dubois\nDOB: Dec 08, 1986\nMRN: 33414716\nSSN: '}, {'sample_id': 'lab_11257', 'type': 'DOB', 'text': 'Jun 03, 1968', 'context': 'T: Kyle Torres\nDOB: Jun 03, 1968 | AGE: 19\nMRN: 7130'}])
+
+tests/accuracy/test_recall.py:136: AssertionError
+____________ TestRecallByEntityType.test_recall_by_type[DOB-0.995] _____________
+
+self = <tests.accuracy.test_recall.TestRecallByEntityType object at 0x79e54e611d20>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+entity_type = 'DOB', min_recall = 0.995
+
+    @pytest.mark.parametrize("entity_type,min_recall", [
+        ("SSN", 0.995),
+        ("DOB", 0.995),
+        ("MRN", 0.995),
+        ("NAME_PATIENT", 0.95),
+        ("NAME_PROVIDER", 0.95),
+        ("PHONE", 0.98),
+        ("EMAIL", 0.99),
+        ("ADDRESS", 0.95),
+        ("NPI", 0.99),
+    ])
+    def test_recall_by_type(self, recall_results, entity_type, min_recall):
+        """Test recall for specific entity type."""
+        from tests.conftest import span_iou, types_compatible
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            for expected in result["expected"]:
+                # Match entity type (allow for variations like NAME vs NAME_PATIENT)
+                if not (expected.entity_type == entity_type or
+                        expected.entity_type.startswith(entity_type) or
+                        types_compatible(expected.entity_type, entity_type)):
+                    continue
+    
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {entity_type} entities in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"{entity_type} recall {recall:.4f} below threshold {min_recall}. "
+            f"TP={tp}, FN={fn}"
+        )
+E       AssertionError: DOB recall 0.8327 below threshold 0.995. TP=204, FN=41
+E       assert 0.8326530612244898 >= 0.995
+
+tests/accuracy/test_recall.py:192: AssertionError
+________ TestRecallByEntityType.test_recall_by_type[NAME_PATIENT-0.95] _________
+
+self = <tests.accuracy.test_recall.TestRecallByEntityType object at 0x79e54e610e80>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+entity_type = 'NAME_PATIENT', min_recall = 0.95
+
+    @pytest.mark.parametrize("entity_type,min_recall", [
+        ("SSN", 0.995),
+        ("DOB", 0.995),
+        ("MRN", 0.995),
+        ("NAME_PATIENT", 0.95),
+        ("NAME_PROVIDER", 0.95),
+        ("PHONE", 0.98),
+        ("EMAIL", 0.99),
+        ("ADDRESS", 0.95),
+        ("NPI", 0.99),
+    ])
+    def test_recall_by_type(self, recall_results, entity_type, min_recall):
+        """Test recall for specific entity type."""
+        from tests.conftest import span_iou, types_compatible
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            for expected in result["expected"]:
+                # Match entity type (allow for variations like NAME vs NAME_PATIENT)
+                if not (expected.entity_type == entity_type or
+                        expected.entity_type.startswith(entity_type) or
+                        types_compatible(expected.entity_type, entity_type)):
+                    continue
+    
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {entity_type} entities in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"{entity_type} recall {recall:.4f} below threshold {min_recall}. "
+            f"TP={tp}, FN={fn}"
+        )
+E       AssertionError: NAME_PATIENT recall 0.8522 below threshold 0.95. TP=294, FN=51
+E       assert 0.8521739130434782 >= 0.95
+
+tests/accuracy/test_recall.py:192: AssertionError
+________ TestRecallByEntityType.test_recall_by_type[NAME_PROVIDER-0.95] ________
+
+self = <tests.accuracy.test_recall.TestRecallByEntityType object at 0x79e54e611e10>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+entity_type = 'NAME_PROVIDER', min_recall = 0.95
+
+    @pytest.mark.parametrize("entity_type,min_recall", [
+        ("SSN", 0.995),
+        ("DOB", 0.995),
+        ("MRN", 0.995),
+        ("NAME_PATIENT", 0.95),
+        ("NAME_PROVIDER", 0.95),
+        ("PHONE", 0.98),
+        ("EMAIL", 0.99),
+        ("ADDRESS", 0.95),
+        ("NPI", 0.99),
+    ])
+    def test_recall_by_type(self, recall_results, entity_type, min_recall):
+        """Test recall for specific entity type."""
+        from tests.conftest import span_iou, types_compatible
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            for expected in result["expected"]:
+                # Match entity type (allow for variations like NAME vs NAME_PATIENT)
+                if not (expected.entity_type == entity_type or
+                        expected.entity_type.startswith(entity_type) or
+                        types_compatible(expected.entity_type, entity_type)):
+                    continue
+    
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {entity_type} entities in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"{entity_type} recall {recall:.4f} below threshold {min_recall}. "
+            f"TP={tp}, FN={fn}"
+        )
+E       AssertionError: NAME_PROVIDER recall 0.8522 below threshold 0.95. TP=294, FN=51
+E       assert 0.8521739130434782 >= 0.95
+
+tests/accuracy/test_recall.py:192: AssertionError
+____________ TestRecallByEntityType.test_recall_by_type[EMAIL-0.99] ____________
+
+self = <tests.accuracy.test_recall.TestRecallByEntityType object at 0x79e54e611ba0>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+entity_type = 'EMAIL', min_recall = 0.99
+
+    @pytest.mark.parametrize("entity_type,min_recall", [
+        ("SSN", 0.995),
+        ("DOB", 0.995),
+        ("MRN", 0.995),
+        ("NAME_PATIENT", 0.95),
+        ("NAME_PROVIDER", 0.95),
+        ("PHONE", 0.98),
+        ("EMAIL", 0.99),
+        ("ADDRESS", 0.95),
+        ("NPI", 0.99),
+    ])
+    def test_recall_by_type(self, recall_results, entity_type, min_recall):
+        """Test recall for specific entity type."""
+        from tests.conftest import span_iou, types_compatible
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            for expected in result["expected"]:
+                # Match entity type (allow for variations like NAME vs NAME_PATIENT)
+                if not (expected.entity_type == entity_type or
+                        expected.entity_type.startswith(entity_type) or
+                        types_compatible(expected.entity_type, entity_type)):
+                    continue
+    
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {entity_type} entities in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"{entity_type} recall {recall:.4f} below threshold {min_recall}. "
+            f"TP={tp}, FN={fn}"
+        )
+E       AssertionError: EMAIL recall 0.9750 below threshold 0.99. TP=39, FN=1
+E       assert 0.975 >= 0.99
+
+tests/accuracy/test_recall.py:192: AssertionError
+___________ TestRecallByEntityType.test_recall_by_type[ADDRESS-0.95] ___________
+
+self = <tests.accuracy.test_recall.TestRecallByEntityType object at 0x79e54e611450>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+entity_type = 'ADDRESS', min_recall = 0.95
+
+    @pytest.mark.parametrize("entity_type,min_recall", [
+        ("SSN", 0.995),
+        ("DOB", 0.995),
+        ("MRN", 0.995),
+        ("NAME_PATIENT", 0.95),
+        ("NAME_PROVIDER", 0.95),
+        ("PHONE", 0.98),
+        ("EMAIL", 0.99),
+        ("ADDRESS", 0.95),
+        ("NPI", 0.99),
+    ])
+    def test_recall_by_type(self, recall_results, entity_type, min_recall):
+        """Test recall for specific entity type."""
+        from tests.conftest import span_iou, types_compatible
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            for expected in result["expected"]:
+                # Match entity type (allow for variations like NAME vs NAME_PATIENT)
+                if not (expected.entity_type == entity_type or
+                        expected.entity_type.startswith(entity_type) or
+                        types_compatible(expected.entity_type, entity_type)):
+                    continue
+    
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {entity_type} entities in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"{entity_type} recall {recall:.4f} below threshold {min_recall}. "
+            f"TP={tp}, FN={fn}"
+        )
+E       AssertionError: ADDRESS recall 0.1000 below threshold 0.95. TP=8, FN=72
+E       assert 0.1 >= 0.95
+
+tests/accuracy/test_recall.py:192: AssertionError
+_________ TestRecallByDifficulty.test_recall_by_difficulty[easy-0.995] _________
+
+self = <tests.accuracy.test_recall.TestRecallByDifficulty object at 0x79e54cb7ba90>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+difficulty = 'easy', min_recall = 0.995
+
+    @pytest.mark.parametrize("difficulty,min_recall", [
+        ("easy", 0.995),
+        ("medium", 0.99),
+        ("hard", 0.95),
+        ("adversarial", 0.90),
+    ])
+    def test_recall_by_difficulty(self, recall_results, difficulty, min_recall):
+        """Test recall at each difficulty level."""
+        from tests.conftest import span_iou
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            if result["sample"].difficulty != difficulty:
+                continue
+    
+            for expected in result["expected"]:
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {difficulty} samples in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"Recall for {difficulty} samples: {recall:.4f} below threshold {min_recall}"
+        )
+E       AssertionError: Recall for easy samples: 0.8115 below threshold 0.995
+E       assert 0.8114558472553699 >= 0.995
+
+tests/accuracy/test_recall.py:277: AssertionError
+________ TestRecallByDifficulty.test_recall_by_difficulty[medium-0.99] _________
+
+self = <tests.accuracy.test_recall.TestRecallByDifficulty object at 0x79e54cb7b880>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+difficulty = 'medium', min_recall = 0.99
+
+    @pytest.mark.parametrize("difficulty,min_recall", [
+        ("easy", 0.995),
+        ("medium", 0.99),
+        ("hard", 0.95),
+        ("adversarial", 0.90),
+    ])
+    def test_recall_by_difficulty(self, recall_results, difficulty, min_recall):
+        """Test recall at each difficulty level."""
+        from tests.conftest import span_iou
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            if result["sample"].difficulty != difficulty:
+                continue
+    
+            for expected in result["expected"]:
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {difficulty} samples in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"Recall for {difficulty} samples: {recall:.4f} below threshold {min_recall}"
+        )
+E       AssertionError: Recall for medium samples: 0.8163 below threshold 0.99
+E       assert 0.8162790697674419 >= 0.99
+
+tests/accuracy/test_recall.py:277: AssertionError
+_________ TestRecallByDifficulty.test_recall_by_difficulty[hard-0.95] __________
+
+self = <tests.accuracy.test_recall.TestRecallByDifficulty object at 0x79e54cb7b730>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+difficulty = 'hard', min_recall = 0.95
+
+    @pytest.mark.parametrize("difficulty,min_recall", [
+        ("easy", 0.995),
+        ("medium", 0.99),
+        ("hard", 0.95),
+        ("adversarial", 0.90),
+    ])
+    def test_recall_by_difficulty(self, recall_results, difficulty, min_recall):
+        """Test recall at each difficulty level."""
+        from tests.conftest import span_iou
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            if result["sample"].difficulty != difficulty:
+                continue
+    
+            for expected in result["expected"]:
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {difficulty} samples in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"Recall for {difficulty} samples: {recall:.4f} below threshold {min_recall}"
+        )
+E       AssertionError: Recall for hard samples: 0.8227 below threshold 0.95
+E       assert 0.8226600985221675 >= 0.95
+
+tests/accuracy/test_recall.py:277: AssertionError
+______ TestRecallByDifficulty.test_recall_by_difficulty[adversarial-0.9] _______
+
+self = <tests.accuracy.test_recall.TestRecallByDifficulty object at 0x79e54cb7b9d0>
+recall_results = [{'detected': [EntitySpan(start=21, end=31, text='12/24/2025', entity_type='DATE', category=''), EntitySpan(start=47, ...ty_type='NAME_PROVIDER', category='name')], template='progress_note', specialty='pediatrics', difficulty='easy')}, ...]
+difficulty = 'adversarial', min_recall = 0.9
+
+    @pytest.mark.parametrize("difficulty,min_recall", [
+        ("easy", 0.995),
+        ("medium", 0.99),
+        ("hard", 0.95),
+        ("adversarial", 0.90),
+    ])
+    def test_recall_by_difficulty(self, recall_results, difficulty, min_recall):
+        """Test recall at each difficulty level."""
+        from tests.conftest import span_iou
+    
+        tp = 0
+        fn = 0
+    
+        for result in recall_results:
+            if result["sample"].difficulty != difficulty:
+                continue
+    
+            for expected in result["expected"]:
+                # Check if any detected span matches using IoU
+                found = False
+                for detected in result["detected"]:
+                    iou = span_iou(
+                        detected.start, detected.end,
+                        expected.start, expected.end
+                    )
+                    if iou >= 0.5:
+                        found = True
+                        break
+    
+                if found:
+                    tp += 1
+                else:
+                    fn += 1
+    
+        if tp + fn == 0:
+            pytest.skip(f"No {difficulty} samples in test corpus")
+    
+        recall = tp / (tp + fn)
+    
+>       assert recall >= min_recall, (
+            f"Recall for {difficulty} samples: {recall:.4f} below threshold {min_recall}"
+        )
+E       AssertionError: Recall for adversarial samples: 0.8068 below threshold 0.9
+E       assert 0.8068181818181818 >= 0.9
+
+tests/accuracy/test_recall.py:277: AssertionError
+_________________ TestAdversarialRecall.test_evasion_positives _________________
+
+self = <tests.accuracy.test_recall.TestAdversarialRecall object at 0x79e54e611ed0>
+chief_resident_module = <chief_resident.core.ChiefResident object at 0x79e54070b5b0>
+adversarial_positives = [{'difficulty': 'medium', 'expected_type': 'SSN', 'text': 'SSN: 787-21-2809', 'variant': 'standard'}, {'difficulty': '...': 'spaces'}, {'difficulty': 'medium', 'expected_type': 'SSN', 'text': 'S.S.N. 787-21-2809', 'variant': 'dotted'}, ...]
+
+    def test_evasion_positives(self, chief_resident_module, adversarial_positives):
+        """PHI must be detected despite obfuscation attempts."""
+        failures = []
+    
+        for sample in adversarial_positives:
+>           result = chief_resident_module.redact(sample["text"])
+
+tests/accuracy/test_recall.py:362: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <chief_resident.core.ChiefResident object at 0x79e54070b5b0>
+text = 'SS# 263-23-7816'
+
+    def redact(self, text: str) -> RedactionResult:
+        """
+        Detect and redact PHI/PII from text.
+    
+        Pipeline:
+        1. Normalize (NFKC, homoglyphs, ZWC)
+        2. Detect (all tiers in parallel)
+        3. Merge (authority ranking)
+        4. Coreference (expand pronouns)
+        5. Safe Harbor (date shift, age 90+, ZIP)
+        6. Allowlist (context filtering)
+        7. Tokenize
+        """
+        self._require_unlock()
+        self._timeout.touch()
+    
+        # Ensure conversation context for token scoping
+        # Tokens belong to conversations, not sessions
+        if self._current_conversation_id is None:
+            self.create_conversation("New conversation")
+    
+        start = time.time()
+    
+        # Fail fast if models still loading - don't block
+        # Frontend should poll /status and wait for models_ready=true
+        if self._models_loading:
+            raise RuntimeError("MODELS_LOADING")
+    
+        if self._detectors is None:
+            raise RuntimeError("Detectors not initialized")
+    
+        # C2 FIX: Compute hash for correlation instead of storing original
+        import hashlib
+        input_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+    
+        # 1. Normalize
+        normalized = normalize_text(text)
+    
+        # 2. Detect
+        raw_spans = self._detectors.detect(normalized)
+    
+        # 3. Merge
+        merged = merge_spans(raw_spans, self.config.min_confidence)
+    
+        # 3b. Normalize name types based on context
+        # Downgrades NAME_PROVIDER/NAME_PATIENT to NAME without evidence
+        merged = normalize_name_types(merged, normalized)
+    
+        # 3c. Expand repeated values
+        # If we detected "John Smith" once, find all other exact occurrences
+        merged = expand_repeated_values(
+            normalized,
+            merged,
+            min_confidence=self.config.min_confidence,
+        )
+    
+        # 3d. Filter FACILITY spans based on geographic signals
+        # Per HHS guidance: redact facilities only when they reveal sub-state geography
+        # (city, county, region). Generic facilities like "Mayo Clinic" pass through
+        # without redaction since they don't narrow location.
+        geo_signals = load_geo_signals(self.config.dictionaries_dir)
+        if geo_signals:
+            # Collect ADDRESS/ZIP spans for proximity check
+            address_spans = [
+                (s.start, s.end) for s in merged
+                if s.entity_type in ("ADDRESS", "ZIP")
+            ]
+            # Keep FACILITY only if it has geo signal or is near an address
+            merged = [
+                s for s in merged
+                if s.entity_type != "FACILITY" or should_redact_facility(
+                    s.text, s.start, s.end, address_spans, geo_signals
+                )
+            ]
+    
+        # 4. Coreference
+        if self.config.coref_enabled:
+            # Lazy import - already cached after first call from background thread
+            from .pipeline.coref import resolve_coreferences
+>           merged = resolve_coreferences(
+                normalized,
+                merged,
+                window_sentences=self.config.coref_window_sentences,
+                max_expansions_per_anchor=self.config.coref_max_expansions,
+                min_anchor_confidence=self.config.coref_min_anchor_confidence,
+                confidence_decay=self.config.coref_confidence_decay,
+            )
+
+chief_resident/core.py:635: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+text = 'SS# 263-23-7816'
+spans = [Span(start=4, end=15, entity_type='SSN', confidence=0.99, detector='checksum', tier=3)]
+window_sentences = 2, max_expansions_per_anchor = 3
+min_anchor_confidence = 0.85, confidence_decay = 0.9, use_onnx = True
+
+    def resolve_coreferences(
+        text: str,
+        spans: List[Span],
+        window_sentences: int = 2,
+        max_expansions_per_anchor: int = 3,
+        min_anchor_confidence: float = 0.85,
+        confidence_decay: float = 0.90,
+        use_onnx: Optional[bool] = None,
+    ) -> List[Span]:
+        """
+        Expand NAME-family detections to include coreferent pronouns.
+    
+        Per Reference Architecture v2.3:
+        - Pronouns (he/she/they/etc.) linked to NAME anchors become spans
+        - New spans inherit entity_type from anchor
+        - New span confidence = anchor.confidence × 0.90
+    
+        Args:
+            text: Original text
+            spans: Non-overlapping spans from merger
+            window_sentences: Max sentences from anchor (default: 2)
+            max_expansions_per_anchor: Cap on expansions (default: 3)
+            min_anchor_confidence: Anchor floor (default: 0.85)
+            confidence_decay: Multiplier for expanded spans (default: 0.90)
+            use_onnx: Force ONNX (True), rules (False), or auto (None)
+    
+        Returns:
+            Original spans + expanded pronoun spans
+        """
+        if not text or not spans:
+            return list(spans) if spans else []
+    
+        # Determine resolver
+        if use_onnx is None:
+            use_onnx = _check_onnx_available()
+        elif use_onnx and not _check_onnx_available():
+            logger.warning("ONNX FastCoref requested but unavailable, using rules")
+            use_onnx = False
+    
+        if use_onnx:
+            try:
+>               return _resolve_with_onnx(
+                    text, spans, window_sentences, max_expansions_per_anchor,
+                    min_anchor_confidence, confidence_decay
+                )
+
+chief_resident/pipeline/coref.py:688: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+text = 'SS# 263-23-7816'
+spans = [Span(start=4, end=15, entity_type='SSN', confidence=0.99, detector='checksum', tier=3)]
+window_sentences = 2, max_expansions_per_anchor = 3
+min_anchor_confidence = 0.85, confidence_decay = 0.9
+
+    def _resolve_with_onnx(
+        text: str,
+        spans: List[Span],
+        window_sentences: int,
+        max_expansions_per_anchor: int,
+        min_anchor_confidence: float,
+        confidence_decay: float,
+    ) -> List[Span]:
+        """
+        Resolve coreferences using ONNX FastCoref model.
+    
+        Algorithm:
+        1. Run ONNX model to get mention scores and embeddings
+        2. Extract top-k mention candidates
+        3. Compute pairwise antecedent scores
+        4. Cluster mentions greedily
+        5. Find clusters containing our NAME anchors
+        6. Expand to pronouns in those clusters
+        """
+        session = _get_onnx_session()
+    
+        # Tokenize with offset mapping
+        input_ids, attention_mask, offset_mapping = _tokenize_for_coref(text)
+    
+        # Run ONNX inference
+>       outputs = session.run(
+            None,
+            {
+                'input_ids': input_ids,
+                'attention_mask': attention_mask,
+            }
+        )
+
+chief_resident/pipeline/coref.py:339: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <onnxruntime.capi.onnxruntime_inference_collection.InferenceSession object at 0x79e5481749d0>
+output_names = ['mention_start_scores', 'mention_end_scores', 'mention_s2e', 'end_mention', 'ante_s2s', 'ante_e2e', ...]
+input_feed = {'attention_mask': array([[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,... 0,     0,     0,     0,     0,     0,     0,     0,
+            0,     0,     0,     0,     0,     0,     0,     0]])}
+run_options = None
+
+    def run(self, output_names, input_feed, run_options=None) -> Sequence[np.ndarray | SparseTensor | list | dict]:
+        """
+        Compute the predictions.
+    
+        :param output_names: name of the outputs
+        :param input_feed: dictionary ``{ input_name: input_value }``
+        :param run_options: See :class:`onnxruntime.RunOptions`.
+        :return: list of results, every result is either a numpy array,
+            a sparse tensor, a list or a dictionary.
+    
+        ::
+    
+            sess.run([output_name], {input_name: x})
+        """
+        self._validate_input(list(input_feed.keys()))
+        if not output_names:
+            output_names = [output.name for output in self._outputs_meta]
+        try:
+>           return self._sess.run(output_names, input_feed, run_options)
+E           Failed: Timeout (>120.0s) from pytest-timeout.
+
+venv/lib/python3.10/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py:287: Failed
+_________________ TestAdversarialRecall.test_unicode_detection _________________
+
+self = <tests.accuracy.test_recall.TestAdversarialRecall object at 0x79e54cb7b580>
+chief_resident_module = <chief_resident.core.ChiefResident object at 0x79e54070b5b0>
+test_data_dir = PosixPath('/mnt/d/chief_resident/tests/fixtures')
+
+    def test_unicode_detection(self, chief_resident_module, test_data_dir):
+        """PHI with unicode tricks must still be detected."""
+        unicode_file = test_data_dir / "adversarial" / "unicode_torture.json"
+    
+        if not unicode_file.exists():
+            pytest.skip("Unicode torture tests not generated")
+    
+        with open(unicode_file) as f:
+            samples = json.load(f)
+    
+        failures = []
+        for sample in samples:
+            if not sample.get("should_detect", True):
+                continue
+    
+            result = chief_resident_module.redact(sample["text"])
+    
+            if len(result.spans) == 0:
+                failures.append({
+                    "text": sample["text"],
+                    "variant": sample.get("variant", "unknown"),
+                })
+    
+>       assert len(failures) < len(samples) * 0.2, (
+            f"Too many unicode detection failures: {len(failures)}/{len(samples)}"
+        )
+E       AssertionError: Too many unicode detection failures: 7/15
+E       assert 7 < (15 * 0.2)
+E        +  where 7 = len([{'text': 'SSN: 123\u201345\u20136789', 'variant': 'dash_en dash'}, {'text': 'SSN: 123\u201445\u20146789', 'variant': 'dash_em dash'}, {'text': 'SSN: 123\u201045\u20106789', 'variant': 'dash_Unicode hyphen'}, {'text': 'SSN: 123\u221245\u22126789', 'variant': 'dash_minus sign'}, {'text': 'Patient: \u0645\u062d\u0645\u062f Ahmed', 'variant': 'RTL_mixed'}, {'text': 'Patient: John\u200bSmith', 'variant': 'zero_width_chars'}, {'text': 'Patient: John\ufeffSmith', 'variant': 'zero_width_chars'}])
+E        +  and   15 = len([{'text': 'Patient: \u0408ohn Smith', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic J', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: John \u0405mith', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic S', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: J\u043ehn Smith', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic o', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: John Sm\u0456th', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic i', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123-45-6789', 'expected_type': 'SSN', 'variant': 'dash_ASCII hyphen-minus', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u201345\u20136789', 'expected_type': 'SSN', 'variant': 'dash_en dash', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u201445\u20146789', 'expected_type': 'SSN', 'variant': 'dash_em dash', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u201045\u20106789', 'expected_type': 'SSN', 'variant': 'dash_Unicode hyphen', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u221245\u22126789', 'expected_type': 'SSN', 'variant': 'dash_minus sign', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: \u0645\u062d\u0645\u062f Ahmed', 'variant': 'RTL_mixed', 'difficulty': 'adversarial', 'note': 'Right-to-left script mixing'}, {'text': 'DOB: \u06f1\u06f2/\u06f1\u06f5/\u06f1\u06f9\u06f8\u06f5', 'variant': 'RTL_mixed', 'difficulty': 'adversarial', 'note': 'Right-to-left script mixing'}, {'text': 'MRN: \u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668', 'variant': 'RTL_mixed', 'difficulty': 'adversarial', 'note': 'Right-to-left script mixing'}, {'text': 'Patient: John\u200bSmith', 'variant': 'zero_width_chars', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: 123\u200c-\u200c45-6789', 'variant': 'zero_width_chars', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: John\ufeffSmith', 'variant': 'zero_width_chars', 'difficulty': 'adversarial', 'should_detect': True}])
+
+tests/accuracy/test_recall.py:414: AssertionError
+_ TestHIPAASafeHarbor.test_safe_harbor_identifier[license-License: DL12345678-expected_types10] _
+
+self = <tests.accuracy.test_recall.TestHIPAASafeHarbor object at 0x79e54cb78670>
+chief_resident_module = <chief_resident.core.ChiefResident object at 0x79e54070b5b0>
+identifier_name = 'license', test_text = 'License: DL12345678'
+expected_types = ['LICENSE']
+
+    @pytest.mark.parametrize("identifier_name,test_text,expected_types", SAFE_HARBOR_IDENTIFIERS)
+    def test_safe_harbor_identifier(self, chief_resident_module, identifier_name, test_text, expected_types):
+        """Each Safe Harbor identifier type must be detected."""
+        result = chief_resident_module.redact(test_text)
+        detected_types = {s.entity_type for s in result.spans}
+    
+        # Check if any expected type was detected
+        type_found = any(
+            any(exp in dt or dt.startswith(exp) for dt in detected_types)
+            for exp in expected_types
+        )
+    
+        # Some identifiers may not have specific patterns yet - warn but don't fail
+        if not type_found and identifier_name in ["biometric", "photo", "vehicle", "device", "beneficiary"]:
+            pytest.xfail(f"Detection for {identifier_name} not yet implemented")
+    
+>       assert type_found or len(result.spans) > 0, (
+            f"Safe Harbor identifier '{identifier_name}' not detected in: {test_text}\n"
+            f"Expected one of: {expected_types}, got: {detected_types}"
+        )
+E       AssertionError: Safe Harbor identifier 'license' not detected in: License: DL12345678
+E         Expected one of: ['LICENSE'], got: set()
+E       assert (False or 0 > 0)
+E        +  where 0 = len([])
+E        +    where [] = RedactionResult(redacted=<19 chars>, spans=0, tokens=886, processing_time_ms=4.12).spans
+
+tests/accuracy/test_recall.py:467: AssertionError
+_ TestHIPAASafeHarbor.test_safe_harbor_identifier[other-Employee ID: EMP12345-expected_types17] _
+
+self = <tests.accuracy.test_recall.TestHIPAASafeHarbor object at 0x79e54cb79960>
+chief_resident_module = <chief_resident.core.ChiefResident object at 0x79e54070b5b0>
+identifier_name = 'other', test_text = 'Employee ID: EMP12345'
+expected_types = ['IDENTIFIER']
+
+    @pytest.mark.parametrize("identifier_name,test_text,expected_types", SAFE_HARBOR_IDENTIFIERS)
+    def test_safe_harbor_identifier(self, chief_resident_module, identifier_name, test_text, expected_types):
+        """Each Safe Harbor identifier type must be detected."""
+        result = chief_resident_module.redact(test_text)
+        detected_types = {s.entity_type for s in result.spans}
+    
+        # Check if any expected type was detected
+        type_found = any(
+            any(exp in dt or dt.startswith(exp) for dt in detected_types)
+            for exp in expected_types
+        )
+    
+        # Some identifiers may not have specific patterns yet - warn but don't fail
+        if not type_found and identifier_name in ["biometric", "photo", "vehicle", "device", "beneficiary"]:
+            pytest.xfail(f"Detection for {identifier_name} not yet implemented")
+    
+>       assert type_found or len(result.spans) > 0, (
+            f"Safe Harbor identifier '{identifier_name}' not detected in: {test_text}\n"
+            f"Expected one of: {expected_types}, got: {detected_types}"
+        )
+E       AssertionError: Safe Harbor identifier 'other' not detected in: Employee ID: EMP12345
+E         Expected one of: ['IDENTIFIER'], got: set()
+E       assert (False or 0 > 0)
+E        +  where 0 = len([])
+E        +    where [] = RedactionResult(redacted=<21 chars>, spans=0, tokens=889, processing_time_ms=2.92).spans
+
+tests/accuracy/test_recall.py:467: AssertionError
+=========================== short test summary info ============================
+FAILED tests/accuracy/test_clinical_scenarios.py::TestSOAPNoteScenarios::test_full_soap_note - AssertionError: Patient name not redacted
+assert 'John Smith' not in '\nSUBJECTIVE:\n[AGE_1]-year-old male John Smith (DOB [DOB_1], MRN [MRN_1]) presents with \nchest pain for 2 days. Patient reports the pain is substernal, non-radiating.\n\nPMH: Hypertension, Type 2 DM\nMedications: Lisinopril 10mg daily, Metformin 500mg BID\nAllergies: NKDA\n\nSocial History: Former smoker. Lives at [ADDRESS_2], [ADDRESS_1], IL [ZIP_1].\nEmergency contact: [RELATIVE_1] [PHONE_1]\n\nOBJECTIVE:\nVitals: BP 142/88, HR 78, Temp 98.6F, RR 16, SpO2 98% RA\nGeneral: Alert, oriented, no acute distress\n\nASSESSMENT:\n1. Chest pain - likely musculoskeletal\n2. Hypertension - not at goal\n\nPLAN:\n1. EKG to rule out cardiac etiology\n2. Increase Lisinopril to 20mg daily\n3. Follow up in 2 weeks\n\nSigned: Dr. [PROVIDER_1], MD\nNPI: [NPI_1]\nDate: [DATE_1]\n'
+  
+  'John Smith' is contained here:
+    
+    SUBJECTIVE:
+    [AGE_1]-year-old male John Smith (DOB [DOB_1], MRN [MRN_1]) presents with 
+  ?                       ++++++++++
+    chest pain for 2 days. Patient reports the pain is substernal, non-radiating.
+    
+    PMH: Hypertension, Type 2 DM
+    Medications: Lisinopril 10mg daily, Metformin 500mg BID
+    Allergies: NKDA
+    
+    Social History: Former smoker. Lives at [ADDRESS_2], [ADDRESS_1], IL [ZIP_1].
+    Emergency contact: [RELATIVE_1] [PHONE_1]
+    
+    OBJECTIVE:
+    Vitals: BP 142/88, HR 78, Temp 98.6F, RR 16, SpO2 98% RA
+    General: Alert, oriented, no acute distress
+    
+    ASSESSMENT:
+    1. Chest pain - likely musculoskeletal
+    2. Hypertension - not at goal
+    
+    PLAN:
+    1. EKG to rule out cardiac etiology
+    2. Increase Lisinopril to 20mg daily
+    3. Follow up in 2 weeks
+    
+    Signed: Dr. [PROVIDER_1], MD
+    NPI: [NPI_1]
+    Date: [DATE_1]
+FAILED tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_names_with_suffixes - AssertionError: Name not fully redacted
+assert 1 == 0
+ +  where 1 = <built-in method count of str object at 0x79e54063c340>('John Smith')
+ +    where <built-in method count of str object at 0x79e54063c340> = 'Patient [PATIENT_1]. and his father John Smith Sr.'.count
+ +      where 'Patient [PATIENT_1]. and his father John Smith Sr.' = RedactionResult(redacted=<50 chars>, spans=1, tokens=1, processing_time_ms=941.35).redacted
+FAILED tests/accuracy/test_clinical_scenarios.py::TestRealWorldEdgeCases::test_medical_record_numbers - AssertionError: assert '12345678' not in '\nMRN: [MRN_2]\nMedical Record #: [MRN_1]\nPatient ID: P-2025-00123\nAccount: ACC123456789\n'
+  
+  '12345678' is contained here:
+    
+    MRN: [MRN_2]
+    Medical Record #: [MRN_1]
+    Patient ID: P-2025-00123
+    Account: ACC123456789
+  ?             ++++++++
+FAILED tests/accuracy/test_precision.py::TestFalsePositiveTraps::test_technical_ids_not_ssn - AssertionError: Technical IDs incorrectly detected as SSN:
+    - 'Model ABC-123456789' -> [('123456789', 'SSN')]
+assert 1 == 0
+ +  where 1 = len([{'text': 'Model ABC-123456789', 'detected': [('123456789', 'SSN')]}])
+FAILED tests/accuracy/test_recall.py::TestOverallRecall::test_overall_recall_meets_threshold - AssertionError: Overall recall 0.8149 below threshold 0.99. TP=929, FN=211
+assert 0.8149122807017544 >= 0.99
+FAILED tests/accuracy/test_recall.py::TestOverallRecall::test_no_critical_misses - AssertionError: Found 12 critical PHI misses:
+    - DOB: 'Oct 11, 1984' in rad_44761
+    - DOB: 'Feb 17, 1970' in soap_26341
+    - DOB: 'Aug 12, 1938' in lab_17328
+    - DOB: 'Sep 17, 1951' in soap_73736
+    - DOB: 'Aug 22, 1933' in soap_94689
+    - DOB: 'Jan 27, 1993' in discharge_80931
+    - DOB: 'Mar 19, 1988' in prog_32570
+    - DOB: 'Mar 09, 1937' in soap_66498
+    - DOB: 'Sep 09, 1948' in soap_19071
+    - DOB: 'Apr 26, 1977' in discharge_74154
+assert 12 == 0
+ +  where 12 = len([{'sample_id': 'rad_44761', 'type': 'DOB', 'text': 'Oct 11, 1984', 'context': ': Keisha Jones\nDOB: Oct 11, 1984\nMRN: 39648058\nEXAM '}, {'sample_id': 'soap_26341', 'type': 'DOB', 'text': 'Feb 17, 1970', 'context': 'T: Paul Martin\nDOB: Feb 17, 1970 | MRN: 80669879\nDAT'}, {'sample_id': 'lab_17328', 'type': 'DOB', 'text': 'Aug 12, 1938', 'context': 'Carolyn Morris\nDOB: Aug 12, 1938 | AGE: 59\nMRN: 7743'}, {'sample_id': 'soap_73736', 'type': 'DOB', 'text': 'Sep 17, 1951', 'context': ': Gary Okonkwo\nDOB: Sep 17, 1951 | MRN: 31306555\nDAT'}, {'sample_id': 'soap_94689', 'type': 'DOB', 'text': 'Aug 22, 1933', 'context': 'NT: Luis Reyes\nDOB: Aug 22, 1933 | MRN: 96300902\nDAT'}, {'sample_id': 'discharge_80931', 'type': 'DOB', 'text': 'Jan 27, 1993', 'context': 'NT: Karen Wong\nDOB: Jan 27, 1993\nMRN: 77845324\nSSN: '}, {'sample_id': 'prog_32570', 'type': 'DOB', 'text': 'Mar 19, 1988', 'context': ' Sandra Turner\nDOB: Mar 19, 1988 | Age: 30\nMRN: 8820'}, {'sample_id': 'soap_66498', 'type': 'DOB', 'text': 'Mar 09, 1937', 'context': ' Steven M\xfcller\nDOB: Mar 09, 1937 | MRN: 91415657\nDAT'}, {'sample_id': 'soap_19071', 'type': 'DOB', 'text': 'Sep 09, 1948', 'context': ': Jerry Carter\nDOB: Sep 09, 1948 | MRN: 11540956\nDAT'}, {'sample_id': 'discharge_74154', 'type': 'DOB', 'text': 'Apr 26, 1977', 'context': 'Douglas Thomas\nDOB: Apr 26, 1977\nMRN: 57060874\nSSN: '}, {'sample_id': 'discharge_74157', 'type': 'DOB', 'text': 'Dec 08, 1986', 'context': 'argaret Dubois\nDOB: Dec 08, 1986\nMRN: 33414716\nSSN: '}, {'sample_id': 'lab_11257', 'type': 'DOB', 'text': 'Jun 03, 1968', 'context': 'T: Kyle Torres\nDOB: Jun 03, 1968 | AGE: 19\nMRN: 7130'}])
+FAILED tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[DOB-0.995] - AssertionError: DOB recall 0.8327 below threshold 0.995. TP=204, FN=41
+assert 0.8326530612244898 >= 0.995
+FAILED tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[NAME_PATIENT-0.95] - AssertionError: NAME_PATIENT recall 0.8522 below threshold 0.95. TP=294, FN=51
+assert 0.8521739130434782 >= 0.95
+FAILED tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[NAME_PROVIDER-0.95] - AssertionError: NAME_PROVIDER recall 0.8522 below threshold 0.95. TP=294, FN=51
+assert 0.8521739130434782 >= 0.95
+FAILED tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[EMAIL-0.99] - AssertionError: EMAIL recall 0.9750 below threshold 0.99. TP=39, FN=1
+assert 0.975 >= 0.99
+FAILED tests/accuracy/test_recall.py::TestRecallByEntityType::test_recall_by_type[ADDRESS-0.95] - AssertionError: ADDRESS recall 0.1000 below threshold 0.95. TP=8, FN=72
+assert 0.1 >= 0.95
+FAILED tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[easy-0.995] - AssertionError: Recall for easy samples: 0.8115 below threshold 0.995
+assert 0.8114558472553699 >= 0.995
+FAILED tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[medium-0.99] - AssertionError: Recall for medium samples: 0.8163 below threshold 0.99
+assert 0.8162790697674419 >= 0.99
+FAILED tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[hard-0.95] - AssertionError: Recall for hard samples: 0.8227 below threshold 0.95
+assert 0.8226600985221675 >= 0.95
+FAILED tests/accuracy/test_recall.py::TestRecallByDifficulty::test_recall_by_difficulty[adversarial-0.9] - AssertionError: Recall for adversarial samples: 0.8068 below threshold 0.9
+assert 0.8068181818181818 >= 0.9
+FAILED tests/accuracy/test_recall.py::TestAdversarialRecall::test_evasion_positives - Failed: Timeout (>120.0s) from pytest-timeout.
+FAILED tests/accuracy/test_recall.py::TestAdversarialRecall::test_unicode_detection - AssertionError: Too many unicode detection failures: 7/15
+assert 7 < (15 * 0.2)
+ +  where 7 = len([{'text': 'SSN: 123\u201345\u20136789', 'variant': 'dash_en dash'}, {'text': 'SSN: 123\u201445\u20146789', 'variant': 'dash_em dash'}, {'text': 'SSN: 123\u201045\u20106789', 'variant': 'dash_Unicode hyphen'}, {'text': 'SSN: 123\u221245\u22126789', 'variant': 'dash_minus sign'}, {'text': 'Patient: \u0645\u062d\u0645\u062f Ahmed', 'variant': 'RTL_mixed'}, {'text': 'Patient: John\u200bSmith', 'variant': 'zero_width_chars'}, {'text': 'Patient: John\ufeffSmith', 'variant': 'zero_width_chars'}])
+ +  and   15 = len([{'text': 'Patient: \u0408ohn Smith', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic J', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: John \u0405mith', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic S', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: J\u043ehn Smith', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic o', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: John Sm\u0456th', 'expected_type': 'NAME', 'variant': 'homoglyph_Cyrillic i', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123-45-6789', 'expected_type': 'SSN', 'variant': 'dash_ASCII hyphen-minus', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u201345\u20136789', 'expected_type': 'SSN', 'variant': 'dash_en dash', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u201445\u20146789', 'expected_type': 'SSN', 'variant': 'dash_em dash', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u201045\u20106789', 'expected_type': 'SSN', 'variant': 'dash_Unicode hyphen', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'SSN: 123\u221245\u22126789', 'expected_type': 'SSN', 'variant': 'dash_minus sign', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: \u0645\u062d\u0645\u062f Ahmed', 'variant': 'RTL_mixed', 'difficulty': 'adversarial', 'note': 'Right-to-left script mixing'}, {'text': 'DOB: \u06f1\u06f2/\u06f1\u06f5/\u06f1\u06f9\u06f8\u06f5', 'variant': 'RTL_mixed', 'difficulty': 'adversarial', 'note': 'Right-to-left script mixing'}, {'text': 'MRN: \u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668', 'variant': 'RTL_mixed', 'difficulty': 'adversarial', 'note': 'Right-to-left script mixing'}, {'text': 'Patient: John\u200bSmith', 'variant': 'zero_width_chars', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: 123\u200c-\u200c45-6789', 'variant': 'zero_width_chars', 'difficulty': 'adversarial', 'should_detect': True}, {'text': 'Patient: John\ufeffSmith', 'variant': 'zero_width_chars', 'difficulty': 'adversarial', 'should_detect': True}])
+FAILED tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[license-License: DL12345678-expected_types10] - AssertionError: Safe Harbor identifier 'license' not detected in: License: DL12345678
+  Expected one of: ['LICENSE'], got: set()
+assert (False or 0 > 0)
+ +  where 0 = len([])
+ +    where [] = RedactionResult(redacted=<19 chars>, spans=0, tokens=886, processing_time_ms=4.12).spans
+FAILED tests/accuracy/test_recall.py::TestHIPAASafeHarbor::test_safe_harbor_identifier[other-Employee ID: EMP12345-expected_types17] - AssertionError: Safe Harbor identifier 'other' not detected in: Employee ID: EMP12345
+  Expected one of: ['IDENTIFIER'], got: set()
+assert (False or 0 > 0)
+ +  where 0 = len([])
+ +    where [] = RedactionResult(redacted=<21 chars>, spans=0, tokens=889, processing_time_ms=2.92).spans
+ERROR tests/accuracy/test_precision.py::TestFullCorpusPrecision::test_overall_precision_threshold
+ERROR tests/accuracy/test_precision.py::TestFullCorpusPrecision::test_precision_by_entity_type
+======== 19 failed, 68 passed, 4 xfailed, 2 errors in 304.90s (0:05:04) ========

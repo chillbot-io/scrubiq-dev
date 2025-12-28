@@ -77,6 +77,14 @@ class RedactionResult:
     input_hash: str = ""  # SHA256 hash for correlation (first 32 chars)
     normalized_input: str = ""  # Normalized text (spans reference this)
 
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI in normalized_input."""
+        return (
+            f"RedactionResult(redacted=<{len(self.redacted)} chars>, "
+            f"spans={len(self.spans)}, tokens={len(self.tokens_created)}, "
+            f"processing_time_ms={self.processing_time_ms:.2f})"
+        )
+
 
 @dataclass
 class RestorationResult:
@@ -85,6 +93,14 @@ class RestorationResult:
     restored: str
     tokens_found: List[str]
     tokens_unknown: List[str]
+
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI in original/restored text."""
+        return (
+            f"RestorationResult(original=<{len(self.original)} chars>, "
+            f"restored=<{len(self.restored)} chars>, "
+            f"tokens_found={len(self.tokens_found)}, tokens_unknown={len(self.tokens_unknown)})"
+        )
 
 
 @dataclass
@@ -102,6 +118,14 @@ class ChatResult:
     conversation_id: Optional[str] = None
     error: Optional[str] = None
     normalized_input: str = ""  # Normalized text (spans reference this)
+
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI in request/response text."""
+        return (
+            f"ChatResult(model={self.model!r}, provider={self.provider!r}, "
+            f"tokens_used={self.tokens_used}, latency_ms={self.latency_ms:.2f}, "
+            f"spans={len(self.spans)}, error={self.error!r})"
+        )
 
 
 class ChiefResident:
@@ -361,11 +385,18 @@ class ChiefResident:
                 logger.info("Vault KDF upgrade complete. Future unlocks will be faster.")
 
             # Initialize components (fast - no heavy imports)
-            # Note: TokenStore is created per-conversation, not per-session
-            # See create_conversation() and set_current_conversation()
-            self._store = None
             self._audit = AuditLog(self._db, self._session_id)
             self._conversations = ConversationStore(self._db)
+            
+            # Restore last conversation context for token persistence
+            # This ensures tokens survive lock/unlock cycles
+            self._current_conversation_id = None
+            self._store = None
+            existing_convs = self._conversations.list(limit=1)
+            if existing_convs:
+                self._current_conversation_id = existing_convs[0].id
+                self._store = TokenStore(self._db, self._keys, existing_convs[0].id)
+                logger.debug(f"Restored conversation context: {existing_convs[0].id}")
 
             if self.config.gateway_url:
                 self._gateway = GatewayClient(
