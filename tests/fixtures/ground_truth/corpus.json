@@ -205,27 +205,6 @@
           "category": "geographic"
         },
         {
-          "start": 282,
-          "end": 293,
-          "text": "Springfield",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 295,
-          "end": 297,
-          "text": "IL",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 298,
-          "end": 303,
-          "text": "62701",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 376,
           "end": 393,
           "text": "Oluwaseun O'Brien",
@@ -321,27 +300,6 @@
           "end": 303,
           "text": "8005 Union St, # 850, Jacksonville, FL 32201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 281,
-          "end": 293,
-          "text": "Jacksonville",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 295,
-          "end": 297,
-          "text": "FL",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 298,
-          "end": 303,
-          "text": "32201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -487,27 +445,6 @@
           "end": 293,
           "text": "1747 Summit Ct, Las Vegas, NV 89101",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 274,
-          "end": 283,
-          "text": "Las Vegas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 285,
-          "end": 287,
-          "text": "NV",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 288,
-          "end": 293,
-          "text": "89101",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -714,27 +651,6 @@
           "end": 254,
           "text": "7901 Mill Ave, Detroit, MI 48201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 237,
-          "end": 244,
-          "text": "Detroit",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 246,
-          "end": 248,
-          "text": "MI",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 249,
-          "end": 254,
-          "text": "48201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -1510,27 +1426,6 @@
           "category": "geographic"
         },
         {
-          "start": 287,
-          "end": 294,
-          "text": "Detroit",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 296,
-          "end": 298,
-          "text": "MI",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 299,
-          "end": 304,
-          "text": "48201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 377,
           "end": 392,
           "text": "Victoria Walker",
@@ -1711,27 +1606,6 @@
           "category": "geographic"
         },
         {
-          "start": 264,
-          "end": 270,
-          "text": "Denver",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 272,
-          "end": 274,
-          "text": "CO",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 275,
-          "end": 280,
-          "text": "80201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 364,
           "end": 380,
           "text": "Katherine Wilson",
@@ -1827,27 +1701,6 @@
           "end": 256,
           "text": "1888 West Street, Dallas, TX 75201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 240,
-          "end": 246,
-          "text": "Dallas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 248,
-          "end": 250,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 251,
-          "end": 256,
-          "text": "75201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -2109,27 +1962,6 @@
           "category": "geographic"
         },
         {
-          "start": 253,
-          "end": 262,
-          "text": "Nashville",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 264,
-          "end": 266,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 267,
-          "end": 272,
-          "text": "37201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 343,
           "end": 354,
           "text": "Jack Dubois",
@@ -2228,27 +2060,6 @@
           "category": "geographic"
         },
         {
-          "start": 248,
-          "end": 257,
-          "text": "San Diego",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 259,
-          "end": 261,
-          "text": "CA",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 262,
-          "end": 267,
-          "text": "92101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 340,
           "end": 356,
           "text": "Michelle Edwards",
@@ -2344,27 +2155,6 @@
           "end": 299,
           "text": "6513 Magnolia Avenue, Detroit, MI 48201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 282,
-          "end": 289,
-          "text": "Detroit",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 291,
-          "end": 293,
-          "text": "MI",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 294,
-          "end": 299,
-          "text": "48201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -2777,27 +2567,6 @@
           "category": "geographic"
         },
         {
-          "start": 258,
-          "end": 268,
-          "text": "Fort Worth",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 270,
-          "end": 272,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 273,
-          "end": 278,
-          "text": "76101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 356,
           "end": 370,
           "text": "Linda Anderson",
@@ -2948,27 +2717,6 @@
           "category": "geographic"
         },
         {
-          "start": 272,
-          "end": 281,
-          "text": "Charlotte",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 283,
-          "end": 285,
-          "text": "NC",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 286,
-          "end": 291,
-          "text": "28201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 373,
           "end": 385,
           "text": "Diane Taylor",
@@ -3064,27 +2812,6 @@
           "end": 272,
           "text": "9788 Eighth Ln, Baltimore, MD 21201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 253,
-          "end": 262,
-          "text": "Baltimore",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 264,
-          "end": 266,
-          "text": "MD",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 267,
-          "end": 272,
-          "text": "21201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -3305,27 +3032,6 @@
           "end": 260,
           "text": "8032 Washington Ct, Nashville, TN 37201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 241,
-          "end": 250,
-          "text": "Nashville",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 252,
-          "end": 254,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 255,
-          "end": 260,
-          "text": "37201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -3596,27 +3302,6 @@
           "category": "geographic"
         },
         {
-          "start": 227,
-          "end": 237,
-          "text": "Fort Worth",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 239,
-          "end": 241,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 242,
-          "end": 247,
-          "text": "76101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 318,
           "end": 328,
           "text": "Jamal Khan",
@@ -3837,27 +3522,6 @@
           "category": "geographic"
         },
         {
-          "start": 257,
-          "end": 265,
-          "text": "Portland",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 267,
-          "end": 269,
-          "text": "OR",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 270,
-          "end": 275,
-          "text": "97201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 344,
           "end": 356,
           "text": "Julie Miller",
@@ -3956,27 +3620,6 @@
           "category": "geographic"
         },
         {
-          "start": 264,
-          "end": 271,
-          "text": "Memphis",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 273,
-          "end": 275,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 276,
-          "end": 281,
-          "text": "38101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 364,
           "end": 380,
           "text": "Virginia Morales",
@@ -4072,27 +3715,6 @@
           "end": 256,
           "text": "465 Elm St, Memphis, TN 38101",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 239,
-          "end": 246,
-          "text": "Memphis",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 248,
-          "end": 250,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 251,
-          "end": 256,
-          "text": "38101",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -4462,27 +4084,6 @@
           "category": "geographic"
         },
         {
-          "start": 263,
-          "end": 269,
-          "text": "Dallas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 271,
-          "end": 273,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 274,
-          "end": 279,
-          "text": "75201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 356,
           "end": 369,
           "text": "Sharon Rogers",
@@ -4844,27 +4445,6 @@
           "category": "geographic"
         },
         {
-          "start": 254,
-          "end": 261,
-          "text": "Phoenix",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 263,
-          "end": 265,
-          "text": "AZ",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 266,
-          "end": 271,
-          "text": "85001",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 347,
           "end": 359,
           "text": "Kevin Carter",
@@ -5071,27 +4651,6 @@
           "category": "geographic"
         },
         {
-          "start": 251,
-          "end": 260,
-          "text": "Las Vegas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 262,
-          "end": 264,
-          "text": "NV",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 265,
-          "end": 270,
-          "text": "89101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 340,
           "end": 352,
           "text": "Emily Garcia",
@@ -5289,27 +4848,6 @@
           "category": "geographic"
         },
         {
-          "start": 285,
-          "end": 294,
-          "text": "Las Vegas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 296,
-          "end": 298,
-          "text": "NV",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 299,
-          "end": 304,
-          "text": "89101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 379,
           "end": 394,
           "text": "Keisha Gonzalez",
@@ -5405,27 +4943,6 @@
           "end": 272,
           "text": "5124 Spring Rd, Las Vegas, NV 89101",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 253,
-          "end": 262,
-          "text": "Las Vegas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 264,
-          "end": 266,
-          "text": "NV",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 267,
-          "end": 272,
-          "text": "89101",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -5635,27 +5152,6 @@
           "category": "geographic"
         },
         {
-          "start": 259,
-          "end": 268,
-          "text": "San Diego",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 270,
-          "end": 272,
-          "text": "CA",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 273,
-          "end": 278,
-          "text": "92101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 350,
           "end": 359,
           "text": "Anna Cook",
@@ -5751,27 +5247,6 @@
           "end": 285,
           "text": "5108 West Parkway, Nashville, TN 37201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 266,
-          "end": 275,
-          "text": "Nashville",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 277,
-          "end": 279,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 280,
-          "end": 285,
-          "text": "37201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -5873,27 +5348,6 @@
           "category": "geographic"
         },
         {
-          "start": 273,
-          "end": 280,
-          "text": "Phoenix",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 282,
-          "end": 284,
-          "text": "AZ",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 285,
-          "end": 290,
-          "text": "85001",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 369,
           "end": 383,
           "text": "Mary Hernandez",
@@ -5989,27 +5443,6 @@
           "end": 275,
           "text": "4451 Hill Ave, Memphis, TN 38101",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 258,
-          "end": 265,
-          "text": "Memphis",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 267,
-          "end": 269,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 270,
-          "end": 275,
-          "text": "38101",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -6263,27 +5696,6 @@
           "end": 276,
           "text": "4372 Summit Highway, Fort Worth, TX 76101",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 256,
-          "end": 266,
-          "text": "Fort Worth",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 268,
-          "end": 270,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 271,
-          "end": 276,
-          "text": "76101",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -6886,27 +6298,6 @@
           "category": "geographic"
         },
         {
-          "start": 257,
-          "end": 263,
-          "text": "Boston",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 265,
-          "end": 267,
-          "text": "MA",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 268,
-          "end": 273,
-          "text": "02101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 357,
           "end": 372,
           "text": "Jennifer M\u00fcller",
@@ -7002,27 +6393,6 @@
           "end": 294,
           "text": "7260 Cherry Ct, Nashville, TN 37201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 275,
-          "end": 284,
-          "text": "Nashville",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 286,
-          "end": 288,
-          "text": "TN",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 289,
-          "end": 294,
-          "text": "37201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -7246,27 +6616,6 @@
           "category": "geographic"
         },
         {
-          "start": 247,
-          "end": 255,
-          "text": "Portland",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 257,
-          "end": 259,
-          "text": "OR",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 260,
-          "end": 265,
-          "text": "97201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 342,
           "end": 358,
           "text": "Shirley O'Connor",
@@ -7362,27 +6711,6 @@
           "end": 284,
           "text": "3987 Bridge Parkway, Portland, OR 97201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 266,
-          "end": 274,
-          "text": "Portland",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 276,
-          "end": 278,
-          "text": "OR",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 279,
-          "end": 284,
-          "text": "97201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -7545,27 +6873,6 @@
           "category": "geographic"
         },
         {
-          "start": 246,
-          "end": 252,
-          "text": "Dallas",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 254,
-          "end": 256,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 257,
-          "end": 262,
-          "text": "75201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 336,
           "end": 352,
           "text": "Natasha Anderson",
@@ -7716,27 +7023,6 @@
           "category": "geographic"
         },
         {
-          "start": 269,
-          "end": 276,
-          "text": "Seattle",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 278,
-          "end": 280,
-          "text": "WA",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 281,
-          "end": 286,
-          "text": "98101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 367,
           "end": 379,
           "text": "Amara Thomas",
@@ -7832,27 +7118,6 @@
           "end": 291,
           "text": "3583 Mill Circle, Detroit, MI 48201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 274,
-          "end": 281,
-          "text": "Detroit",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 283,
-          "end": 285,
-          "text": "MI",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 286,
-          "end": 291,
-          "text": "48201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -8062,27 +7327,6 @@
           "category": "geographic"
         },
         {
-          "start": 260,
-          "end": 272,
-          "text": "Jacksonville",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 274,
-          "end": 276,
-          "text": "FL",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 277,
-          "end": 282,
-          "text": "32201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 358,
           "end": 371,
           "text": "Tyler Johnson",
@@ -8286,27 +7530,6 @@
           "end": 292,
           "text": "6577 Seventh St, Suite 731, Charlotte, NC 28201",
           "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
-          "start": 273,
-          "end": 282,
-          "text": "Charlotte",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 284,
-          "end": 286,
-          "text": "NC",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 287,
-          "end": 292,
-          "text": "28201",
-          "entity_type": "ZIP",
           "category": "geographic"
         },
         {
@@ -8659,27 +7882,6 @@
           "category": "geographic"
         },
         {
-          "start": 276,
-          "end": 286,
-          "text": "Fort Worth",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 288,
-          "end": 290,
-          "text": "TX",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 291,
-          "end": 296,
-          "text": "76101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 370,
           "end": 382,
           "text": "Kimberly Kim",
@@ -8912,27 +8114,6 @@
           "category": "geographic"
         },
         {
-          "start": 233,
-          "end": 242,
-          "text": "San Diego",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 244,
-          "end": 246,
-          "text": "CA",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 247,
-          "end": 252,
-          "text": "92101",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 328,
           "end": 342,
           "text": "Guadalupe Diaz",
@@ -9125,27 +8306,6 @@
           "category": "geographic"
         },
         {
-          "start": 267,
-          "end": 274,
-          "text": "Detroit",
-          "entity_type": "CITY",
-          "category": "geographic"
-        },
-        {
-          "start": 276,
-          "end": 278,
-          "text": "MI",
-          "entity_type": "STATE",
-          "category": "geographic"
-        },
-        {
-          "start": 279,
-          "end": 284,
-          "text": "48201",
-          "entity_type": "ZIP",
-          "category": "geographic"
-        },
-        {
           "start": 363,
           "end": 378,
           "text": "Diane Johansson",
@@ -9232,9 +8392,6 @@
       "PHONE": 100,
       "EMAIL": 40,
       "ADDRESS": 80,
-      "CITY": 40,
-      "STATE": 40,
-      "ZIP": 40,
       "NAME_FAMILY": 40,
       "NPI": 70,
       "SSN": 20,

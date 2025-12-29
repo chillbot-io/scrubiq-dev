@@ -1,0 +1,59 @@
+{
+  "by_template": {
+    "progress_note": 10,
+    "lab_result": 15,
+    "soap_note": 40,
+    "discharge_summary": 20,
+    "radiology_report": 10,
+    "consultation": 5
+  },
+  "by_difficulty": {
+    "medium": 38,
+    "easy": 36,
+    "hard": 17,
+    "adversarial": 9
+  },
+  "by_specialty": {
+    "orthopedics": 5,
+    "laboratory": 15,
+    "obstetrics": 4,
+    "neurology": 5,
+    "pediatrics": 7,
+    "internal_medicine": 7,
+    "psychiatry": 3,
+    "emergency_medicine": 7,
+    "surgery": 4,
+    "gastroenterology": 6,
+    "radiology": 10,
+    "pulmonology": 10,
+    "gi": 2,
+    "cardiology": 10,
+    "oncology": 5
+  },
+  "by_entity_type": {
+    "NAME_PATIENT": 145,
+    "DOB": 100,
+    "MRN": 100,
+    "DATE": 145,
+    "NAME_PROVIDER": 160,
+    "PHONE": 100,
+    "EMAIL": 40,
+    "ADDRESS": 80,
+    "CITY": 40,
+    "STATE": 40,
+    "ZIP": 40,
+    "NAME_FAMILY": 40,
+    "NPI": 70,
+    "SSN": 20,
+    "FACILITY": 20
+  },
+  "by_category": {
+    "name": 345,
+    "date": 245,
+    "identifier": 190,
+    "contact": 140,
+    "geographic": 220
+  },
+  "total_entities": 1140,
+  "avg_entities_per_sample": 11.4
+}

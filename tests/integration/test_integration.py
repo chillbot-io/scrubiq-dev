@@ -24,28 +24,62 @@ class TestAPIEndpoints:
     
     @pytest.fixture
     def client(self, chief_resident_config):
-        """Create test client."""
+        """Create test client with properly initialized ChiefResident."""
         from fastapi.testclient import TestClient
         from chief_resident.api.app import create_app
+        from chief_resident.api.dependencies import set_chief_resident
+        from chief_resident.core import ChiefResident
+        
+        # Manually create and inject ChiefResident
+        cr = ChiefResident(chief_resident_config)
+        set_chief_resident(cr)
         
         app = create_app(chief_resident_config)
-        return TestClient(app)
+        
+        with TestClient(app, raise_server_exceptions=False) as test_client:
+            yield test_client
+        
+        # Cleanup
+        try:
+            cr.close()
+        except Exception:
+            pass
+        set_chief_resident(None)
     
     @pytest.fixture
-    def unlocked_client(self, client):
+    def unlocked_client(self, chief_resident_config):
         """Create and unlock test client."""
-        # Unlock
-        response = client.post("/unlock", json={"pin": "642864"})
-        assert response.status_code == 200, f"Unlock failed: {response.text}"
+        from fastapi.testclient import TestClient
+        from chief_resident.api.app import create_app
+        from chief_resident.api.dependencies import set_chief_resident
+        from chief_resident.core import ChiefResident
         
-        # Wait for models
-        for _ in range(30):
-            status = client.get("/status").json()
-            if status.get("models_ready"):
-                break
-            time.sleep(0.5)
+        # Manually create and inject ChiefResident
+        cr = ChiefResident(chief_resident_config)
+        set_chief_resident(cr)
         
-        return client
+        app = create_app(chief_resident_config)
+        
+        with TestClient(app, raise_server_exceptions=False) as client:
+            # Unlock
+            response = client.post("/unlock", json={"pin": "642864"})
+            assert response.status_code == 200, f"Unlock failed: {response.text}"
+            
+            # Wait for models
+            for _ in range(30):
+                status = client.get("/status").json()
+                if status.get("models_ready"):
+                    break
+                time.sleep(0.5)
+            
+            yield client
+        
+        # Cleanup
+        try:
+            cr.close()
+        except Exception:
+            pass
+        set_chief_resident(None)
     
     # -------------------------------------------------------------------------
     # Status Endpoint

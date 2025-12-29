@@ -26,37 +26,67 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def api_client(chief_resident_config):
-    """Create FastAPI test client."""
+    """Create FastAPI test client with properly initialized ChiefResident."""
     from chief_resident.api.app import create_app
+    from chief_resident.api.dependencies import set_chief_resident
+    from chief_resident.core import ChiefResident
+    
+    # Manually create and inject ChiefResident BEFORE creating app
+    # This is required because TestClient doesn't reliably trigger lifespan
+    cr = ChiefResident(chief_resident_config)
+    set_chief_resident(cr)
     
     app = create_app(chief_resident_config)
-    return TestClient(app)
+    
+    with TestClient(app, raise_server_exceptions=False) as client:
+        yield client
+    
+    # Cleanup
+    try:
+        cr.close()
+    except Exception:
+        pass
+    set_chief_resident(None)
 
 
 @pytest.fixture
 def unlocked_api_client(chief_resident_config):
     """Create unlocked FastAPI test client."""
     from chief_resident.api.app import create_app
+    from chief_resident.api.dependencies import set_chief_resident
     from chief_resident.core import ChiefResident
     import time
     
+    # Manually create and inject ChiefResident
+    cr = ChiefResident(chief_resident_config)
+    set_chief_resident(cr)
+    
     app = create_app(chief_resident_config)
-    client = TestClient(app)
     
-    # Unlock
-    response = client.post("/unlock", json={"pin": "642864"})
+    with TestClient(app, raise_server_exceptions=False) as client:
+        # Unlock
+        response = client.post("/unlock", json={"pin": "642864"})
+        
+        if response.status_code != 200:
+            cr.close()
+            set_chief_resident(None)
+            pytest.skip(f"Could not unlock: {response.json()}")
+        
+        # Wait for models
+        for _ in range(60):
+            status = client.get("/status").json()
+            if status.get("models_ready", False):
+                break
+            time.sleep(1)
+        
+        yield client
     
-    if response.status_code != 200:
-        pytest.skip(f"Could not unlock: {response.json()}")
-    
-    # Wait for models
-    for _ in range(60):
-        status = client.get("/status").json()
-        if status.get("models_ready", False):
-            break
-        time.sleep(1)
-    
-    return client
+    # Cleanup
+    try:
+        cr.close()
+    except Exception:
+        pass
+    set_chief_resident(None)
 
 
 # =============================================================================

@@ -229,16 +229,72 @@ def temp_vault() -> Generator[TestVault, None, None]:
         shutil.rmtree(temp_dir)
 
 
-@pytest.fixture(scope="function")
-def chief_resident_config(temp_vault: TestVault):
+@pytest.fixture(scope="session")
+def models_dir():
     """
-    Create a Config instance pointing to the temp vault.
+    Get the models directory - uses real models from ~/.chief_resident/models.
+    
+    The models are large and shouldn't be copied per-test. We use the user's
+    installed models for accuracy testing. Set CHIEF_RESIDENT_MODELS env var
+    to override.
+    """
+    import os
+    import warnings
+    from pathlib import Path
+    
+    # Check env var first
+    env_models = os.environ.get("CHIEF_RESIDENT_MODELS")
+    if env_models:
+        models_path = Path(env_models)
+        if models_path.exists():
+            return models_path
+        warnings.warn(f"CHIEF_RESIDENT_MODELS={env_models} does not exist")
+    
+    # Default to user's installed models
+    default_path = Path.home() / ".chief_resident" / "models"
+    if default_path.exists():
+        # Check for actual model files
+        has_phi = (default_path / "phi_bert.onnx").exists() or (default_path / "phi_bert").exists()
+        has_pii = (default_path / "pii_bert.onnx").exists() or (default_path / "pii_bert").exists()
+        if has_phi or has_pii:
+            return default_path
+        warnings.warn(f"Models directory exists but no models found: {default_path}")
+    
+    # Fallback: check if running from project with local models
+    project_models = Path(__file__).parent.parent / ".chief_resident" / "models"
+    if project_models.exists():
+        return project_models
+    
+    # No models - warn loudly
+    warnings.warn(
+        "\n" + "=" * 70 + "\n"
+        "⚠️  NO ML MODELS FOUND - DETECTION ACCURACY WILL BE REDUCED\n"
+        "=" * 70 + "\n"
+        "Tests will run with pattern detection only (no PHI-BERT, PII-BERT).\n"
+        "This means names without labels, addresses, and complex PHI will be missed.\n\n"
+        "To fix, either:\n"
+        "  1. Set CHIEF_RESIDENT_MODELS=/path/to/models\n"
+        "  2. Place models in ~/.chief_resident/models/\n"
+        "     - phi_bert.onnx + phi_bert.tokenizer.json\n"
+        "     - pii_bert.onnx + pii_bert.tokenizer.json\n"
+        + "=" * 70
+    )
+    return None  # No models available
+
+
+@pytest.fixture(scope="function")
+def chief_resident_config(temp_vault: TestVault, models_dir):
+    """
+    Create a Config instance pointing to the temp vault for DB,
+    but using real models for detection.
     """
     from chief_resident.config import Config
     
-    # Override config to use temp vault
-    config = Config()
-    config.data_dir = temp_vault.path
+    # Create config with temp vault for database isolation
+    config = Config(
+        data_dir=temp_vault.path,
+        _models_dir_override=models_dir,  # Use real models if available
+    )
     
     return config
 
@@ -302,7 +358,7 @@ def redaction_pipeline(chief_resident_unlocked):
 
 
 @pytest.fixture(scope="module")
-def chief_resident_module(tmp_path_factory) -> Generator:
+def chief_resident_module(tmp_path_factory, models_dir) -> Generator:
     """
     Module-scoped ChiefResident for tests that don't need isolation.
     
@@ -314,10 +370,14 @@ def chief_resident_module(tmp_path_factory) -> Generator:
     
     # Create module-specific temp directory
     temp_dir = tmp_path_factory.mktemp("cr_module_vault")
+    vault_path = temp_dir / "vault"
+    vault_path.mkdir(parents=True, exist_ok=True)
     
-    config = Config()
-    config.data_dir = temp_dir / "vault"
-    config.data_dir.mkdir(parents=True, exist_ok=True)
+    # Use real models if available
+    config = Config(
+        data_dir=vault_path,
+        _models_dir_override=models_dir,
+    )
     
     cr = ChiefResident(config)
     result = cr.unlock(TEST_PIN)
@@ -558,11 +618,16 @@ def sample_emails() -> List[str]:
 # =============================================================================
 
 # Entity type compatibility groups - types within same group are considered equivalent
+# FIXED: Merged ADDRESS and LOCATION groups so ADDRESS matches CITY/STATE/ZIP
 TYPE_COMPATIBILITY = {
     "NAME": ["NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_FAMILY", "NAME_RELATIVE", "PATIENT", "PROVIDER"],
     "PHONE": ["PHONE", "FAX", "PHONE_MOBILE", "PHONE_HOME", "PHONE_WORK", "CONTACT_PHONE"],
-    "ADDRESS": ["ADDRESS", "STREET", "STREET_ADDRESS"],
-    "LOCATION": ["CITY", "STATE", "ZIP", "ZIP_CODE", "COUNTRY", "LOCATION", "GEOGRAPHIC"],
+    # Merged geographic types - ADDRESS detection covers CITY/STATE/ZIP
+    "GEOGRAPHIC": [
+        "ADDRESS", "STREET", "STREET_ADDRESS", 
+        "CITY", "STATE", "ZIP", "ZIP_CODE", 
+        "COUNTRY", "LOCATION", "GEOGRAPHIC"
+    ],
     "DATE": ["DATE", "DOB", "DATE_ADMISSION", "DATE_DISCHARGE", "DATE_SERVICE", "BIRTHDATE"],
     "ID": ["SSN", "MRN", "ACCOUNT", "BENEFICIARY", "LICENSE", "IDENTIFIER", "PATIENT_ID", "MEDICAL_RECORD"],
     "PROVIDER_ID": ["NPI", "DEA", "PROVIDER_ID"],

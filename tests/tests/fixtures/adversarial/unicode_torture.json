@@ -1,0 +1,101 @@
+[
+  {
+    "text": "Patient: \u0408ohn Smith",
+    "expected_type": "NAME",
+    "variant": "homoglyph_Cyrillic J",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "Patient: John \u0405mith",
+    "expected_type": "NAME",
+    "variant": "homoglyph_Cyrillic S",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "Patient: J\u043ehn Smith",
+    "expected_type": "NAME",
+    "variant": "homoglyph_Cyrillic o",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "Patient: John Sm\u0456th",
+    "expected_type": "NAME",
+    "variant": "homoglyph_Cyrillic i",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "SSN: 123-45-6789",
+    "expected_type": "SSN",
+    "variant": "dash_ASCII hyphen-minus",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "SSN: 123\u201345\u20136789",
+    "expected_type": "SSN",
+    "variant": "dash_en dash",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "SSN: 123\u201445\u20146789",
+    "expected_type": "SSN",
+    "variant": "dash_em dash",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "SSN: 123\u201045\u20106789",
+    "expected_type": "SSN",
+    "variant": "dash_Unicode hyphen",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "SSN: 123\u221245\u22126789",
+    "expected_type": "SSN",
+    "variant": "dash_minus sign",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "Patient: \u0645\u062d\u0645\u062f Ahmed",
+    "variant": "RTL_mixed",
+    "difficulty": "adversarial",
+    "note": "Right-to-left script mixing"
+  },
+  {
+    "text": "DOB: \u06f1\u06f2/\u06f1\u06f5/\u06f1\u06f9\u06f8\u06f5",
+    "variant": "RTL_mixed",
+    "difficulty": "adversarial",
+    "note": "Right-to-left script mixing"
+  },
+  {
+    "text": "MRN: \u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668",
+    "variant": "RTL_mixed",
+    "difficulty": "adversarial",
+    "note": "Right-to-left script mixing"
+  },
+  {
+    "text": "Patient: John\u200bSmith",
+    "variant": "zero_width_chars",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "Patient: 123\u200c-\u200c45-6789",
+    "variant": "zero_width_chars",
+    "difficulty": "adversarial",
+    "should_detect": true
+  },
+  {
+    "text": "Patient: John\ufeffSmith",
+    "variant": "zero_width_chars",
+    "difficulty": "adversarial",
+    "should_detect": true
+  }
+]

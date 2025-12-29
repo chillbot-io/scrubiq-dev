@@ -42,10 +42,11 @@ TYPE_NORMALIZE: Dict[str, str] = {
     "LOCATION_OTHER": "ADDRESS",
     "SECONDARYADDRESS": "ADDRESS",  # AI4Privacy - apt/suite/unit
     "BUILDINGNUMBER": "ADDRESS",    # AI4Privacy
-    "ZIPCODE": "ZIP",
-    "LOCATION_ZIP": "ZIP",
-    "ZIP_CODE": "ZIP",
-    "POSTCODE": "ZIP",
+    "ZIPCODE": "ADDRESS",
+    "LOCATION_ZIP": "ADDRESS",
+    "ZIP_CODE": "ADDRESS",
+    "ZIP": "ADDRESS",
+    "POSTCODE": "ADDRESS",
     "GPS": "GPS_COORDINATE",
     "COORDINATE": "GPS_COORDINATE",
     "COORDINATES": "GPS_COORDINATE",

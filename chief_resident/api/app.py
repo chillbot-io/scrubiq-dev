@@ -164,6 +164,7 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     from .routes import router
     from fastapi.staticfiles import StaticFiles
     from fastapi.responses import FileResponse
+    from .dependencies import get_chief_resident
     
     # Use provided config or create default
     app_config = config or Config()
@@ -171,8 +172,23 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     # Define lifespan as closure to capture config
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        """Application lifespan - init/cleanup."""
+        """Application lifespan - init/cleanup.
+        
+        If ChiefResident was already injected (e.g., by tests), don't create another.
+        """
         global _cr_instance
+        
+        # Check if already injected (for testing)
+        try:
+            existing = get_chief_resident()
+            # Already set, don't overwrite (test mode)
+            _cr_instance = None  # We don't own it, don't clean it up
+            yield
+            return
+        except RuntimeError:
+            # Not set, create our own
+            pass
+        
         _cr_instance = ChiefResident(app_config)
         set_chief_resident(_cr_instance)
         yield

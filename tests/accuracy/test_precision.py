@@ -13,6 +13,12 @@ import pytest
 from pathlib import Path
 from collections import defaultdict
 
+from tests.conftest import (
+    span_iou,
+    types_compatible,
+    calculate_metrics,
+)
+
 
 # =============================================================================
 # FALSE POSITIVE TESTS
@@ -230,22 +236,28 @@ class TestFalsePositiveTraps:
 
 
 class TestFullCorpusPrecision:
-    """Precision tests on the full corpus."""
+    """Precision tests on the full corpus using IoU-based matching."""
     
-    def test_overall_precision_threshold(self, recall_results, accuracy_thresholds):
-        """Overall precision must meet minimum threshold."""
+    def test_overall_precision_threshold(self, ground_truth_corpus, chief_resident_unlocked, accuracy_thresholds):
+        """Overall precision must meet minimum threshold (using IoU matching)."""
         total_tp = 0
         total_fp = 0
         
-        for result in recall_results:
-            detected_spans = {(d.start, d.end) for d in result["detected"]}
-            expected_spans = {(e.start, e.end) for e in result["expected"]}
+        for sample in ground_truth_corpus:
+            result = chief_resident_unlocked.redact(sample.text)
+            detected = result.spans
+            expected = sample.entities
             
-            tp = len(detected_spans & expected_spans)
-            fp = len(detected_spans - expected_spans)
+            # Use IoU-based matching for consistency with recall tests
+            metrics = calculate_metrics(
+                detected=detected,
+                expected=expected,
+                text=sample.text,
+                iou_threshold=0.5
+            )
             
-            total_tp += tp
-            total_fp += fp
+            total_tp += metrics["tp"]
+            total_fp += metrics["fp"]
         
         precision = total_tp / (total_tp + total_fp) if (total_tp + total_fp) > 0 else 1.0
         threshold = accuracy_thresholds["overall_precision_min"]
@@ -255,16 +267,34 @@ class TestFullCorpusPrecision:
             f"TP={total_tp}, FP={total_fp}"
         )
     
-    def test_precision_by_entity_type(self, recall_results):
-        """Track precision by entity type (informational)."""
+    def test_precision_by_entity_type(self, ground_truth_corpus, chief_resident_unlocked):
+        """Track precision by entity type using IoU matching (informational)."""
         type_stats = defaultdict(lambda: {"tp": 0, "fp": 0})
         
-        for result in recall_results:
-            expected_spans = {(e.start, e.end): e.entity_type for e in result["expected"]}
+        for sample in ground_truth_corpus:
+            result = chief_resident_unlocked.redact(sample.text)
+            detected = result.spans
+            expected = sample.entities
             
-            for detected in result["detected"]:
-                key = detected.entity_type
-                if (detected.start, detected.end) in expected_spans:
+            expected_by_position = {}
+            for e in expected:
+                expected_by_position[(e.start, e.end)] = e
+            
+            for det in detected:
+                key = det.entity_type
+                
+                # Check if this detected span matches any expected span using IoU
+                matched = False
+                for exp in expected:
+                    iou = span_iou(
+                        det.start, det.end,
+                        exp.start, exp.end
+                    )
+                    if iou >= 0.5 and types_compatible(det.entity_type, exp.entity_type):
+                        matched = True
+                        break
+                
+                if matched:
                     type_stats[key]["tp"] += 1
                 else:
                     type_stats[key]["fp"] += 1

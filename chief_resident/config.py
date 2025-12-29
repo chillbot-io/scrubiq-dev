@@ -75,6 +75,7 @@ class Config:
 
     # Paths
     data_dir: Path = field(default_factory=default_data_dir)
+    _models_dir_override: Optional[Path] = field(default=None, repr=False)
 
     @property
     def db_path(self) -> Path:
@@ -82,6 +83,8 @@ class Config:
 
     @property
     def models_dir(self) -> Path:
+        if self._models_dir_override is not None:
+            return self._models_dir_override
         return self.data_dir / "models"
 
     @property

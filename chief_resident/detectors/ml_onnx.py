@@ -46,13 +46,20 @@ class ONNXDetector(BaseDetector):
         return self._loaded
 
     def _get_onnx_path(self) -> Optional[Path]:
-        """Find ONNX model file."""
+        """Find ONNX model file. Prefers INT8 quantized version."""
         if not self.model_dir:
             return None
         
+        # Prefer INT8 quantized version
+        int8_path = self.model_dir / f"{self.model_name}_int8.onnx"
+        if int8_path.exists():
+            return int8_path
+        
+        # Fall back to original
         onnx_path = self.model_dir / f"{self.model_name}.onnx"
         if onnx_path.exists():
             return onnx_path
+        
         return None
 
     def load(self) -> bool:

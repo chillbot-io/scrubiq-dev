@@ -189,15 +189,7 @@ add_pattern(rf'(?:{_PAYER_PREFIXES})[- ]?([A-Z0-9]{{6,15}})', 'HEALTH_PLAN_ID', 
 # Full payer-prefixed ID as single token (e.g., "BCBS-987654321" all together)
 add_pattern(rf'((?:{_PAYER_PREFIXES})[- ]?[A-Z0-9]{{6,15}})', 'HEALTH_PLAN_ID', 0.88, 0, re.I)
 
-# === Address/ZIP ===
-# ZIP requires context (state abbreviation, address, or label) to avoid false positives like "Room 12345"
-add_pattern(r'(?:ZIP|Postal|Zip\s*Code)[:\s]+(\d{5}(?:-\d{4})?)', 'ZIP', 0.95, 1, re.I)
-add_pattern(r',\s*[A-Z]{2}\s+(\d{5}(?:-\d{4})?)\b', 'ZIP', 0.90, 1)  # City, ST 12345
-add_pattern(r'\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\s+(\d{5}(?:-\d{4})?)\b', 'ZIP', 0.88, 1)
-# ZIP+4 with hyphen is distinctive enough to catch without state context
-add_pattern(r'\b(\d{5}-\d{4})\b', 'ZIP', 0.85, 1)
-
-# Street addresses - comprehensive suffix list
+# === Street Suffixes (shared) ===
 _STREET_SUFFIXES = (
     # Common
     r'Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|'
@@ -211,22 +203,73 @@ _STREET_SUFFIXES = (
     # Residential
     r'Row|Mews|Close|Gardens|Gdn|Estate|Estates'
 )
-# Allow multi-word street names (e.g., "Martin Luther King Blvd") and optional letter suffix on number (e.g., "221B")
-# IMPORTANT: \b after suffix prevents matching "stat" as "st" (Street)
-add_pattern(rf'\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?\b(?:\s+(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\s*[A-Za-z0-9]+)?', 'ADDRESS', 0.85, 0, re.I)
+
+# === State Abbreviations (shared) ===
+_STATE_ABBREV = r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)'
+
+# === Full State Names (shared) ===
+_STATE_FULL = r'(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New\s+Hampshire|New\s+Jersey|New\s+Mexico|New\s+York|North\s+Carolina|North\s+Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode\s+Island|South\s+Carolina|South\s+Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West\s+Virginia|Wisconsin|Wyoming)'
+
+# === City Name Pattern (shared) ===
+_CITY_NAME = r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*"  # Capitalized words
+
+# === Full Address Patterns (industry standard - single span) ===
+# Full address: street, optional apt, city, state, zip
+# "5734 Mill Highway, Apt 773, Springfield, IL 62701"
+add_pattern(
+    rf'(\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?'
+    rf'(?:\s*,?\s*(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\.?\s*#?\s*[A-Za-z0-9]+)?'
+    rf'\s*,\s*{_CITY_NAME}'
+    rf'\s*,\s*{_STATE_ABBREV}'
+    rf'\s+\d{{5}}(?:-\d{{4}})?)',
+    'ADDRESS', 0.95, 1, re.I
+)
+
+# Full address without apt: "123 Main St, Springfield, IL 62701"
+add_pattern(
+    rf'(\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?'
+    rf'\s*,\s*{_CITY_NAME}'
+    rf'\s*,\s*{_STATE_ABBREV}'
+    rf'\s+\d{{5}}(?:-\d{{4}})?)',
+    'ADDRESS', 0.94, 1, re.I
+)
+
+# Address without ZIP: "123 Main St, Springfield, IL"
+add_pattern(
+    rf'(\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?'
+    rf'(?:\s*,?\s*(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\.?\s*#?\s*[A-Za-z0-9]+)?'
+    rf'\s*,\s*{_CITY_NAME}'
+    rf'\s*,\s*{_STATE_ABBREV})\b',
+    'ADDRESS', 0.92, 1, re.I
+)
+
+# City, State ZIP: "Springfield, IL 62701"
+add_pattern(
+    rf'({_CITY_NAME}\s*,\s*{_STATE_ABBREV}\s+\d{{5}}(?:-\d{{4}})?)',
+    'ADDRESS', 0.90, 1
+)
+
+# City, State without ZIP: "Springfield, IL"
+add_pattern(
+    rf'({_CITY_NAME}\s*,\s*{_STATE_ABBREV})\b(?!\s*\d)',
+    'ADDRESS', 0.85, 1
+)
+
+# Street address only (no city/state): "123 Main St" or "5734 Mill Highway, Apt 773"
+add_pattern(
+    rf'\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?\b'
+    rf'(?:\s*,?\s*(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\.?\s*#?\s*[A-Za-z0-9]+)?',
+    'ADDRESS', 0.82, 0, re.I
+)
+
 # PO Box
 add_pattern(r'P\.?O\.?\s*Box\s+\d+', 'ADDRESS', 0.88, 0, re.I)
 
-# === Context-based Location (city/state combos) ===
-# "lives in [City]", "from [City], [State]", "resident of [City]"
-_CITY_NAME = r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*"  # Capitalized words
+# Context-based location: "lives in Springfield", "from Chicago"
 add_pattern(rf'(?i:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1)
-# City, State pattern (e.g., "Los Angeles, CA" or "New York, New York")
-# Exclude common credential suffixes that look like state abbreviations (MD, PA, NP, RN)
-_STATE_ABBREV = r'(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)'
-# Note: Removed MD (Maryland/Doctor), PA (Pennsylvania/Physician Assistant) from abbreviations
-# to reduce false positives. Full state names still work.
-add_pattern(rf'({_CITY_NAME}),\s*(?:{_STATE_ABBREV}|Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New\s+Hampshire|New\s+Jersey|New\s+Mexico|New\s+York|North\s+Carolina|North\s+Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode\s+Island|South\s+Carolina|South\s+Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West\s+Virginia|Wisconsin|Wyoming)\b', 'ADDRESS', 0.85, 1)
+
+# === ZIP Code (standalone, labeled only) ===
+add_pattern(r'(?:ZIP|Postal|Zip\s*Code)[:\s]+(\d{5}(?:-\d{4})?)', 'ZIP', 0.95, 1, re.I)
 
 # === Healthcare Facilities ===
 # Pattern-based detection for common facility name structures
@@ -307,7 +350,14 @@ _SSN_FALSE_POSITIVE_PREFIXES = frozenset([
     'acct', 'record', 'file', 'document', 'doc',
     'no', 'num', '#', 'code', 'pin', 'serial', 'model',
     'part', 'item', 'sku', 'upc', 'isbn', 'version', 'ver',
+    'batch', 'lot', 'catalog', 'product', 'unit', 'id',
 ])
+
+# Regex to find these prefixes in a wider window
+_SSN_FP_PATTERN = re.compile(
+    r'\b(' + '|'.join(re.escape(w) for w in _SSN_FALSE_POSITIVE_PREFIXES) + r')\b',
+    re.IGNORECASE
+)
 
 
 def _validate_ssn_context(text: str, start: int, confidence: float) -> bool:
@@ -321,18 +371,22 @@ def _validate_ssn_context(text: str, start: int, confidence: float) -> bool:
     if confidence > 0.75:
         return True
     
-    # Look at the 20 characters before the match
-    prefix_start = max(0, start - 20)
-    prefix = text[prefix_start:start].lower().strip()
+    # Look at the 30 characters before the match (wider window)
+    prefix_start = max(0, start - 30)
+    prefix = text[prefix_start:start].lower()
     
-    # Check for common false positive patterns
-    for fp_word in _SSN_FALSE_POSITIVE_PREFIXES:
-        # Check if prefix ends with the false positive word
-        if prefix.endswith(fp_word):
-            return False
-        # Check with common separators
-        for sep in [':', '#', '.', ' ']:
-            if prefix.endswith(fp_word + sep):
+    # Check if any false positive word appears in the prefix
+    # This catches "Model ABC-123456789" where "ABC-" is between Model and number
+    if _SSN_FP_PATTERN.search(prefix):
+        return False
+    
+    # Also check immediate prefix for separators like "# " or ": "
+    immediate_prefix = prefix[-5:].strip() if len(prefix) >= 5 else prefix.strip()
+    if immediate_prefix.endswith(('#', ':', '.', '-')):
+        # Check if there's a false positive word before the separator
+        before_sep = prefix[:-1].strip()
+        for fp_word in _SSN_FALSE_POSITIVE_PREFIXES:
+            if before_sep.endswith(fp_word):
                 return False
     
     return True

@@ -276,14 +276,14 @@ class TestRestorer:
         assert "John Smith" in restored.restored or "123-45-6789" in restored.restored
     
     def test_privacy_mode_redacted(self, restorer):
-        """PRIVACY mode should keep tokens."""
+        """REDACTED mode should keep tokens."""
         from chief_resident.types import PrivacyMode
         
         original = "SSN: 123-45-6789"
         redacted = restorer.redact(original)
-        restored = restorer.restore(redacted.redacted, PrivacyMode.PRIVACY)
+        restored = restorer.restore(redacted.redacted, PrivacyMode.REDACTED)
         
-        # In privacy mode, tokens should remain
+        # In redacted mode, tokens should remain
         assert "[" in restored.restored
         assert "123-45-6789" not in restored.restored
     
