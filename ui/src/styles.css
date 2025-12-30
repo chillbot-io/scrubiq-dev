@@ -1505,6 +1505,30 @@ textarea:focus-visible {
     color: var(--token-text);
 }
 
+.download-redacted-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: var(--accent);
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.download-redacted-btn:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
+.download-redacted-btn:active {
+    transform: translateY(0);
+}
+
 .error-text {
     font-family: var(--font-ui);
     font-size: 11px;
@@ -1606,6 +1630,26 @@ textarea:focus-visible {
     color: var(--token-text);
 }
 
+.message-file-badge .file-download-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-left: 2px;
+    background: var(--accent);
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-decoration: none;
+}
+
+.message-file-badge .file-download-btn:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
 .message.user .message-file-badge {
     background: var(--bg-base);
 }
@@ -1614,4 +1658,211 @@ textarea:focus-visible {
 .dark .message-file-badge {
     background: var(--bg-elevated);
     border-color: var(--border-medium);
+}
+
+/* ===== Image Preview Modal ===== */
+
+.image-preview-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+    animation: fadeIn 0.15s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.image-preview-modal {
+    background: var(--bg-surface);
+    border-radius: 16px;
+    max-width: 90vw;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    animation: scaleIn 0.15s ease-out;
+}
+
+@keyframes scaleIn {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.image-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-light);
+    gap: 16px;
+}
+
+.image-preview-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.image-preview-filename {
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.image-preview-phi-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: var(--success-bg);
+    color: var(--success);
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.image-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.image-preview-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.image-preview-download-btn:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
+.image-preview-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    background: transparent;
+    border: 1px solid var(--border-medium);
+    border-radius: 8px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.image-preview-close-btn:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border-color: var(--border-dark);
+}
+
+.image-preview-content {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-base);
+}
+
+.image-preview-image {
+    max-width: 100%;
+    max-height: calc(90vh - 140px);
+    object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.image-preview-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-light);
+    text-align: center;
+}
+
+.image-preview-notice {
+    font-size: 13px;
+    color: var(--success);
+    font-weight: 500;
+}
+
+/* Thumbnail in FileChip */
+.file-chip-thumbnail {
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    object-fit: cover;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    border: 2px solid transparent;
+}
+
+.file-chip-thumbnail:hover {
+    border-color: var(--accent);
+    transform: scale(1.05);
+}
+
+/* Preview button in FileChip */
+.file-preview-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-medium);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.file-preview-btn:hover {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+}
+
+/* Clickable file badge in chat messages */
+.message-file-badge.has-image {
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.message-file-badge.has-image:hover {
+    border-color: var(--accent);
+    background: var(--bg-elevated);
+}
+
+.message-file-badge .preview-hint {
+    font-size: 10px;
+    color: var(--text-subtle);
+    margin-left: 4px;
 }

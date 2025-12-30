@@ -29,7 +29,7 @@ TOKEN_PREFIX = {
     "BIRTH_YEAR": "DOB",
     "AGE": "AGE",
     "PHONE": "PHONE",
-    "FAX": "PHONE",
+    "FAX": "FAX",
     "EMAIL": "EMAIL",
     "ADDRESS": "ADDRESS",
     "ZIP": "ZIP",
@@ -49,7 +49,9 @@ TOKEN_PREFIX = {
     "DEA": "DEA",
     "MEDICAL_LICENSE": "LICENSE",
     "DRIVER_LICENSE": "DL",
+    "STATE_ID": "STATEID",
     "PASSPORT": "PASSPORT",
+    "MILITARY_ID": "MILID",
     "VIN": "VIN",
     "LICENSE_PLATE": "PLATE",
     "IP_ADDRESS": "IP",
@@ -59,6 +61,13 @@ TOKEN_PREFIX = {
     "URL": "URL",
     "USERNAME": "USER",
     "API_KEY": "APIKEY",
+    # New types from structured extractor
+    "PHYSICAL_DESC": "PHYS",  # Height, weight, eye color, etc.
+    "DOCUMENT_ID": "DOCID",  # Document discriminator, DCN
+    "ID_NUMBER": "ID",  # Generic ID when type unknown
+    "FACILITY": "FACILITY",  # Hospital, clinic name
+    # Prescription
+    "RX_NUMBER": "RX",
 }
 
 

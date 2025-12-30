@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { chatStream, getConversation, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '../api';
 import FileChip, { FileAttachment } from './FileChip';
+import { ImagePreviewModal } from './ImagePreviewModal';
 
 // Claude only - hardcoded for demo
 const MODEL = 'claude-3-5-haiku-20241022';
@@ -87,6 +88,7 @@ export default function ChatArea({
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  const [previewFile, setPreviewFile] = useState<{ jobId: string; filename: string; phiCount: number } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -289,6 +291,8 @@ export default function ChatArea({
       size: attachment.file.size,
       pages: attachment.result?.pages,
       phiCount: attachment.result?.spans?.length || 0,
+      jobId: attachment.jobId,
+      hasRedactedImage: attachment.result?.has_redacted_image,
     }));
     
     // Get job IDs for backend to fetch file content
@@ -440,8 +444,69 @@ export default function ChatArea({
   // Render message content with redaction highlighting
   function renderContent(message: Message) {
     if (message.role === 'assistant') {
-      // Privacy mode: show redacted (tokens), Research mode: show restored (real PHI)
-      return privacyMode ? (message.redacted_content || message.content) : message.content;
+      // For assistant messages, find tokens in the text and render them with redaction styling
+      const content = message.redacted_content || message.content;
+      
+      // Build a token -> original text map from all spans in the conversation
+      const tokenMap = new Map<string, { text: string; entityType: string }>();
+      messages.forEach(m => {
+        if (m.spans) {
+          m.spans.forEach(span => {
+            if (span.token && span.text) {
+              tokenMap.set(span.token, { text: span.text, entityType: span.entity_type });
+            }
+          });
+        }
+      });
+      
+      // If no tokens in map or content, just return as-is
+      if (tokenMap.size === 0 || !content.includes('[')) {
+        return content;
+      }
+      
+      // Find all [TOKEN] patterns and render them appropriately
+      const tokenPattern = /\[([A-Z_]+_\d+)\]/g;
+      const parts: React.ReactNode[] = [];
+      let lastIndex = 0;
+      let match;
+      let keyIndex = 0;
+      
+      while ((match = tokenPattern.exec(content)) !== null) {
+        // Add text before this token
+        if (match.index > lastIndex) {
+          parts.push(content.slice(lastIndex, match.index));
+        }
+        
+        const fullToken = match[0]; // e.g., "[DOB_1]"
+        const tokenInfo = tokenMap.get(fullToken);
+        
+        if (tokenInfo) {
+          // Render as redacted span (same styling as user messages)
+          parts.push(
+            <span
+              key={`assistant-token-${keyIndex++}`}
+              className="redacted"
+              data-original={tokenInfo.text}
+              data-token={fullToken}
+              title={privacyMode ? `${tokenInfo.entityType} (${fullToken})` : tokenInfo.entityType}
+            >
+              {privacyMode ? fullToken : tokenInfo.text}
+            </span>
+          );
+        } else {
+          // Token not found in map, show as-is
+          parts.push(fullToken);
+        }
+        
+        lastIndex = match.index + match[0].length;
+      }
+      
+      // Add remaining text
+      if (lastIndex < content.length) {
+        parts.push(content.slice(lastIndex));
+      }
+      
+      return parts.length > 0 ? parts : content;
     }
 
     // User message - show with redactions
@@ -586,7 +651,20 @@ export default function ChatArea({
             {message.files && message.files.length > 0 && (
               <div className="message-files">
                 {message.files.map((file, idx) => (
-                  <div key={idx} className="message-file-badge">
+                  <div 
+                    key={idx} 
+                    className={`message-file-badge ${file.hasRedactedImage ? 'has-image' : ''}`}
+                    onClick={() => {
+                      if (file.hasRedactedImage && file.jobId) {
+                        setPreviewFile({ 
+                          jobId: file.jobId, 
+                          filename: file.name, 
+                          phiCount: file.phiCount 
+                        });
+                      }
+                    }}
+                    title={file.hasRedactedImage ? 'Click to preview redacted image' : undefined}
+                  >
                     <span className="file-icon">📄</span>
                     <span className="file-name">{file.name}</span>
                     {file.pages && file.pages > 1 && (
@@ -594,6 +672,9 @@ export default function ChatArea({
                     )}
                     {file.phiCount > 0 && (
                       <span className="file-phi">🛡️ {file.phiCount}</span>
+                    )}
+                    {file.hasRedactedImage && (
+                      <span className="preview-hint">👁️</span>
                     )}
                   </div>
                 ))}
@@ -696,7 +777,14 @@ export default function ChatArea({
             <button
               type="submit"
               className="send-btn"
-              disabled={(!input.trim() && attachments.filter(a => a.status === 'complete').length === 0) || isProcessing}
+              disabled={
+                // Disable if any attachments are still processing
+                attachments.some(a => !['complete', 'failed'].includes(a.status)) ||
+                // Disable if no content to send
+                (!input.trim() && attachments.filter(a => a.status === 'complete').length === 0) ||
+                // Disable if already processing a message
+                isProcessing
+              }
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
@@ -718,6 +806,16 @@ export default function ChatArea({
           )}
         </div>
       </div>
+      
+      {/* Image Preview Modal */}
+      {previewFile && (
+        <ImagePreviewModal
+          jobId={previewFile.jobId}
+          filename={previewFile.filename}
+          phiCount={previewFile.phiCount}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
     </main>
   );
 }

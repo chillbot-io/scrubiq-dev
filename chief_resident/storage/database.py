@@ -28,7 +28,7 @@ except ImportError:
         "Install with: pip install sqlcipher3-binary"
     )
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 -- Key storage (encrypted DEK, salt, KDF parameters)
@@ -97,6 +97,24 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 CREATE INDEX IF NOT EXISTS idx_audit_session ON audit_log(session_id);
 CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_log(timestamp);
+
+-- Encrypted image files (v6)
+CREATE TABLE IF NOT EXISTS image_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id TEXT NOT NULL,
+    file_type TEXT NOT NULL,  -- face_blurred, redacted, redacted_pdf
+    encrypted_path TEXT NOT NULL,  -- relative path to .enc file
+    original_filename TEXT,
+    content_type TEXT NOT NULL,  -- image/png, application/pdf
+    sha256_hash TEXT NOT NULL,  -- hash of plaintext for integrity
+    size_bytes INTEGER NOT NULL,
+    session_id TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(job_id, file_type)
+);
+
+CREATE INDEX IF NOT EXISTS idx_image_files_job ON image_files(job_id);
+CREATE INDEX IF NOT EXISTS idx_image_files_session ON image_files(session_id);
 
 -- Schema version tracking
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -290,48 +308,57 @@ class Database:
             logger.info("Migration to v5 complete")
             return
         
-        # Chain migrations (v1 → v2 → v3 → v4 → v5)
-        if from_version == 1 and to_version == 5:
-            self._migrate(1, 2)
-            self._migrate(2, 3)
-            self._migrate(3, 4)
+        # Migration from v5 to v6: Add image_files table for encrypted image storage
+        if from_version == 5 and to_version == 6:
+            logger.info("Migrating database schema from v5 to v6...")
+            self._conn.executescript("""
+                -- Encrypted image files
+                CREATE TABLE IF NOT EXISTS image_files (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    job_id TEXT NOT NULL,
+                    file_type TEXT NOT NULL,
+                    encrypted_path TEXT NOT NULL,
+                    original_filename TEXT,
+                    content_type TEXT NOT NULL,
+                    sha256_hash TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    session_id TEXT NOT NULL,
+                    created_at TEXT DEFAULT (datetime('now')),
+                    UNIQUE(job_id, file_type)
+                );
+                CREATE INDEX IF NOT EXISTS idx_image_files_job ON image_files(job_id);
+                CREATE INDEX IF NOT EXISTS idx_image_files_session ON image_files(session_id);
+            """)
+            self._conn.execute("UPDATE schema_version SET version = ?", (to_version,))
+            self._conn.commit()
+            logger.info("Migration to v6 complete")
+            return
+        
+        # Chain migrations to v6
+        if from_version < 6 and to_version == 6:
+            if from_version < 5:
+                self._migrate(from_version, 5)
+            self._migrate(5, 6)
+            return
+        
+        # Chain migrations to v5 (legacy)
+        if from_version < 5 and to_version == 5:
+            if from_version < 4:
+                self._migrate(from_version, 4)
             self._migrate(4, 5)
             return
         
-        if from_version == 2 and to_version == 5:
-            self._migrate(2, 3)
-            self._migrate(3, 4)
-            self._migrate(4, 5)
-            return
-        
-        if from_version == 3 and to_version == 5:
-            self._migrate(3, 4)
-            self._migrate(4, 5)
-            return
-        
-        if from_version == 4 and to_version == 5:
-            self._migrate(4, 5)
-            return
-        
-        # Legacy chain migrations (to v4)
-        if from_version == 1 and to_version == 4:
-            self._migrate(1, 2)
-            self._migrate(2, 3)
+        # Chain migrations to v4 (legacy)
+        if from_version < 4 and to_version == 4:
+            if from_version < 3:
+                self._migrate(from_version, 3)
             self._migrate(3, 4)
             return
         
-        if from_version == 2 and to_version == 4:
-            self._migrate(2, 3)
-            self._migrate(3, 4)
-            return
-        
-        if from_version == 3 and to_version == 4:
-            self._migrate(3, 4)
-            return
-        
-        # Chain migrations (v1 → v2 → v3)
-        if from_version == 1 and to_version == 3:
-            self._migrate(1, 2)
+        # Chain migrations to v3 (legacy)
+        if from_version < 3 and to_version == 3:
+            if from_version < 2:
+                self._migrate(from_version, 2)
             self._migrate(2, 3)
             return
         

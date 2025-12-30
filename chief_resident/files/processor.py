@@ -6,27 +6,32 @@ Coordinates all file processing stages and updates job status.
 Processing Order (Critical for Security):
 1. Validate file type and size
 2. Strip ALL metadata (including thumbnails that may contain unredacted faces)
-3. Detect and redact faces (for images)
+3. Detect and redact faces (for images/scanned PDFs)
 4. Extract text (with OCR if needed)
 5. Run PHI detection on text
-6. Store results
+6. Redact PHI in images (burn black boxes over detected regions)
+7. Store results (encrypted images + text)
 
 The order matters:
 - Metadata must be stripped BEFORE face detection because EXIF thumbnails
   may contain the original unredacted image
 - Face redaction must happen BEFORE OCR so any text in face regions is also removed
+- PHI text redaction happens AFTER OCR so we have bounding boxes to target
 """
 
 import asyncio
+import hashlib
+import io
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import List, Optional, TYPE_CHECKING
+from typing import List, Optional, Tuple, TYPE_CHECKING
 
-from .ocr import OCREngine
+from .ocr import OCREngine, OCRResult
 from .extractor import (
     ExtractionResult,
+    PageInfo,
     BaseExtractor,
     PDFExtractor,
     DOCXExtractor,
@@ -37,13 +42,20 @@ from .extractor import (
 )
 from .validators import infer_content_type
 from .jobs import FileJob, JobStatus, JobManager
+from .temp_storage import SecureTempDir
 
 if TYPE_CHECKING:
     from ..core import ChiefResident
     from ..types import Span
+    from ..storage import ImageStore
 
 logger = logging.getLogger(__name__)
 
+
+# Processing limits
+MAX_PAGES = 50  # Maximum pages per document
+MAX_PAGE_WORKERS = 4  # Workers for parallel page processing
+MODEL_LOAD_TIMEOUT = 60.0  # Seconds to wait for model loading
 
 # Image MIME types that should have face detection applied
 IMAGE_MIME_TYPES = {
@@ -55,6 +67,9 @@ IMAGE_MIME_TYPES = {
     'image/bmp',
 }
 
+# MIME types that can produce visual redaction output
+VISUAL_REDACTION_MIME_TYPES = IMAGE_MIME_TYPES | {'application/pdf'}
+
 
 class FileProcessor:
     """
@@ -63,22 +78,26 @@ class FileProcessor:
     Flow:
     1. Validate file
     2. Create job
-    3. Strip metadata (all files)
-    4. Detect/redact faces (images only)
-    5. Extract text (with OCR if needed)
-    6. Run PHI detection
-    7. Store results
+    3. Wait for models (if still loading)
+    4. Strip metadata (all files)
+    5. Detect/redact faces (images and scanned PDFs)
+    6. Extract text (with OCR if needed)
+    7. Run PHI detection
+    8. Redact PHI in images (burn black boxes)
+    9. Store encrypted images + text results
     
     Processing runs in a thread pool to avoid blocking.
+    Models are loaded lazily in background to not block startup.
     """
     
     def __init__(
         self,
         chief_resident: "ChiefResident",
         ocr_engine: Optional[OCREngine] = None,
-        max_workers: int = 2,
+        max_workers: int = 1,  # One job at a time for multi-page support
         enable_face_detection: bool = True,
         enable_metadata_stripping: bool = True,
+        enable_image_redaction: bool = True,
         face_redaction_method: str = "blur",
     ):
         """
@@ -87,9 +106,10 @@ class FileProcessor:
         Args:
             chief_resident: Main CR instance for PHI detection
             ocr_engine: OCR engine (created if not provided)
-            max_workers: Max concurrent file processing tasks
+            max_workers: Max concurrent file processing tasks (default 1 for multi-page)
             enable_face_detection: Whether to detect and redact faces
             enable_metadata_stripping: Whether to strip file metadata
+            enable_image_redaction: Whether to burn PHI redactions into images
             face_redaction_method: "blur", "pixelate", or "fill"
         """
         self.cr = chief_resident
@@ -98,6 +118,7 @@ class FileProcessor:
         # Feature flags
         self.enable_face_detection = enable_face_detection
         self.enable_metadata_stripping = enable_metadata_stripping
+        self.enable_image_redaction = enable_image_redaction
         self.face_redaction_method = face_redaction_method
         
         # OCR engine
@@ -112,11 +133,15 @@ class FileProcessor:
         # Face protector (lazy loaded)
         self._face_protector = None
         
+        # Image store (lazy loaded - requires unlocked vault)
+        self._image_store = None
+        
         # Thread pool for background processing
         self._executor = ThreadPoolExecutor(max_workers=max_workers)
         
-        # Initialize extractors with OCR support
-        self._extractors: List[BaseExtractor] = [
+        # Note: Extractors are created per-job with temp_dir
+        # These are the default extractors without temp support
+        self._default_extractors: List[BaseExtractor] = [
             PDFExtractor(self.ocr_engine),
             DOCXExtractor(),
             XLSXExtractor(),
@@ -124,6 +149,85 @@ class FileProcessor:
             TextExtractor(),
             RTFExtractor(),
         ]
+    
+    def _create_extractors(self, temp_dir: Optional[SecureTempDir] = None) -> List[BaseExtractor]:
+        """
+        Create extractors with optional temp directory for page storage.
+        
+        Args:
+            temp_dir: Secure temp directory for multi-page processing
+            
+        Returns:
+            List of extractors
+        """
+        return [
+            PDFExtractor(self.ocr_engine, temp_dir=temp_dir),
+            DOCXExtractor(),
+            XLSXExtractor(),
+            ImageExtractor(self.ocr_engine, temp_dir=temp_dir),
+            TextExtractor(),
+            RTFExtractor(),
+        ]
+    
+    def start_model_loading(self) -> None:
+        """
+        Start loading models in background.
+        
+        Call after unlock to begin lazy loading of OCR and face detection models.
+        Jobs will wait for models with LOADING_MODELS status if not ready.
+        """
+        # Start OCR loading
+        if self.ocr_engine.is_available and not self.ocr_engine.is_initialized:
+            self.ocr_engine.start_loading()
+            logger.info("Started OCR model loading in background")
+        
+        # Start face detection loading
+        if self.enable_face_detection:
+            # Access property to trigger lazy load
+            fp = self.face_protector
+            if fp and not fp.is_initialized:
+                fp.start_loading()
+                logger.info("Started face detection model loading in background")
+    
+    def await_models_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
+        """
+        Wait for all models to be ready.
+        
+        Args:
+            timeout: Maximum seconds to wait
+            
+        Returns:
+            True if all models ready, False if timeout
+        """
+        all_ready = True
+        
+        # Wait for OCR
+        if self.ocr_engine.is_available:
+            if not self.ocr_engine.await_ready(timeout=timeout):
+                logger.warning("OCR model load timeout")
+                all_ready = False
+        
+        # Wait for face detection
+        if self.enable_face_detection and self.face_protector:
+            if not self.face_protector.await_ready(timeout=timeout):
+                logger.warning("Face detection model load timeout")
+                all_ready = False
+        
+        return all_ready
+    
+    @property
+    def models_ready(self) -> bool:
+        """Check if all required models are loaded."""
+        # OCR must be ready for image/PDF processing
+        if self.ocr_engine.is_available and not self.ocr_engine.is_initialized:
+            return False
+        
+        # Face detection must be ready if enabled
+        if self.enable_face_detection:
+            if self._face_protector and not self._face_protector.is_initialized:
+                return False
+        
+        return True
     
     @property
     def metadata_stripper(self):
@@ -159,6 +263,109 @@ class FileProcessor:
                 self.enable_face_detection = False
         return self._face_protector
     
+    @property
+    def image_store(self) -> Optional["ImageStore"]:
+        """Lazy load image store (requires unlocked vault)."""
+        if self._image_store is None and self.enable_image_redaction:
+            if not self.cr.is_unlocked:
+                logger.debug("Image store not available - vault locked")
+                return None
+            try:
+                from ..storage import ImageStore
+                images_dir = self.cr.config.data_dir / "images"
+                self._image_store = ImageStore(
+                    db=self.cr._db,
+                    keys=self.cr._keys,
+                    images_dir=images_dir,
+                    session_id=self.cr._session_id,
+                )
+                logger.info(f"Image store initialized at {images_dir}")
+            except Exception as e:
+                logger.warning(f"Image store unavailable: {e}")
+                self.enable_image_redaction = False
+        return self._image_store
+    
+    def _redact_image_phi(
+        self,
+        image_bytes: bytes,
+        ocr_result: OCRResult,
+        phi_spans: List["Span"],
+        padding: int = 2,
+    ) -> bytes:
+        """
+        Draw black rectangles over PHI regions in image.
+        
+        Args:
+            image_bytes: Image bytes (already face-blurred)
+            ocr_result: OCR result with bounding boxes
+            phi_spans: Detected PHI spans from pipeline
+            padding: Pixels to add around redaction boxes
+            
+        Returns:
+            Redacted image as PNG bytes
+        """
+        from PIL import Image, ImageDraw
+        
+        # Load image
+        img = Image.open(io.BytesIO(image_bytes))
+        if img.mode != 'RGB':
+            img = img.convert('RGB')
+        
+        draw = ImageDraw.Draw(img)
+        redacted_count = 0
+        
+        # For each PHI span, find overlapping OCR blocks and redact
+        for span in phi_spans:
+            blocks = ocr_result.get_blocks_for_span(span.start, span.end)
+            for block in blocks:
+                rect = block.bounding_rect
+                # Add padding around the redaction box
+                padded_rect = (
+                    max(0, rect[0] - padding),
+                    max(0, rect[1] - padding),
+                    min(img.width, rect[2] + padding),
+                    min(img.height, rect[3] + padding),
+                )
+                draw.rectangle(padded_rect, fill="black")
+                redacted_count += 1
+        
+        logger.debug(f"Drew {redacted_count} redaction boxes for {len(phi_spans)} PHI spans")
+        
+        # Save as PNG to avoid JPEG artifacts on redaction boxes
+        output = io.BytesIO()
+        img.save(output, format='PNG')
+        return output.getvalue()
+    
+    def _images_to_pdf(self, images: List[bytes], output_path: Path) -> None:
+        """
+        Convert multiple images to a single PDF.
+        
+        Used for multi-page TIFF output where we want a single
+        downloadable file with all pages redacted.
+        
+        Args:
+            images: List of PNG image bytes (one per page)
+            output_path: Where to write the PDF
+        """
+        import fitz  # PyMuPDF
+        
+        doc = fitz.open()
+        
+        for img_bytes in images:
+            # Create page from image
+            img_doc = fitz.open(stream=img_bytes, filetype="png")
+            rect = img_doc[0].rect
+            
+            # Create page with same dimensions
+            page = doc.new_page(width=rect.width, height=rect.height)
+            page.insert_image(rect, stream=img_bytes)
+            img_doc.close()
+        
+        doc.save(str(output_path))
+        doc.close()
+        
+        logger.debug(f"Created PDF with {len(images)} pages at {output_path}")
+    
     def get_extractor(
         self, 
         content_type: str, 
@@ -176,7 +383,7 @@ class FileProcessor:
         """
         ext = Path(filename).suffix.lower()
         
-        for extractor in self._extractors:
+        for extractor in self._default_extractors:
             if extractor.can_handle(content_type, ext):
                 return extractor
         
@@ -263,15 +470,51 @@ class FileProcessor:
         Internal job processing.
         
         Updates job status as processing progresses.
+        Handles multi-page documents with parallel page processing.
         """
         start_time = time.perf_counter()
+        temp_dir = None
         
         try:
+            # 0. Wait for models if still loading
+            if not self.models_ready:
+                self.job_manager.update_job(
+                    job.id,
+                    status=JobStatus.LOADING_MODELS,
+                    progress=0.0,
+                    status_message="Waiting for models to load...",
+                )
+                
+                if not self.await_models_ready(timeout=MODEL_LOAD_TIMEOUT):
+                    job.set_error("Model loading timeout")
+                    return
+            
             # 1. Find extractor
             extractor = self.get_extractor(job.content_type, job.filename)
             if not extractor:
                 job.set_error(f"Unsupported file type: {job.content_type}")
                 return
+            
+            # Check if this file type supports visual redaction
+            supports_visual_redaction = job.content_type in VISUAL_REDACTION_MIME_TYPES
+            
+            # Create temp directory for multi-page processing
+            if supports_visual_redaction and self.enable_image_redaction:
+                temp_dir = SecureTempDir(job.id)
+                temp_dir.create()
+                
+                # Create extractors with temp dir
+                extractors = self._create_extractors(temp_dir)
+                ext = Path(job.filename).suffix.lower()
+                extractor = None
+                for e in extractors:
+                    if e.can_handle(job.content_type, ext):
+                        extractor = e
+                        break
+                
+                if not extractor:
+                    job.set_error(f"Unsupported file type: {job.content_type}")
+                    return
             
             # 2. Strip metadata FIRST (critical for security)
             if self.enable_metadata_stripping and self.metadata_stripper:
@@ -370,12 +613,18 @@ class FileProcessor:
             logger.info(f"Extracting text from {job.filename}")
             extraction = extractor.extract(content, job.filename)
             
+            # Check page limit
+            if extraction.pages > MAX_PAGES:
+                job.set_error(f"Document exceeds {MAX_PAGES} page limit ({extraction.pages} pages)")
+                return
+            
             # Update page count
             if extraction.pages > 1:
                 self.job_manager.update_job(
                     job.id,
                     pages_total=extraction.pages,
                     pages_processed=extraction.pages,
+                    status_message=f"Extracting text ({extraction.pages} pages)...",
                 )
             
             # Check if OCR was needed
@@ -403,7 +652,187 @@ class FileProcessor:
             logger.info(f"Running PHI detection on {job.filename}")
             redaction_result = self.cr.redact(extraction.text)
             
-            # 6. Complete job
+            # 6. Visual redaction (face blur + PHI redaction for images/scanned PDFs)
+            has_redacted_image = False
+            
+            # Debug logging for visual redaction
+            logger.info(
+                f"Visual redaction check: enable={self.enable_image_redaction}, "
+                f"image_store={self.image_store is not None}, "
+                f"spans={len(redaction_result.spans) if redaction_result.spans else 0}, "
+                f"page_infos={len(extraction.page_infos) if extraction.page_infos else 0}, "
+                f"is_image={is_image}, has_scanned={extraction.has_scanned_pages if hasattr(extraction, 'has_scanned_pages') else 'N/A'}"
+            )
+            
+            # Check if visual redaction applies:
+            # - Images: always (already face-blurred, need PHI redaction)
+            # - PDFs: only if has scanned pages
+            needs_visual_redaction = (
+                self.enable_image_redaction and 
+                self.image_store and 
+                redaction_result.spans and
+                extraction.page_infos and
+                (is_image or extraction.has_scanned_pages)
+            )
+            
+            logger.info(f"needs_visual_redaction: {needs_visual_redaction}")
+            
+            if needs_visual_redaction:
+                self.job_manager.update_job(
+                    job.id,
+                    progress=0.85,
+                    status_message=f"Redacting PHI in {'image' if is_image else 'scanned pages'}...",
+                )
+                
+                try:
+                    from ..storage import ImageFileType
+                    from ..types import AuditEventType
+                    from PIL import Image
+                    import numpy as np
+                    
+                    redacted_pages = []
+                    page_text_offset = 0
+                    
+                    # Process each page with scanned content
+                    scanned_pages = [p for p in extraction.page_infos if p.is_scanned]
+                    
+                    for page_info in scanned_pages:
+                        page_idx = page_info.page_num
+                        
+                        # Get page image bytes
+                        if page_info.temp_image_path:
+                            # Read from temp file
+                            page_bytes = Path(page_info.temp_image_path).read_bytes()
+                        elif is_image and page_idx == 0:
+                            # Single image - use content (already face-blurred)
+                            page_bytes = content
+                        else:
+                            logger.warning(f"No image available for page {page_idx}")
+                            continue
+                        
+                        # Apply face detection if not already done (for PDF pages)
+                        if not is_image and self.enable_face_detection and self.face_protector:
+                            try:
+                                img = Image.open(io.BytesIO(page_bytes))
+                                if img.mode != 'RGB':
+                                    img = img.convert('RGB')
+                                img_array = np.array(img)
+                                
+                                face_result, redacted_array = self.face_protector.process(img_array)
+                                
+                                if face_result.redaction_applied:
+                                    redacted_img = Image.fromarray(redacted_array)
+                                    output_buffer = io.BytesIO()
+                                    redacted_img.save(output_buffer, format='PNG')
+                                    page_bytes = output_buffer.getvalue()
+                                    logger.debug(f"Page {page_idx}: blurred {face_result.faces_detected} faces")
+                            except Exception as e:
+                                logger.warning(f"Face detection failed for page {page_idx}: {e}")
+                        
+                        # Find PHI spans for this page
+                        if page_info.ocr_result:
+                            page_text_len = len(page_info.ocr_result.full_text)
+                            page_spans = [
+                                s for s in redaction_result.spans
+                                if page_text_offset <= s.start < page_text_offset + page_text_len
+                            ]
+                            
+                            # Adjust span offsets to be page-relative
+                            adjusted_spans = []
+                            for s in page_spans:
+                                from ..types import Span
+                                adjusted_spans.append(Span(
+                                    start=s.start - page_text_offset,
+                                    end=s.end - page_text_offset,
+                                    text=s.text,
+                                    entity_type=s.entity_type,
+                                    confidence=s.confidence,
+                                    detector=s.detector,
+                                    tier=s.tier,
+                                ))
+                            
+                            # Redact PHI on this page
+                            if adjusted_spans:
+                                redacted_page = self._redact_image_phi(
+                                    page_bytes,
+                                    page_info.ocr_result,
+                                    adjusted_spans,
+                                )
+                            else:
+                                redacted_page = page_bytes
+                            
+                            redacted_pages.append(redacted_page)
+                            
+                            # Update offset for next page (add 2 for \n\n separator)
+                            page_text_offset += page_text_len + 2
+                    
+                    # Store results
+                    if redacted_pages:
+                        if len(redacted_pages) == 1 and is_image:
+                            # Single image - store as PNG
+                            self.image_store.store(
+                                job_id=job.id,
+                                file_type=ImageFileType.REDACTED,
+                                image_bytes=redacted_pages[0],
+                                original_filename=job.filename,
+                                content_type="image/png",
+                            )
+                        else:
+                            # Multiple pages or PDF - combine to PDF
+                            import tempfile
+                            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
+                                tmp_path = Path(tmp.name)
+                            
+                            self._images_to_pdf(redacted_pages, tmp_path)
+                            pdf_bytes = tmp_path.read_bytes()
+                            tmp_path.unlink()
+                            
+                            self.image_store.store(
+                                job_id=job.id,
+                                file_type=ImageFileType.REDACTED_PDF,
+                                image_bytes=pdf_bytes,
+                                original_filename=job.filename.rsplit('.', 1)[0] + '.pdf',
+                                content_type="application/pdf",
+                            )
+                        
+                        has_redacted_image = True
+                    
+                    # Log audit event
+                    if has_redacted_image:
+                        # Build region info for audit
+                        regions = []
+                        for page_info in scanned_pages:
+                            if page_info.ocr_result:
+                                for span in redaction_result.spans:
+                                    blocks = page_info.ocr_result.get_blocks_for_span(
+                                        span.start, span.end
+                                    )
+                                    for block in blocks:
+                                        regions.append({
+                                            "page": page_info.page_num,
+                                            "bbox": list(block.bounding_rect),
+                                            "token": span.token,
+                                            "entity_type": span.entity_type,
+                                        })
+                        
+                        self.cr._audit.log(AuditEventType.IMAGE_REDACTED, {
+                            "job_id": job.id,
+                            "filename": job.filename,
+                            "scanned_pages": len(scanned_pages),
+                            "phi_regions_count": len(regions),
+                            "regions": regions[:50],  # Limit for audit log size
+                        })
+                        
+                        logger.info(
+                            f"Redacted {len(redaction_result.spans)} PHI regions "
+                            f"across {len(scanned_pages)} page(s) in {job.filename}"
+                        )
+                        
+                except Exception as e:
+                    logger.error(f"Visual redaction failed: {e}", exc_info=True)
+                    # Continue without visual redaction - text redaction still works
+            
+            # 7. Complete job
             processing_time = (time.perf_counter() - start_time) * 1000
             
             self.job_manager.complete_job(
@@ -413,17 +842,27 @@ class FileProcessor:
                 spans=redaction_result.spans,
                 processing_time_ms=processing_time,
                 ocr_confidence=extraction.confidence if extraction.needs_ocr else None,
+                has_redacted_image=has_redacted_image,
             )
             
             logger.info(
                 f"Processed {job.filename}: "
                 f"{len(redaction_result.spans)} PHI entities, "
                 f"{processing_time:.0f}ms"
+                f"{', redacted image available' if has_redacted_image else ''}"
             )
             
         except Exception as e:
             logger.error(f"Job {job.id} failed: {e}", exc_info=True)
             job.set_error(str(e))
+        
+        finally:
+            # Clean up temp directory
+            if temp_dir:
+                try:
+                    temp_dir.cleanup()
+                except Exception as e:
+                    logger.warning(f"Failed to cleanup temp dir: {e}")
     
     def get_job(self, job_id: str) -> Optional[FileJob]:
         """Get job by ID."""

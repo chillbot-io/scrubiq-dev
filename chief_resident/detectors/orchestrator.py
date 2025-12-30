@@ -2,7 +2,7 @@
 
 import atexit
 from concurrent.futures import ThreadPoolExecutor, TimeoutError, Future
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Tuple
 import logging
 
 from ..types import Span
@@ -13,6 +13,7 @@ from .patterns import PatternDetector
 from .ml import PHIBertDetector, PIIBertDetector
 from .ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
 from .dictionaries import DictionaryDetector
+from .structured import extract_structured_phi, StructuredExtractionResult
 
 
 logger = logging.getLogger(__name__)
@@ -52,15 +53,21 @@ class DetectorOrchestrator:
     """
     Runs all detectors and combines results.
     
+    Pipeline:
+    1. Structured extractor (OCR post-processing + label-based extraction)
+    2. All other detectors in parallel on processed text
+    3. Combine results with structured spans getting higher tier
+    
     - Parallel execution via shared ThreadPoolExecutor
     - Timeout per detector (graceful degradation)
     - Failures don't affect other detectors
     - Prefers ONNX models (fast) over PyTorch (slow)
     """
 
-    def __init__(self, config: Optional[Config] = None, parallel: bool = True):
+    def __init__(self, config: Optional[Config] = None, parallel: bool = True, enable_structured: bool = True):
         self.config = config or Config()
         self.parallel = parallel
+        self.enable_structured = enable_structured
 
         # Initialize detectors
         self._detectors: List[BaseDetector] = [
@@ -123,16 +130,78 @@ class DetectorOrchestrator:
         if not text:
             return []
 
+        all_spans: List[Span] = []
+        processed_text = text
+        
+        # Step 1: Run structured extractor first (if enabled)
+        # This does OCR post-processing and label-based extraction
+        if self.enable_structured:
+            try:
+                structured_result = extract_structured_phi(text)
+                all_spans.extend(structured_result.spans)
+                processed_text = structured_result.processed_text
+                
+                if structured_result.spans:
+                    logger.info(
+                        f"Structured extractor: {structured_result.fields_extracted} fields, "
+                        f"{len(structured_result.spans)} spans"
+                    )
+            except Exception as e:
+                logger.error(f"Structured extractor failed: {e}")
+                # Continue with original text
+                processed_text = text
+
+        # Step 2: Run all other detectors on (possibly processed) text
         available = [d for d in self._detectors if d.is_available()]
 
         if not available:
-            logger.critical("No detectors available")
-            return []
+            logger.warning("No traditional detectors available, using only structured extraction")
+            return all_spans
 
         if self.parallel and len(available) > 1:
-            return self._detect_parallel(text, available, timeout)
+            other_spans = self._detect_parallel(processed_text, available, timeout)
         else:
-            return self._detect_sequential(text, available)
+            other_spans = self._detect_sequential(processed_text, available)
+        
+        all_spans.extend(other_spans)
+        
+        return all_spans
+
+    def detect_with_processed_text(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> Tuple[List[Span], str]:
+        """
+        Run all detectors and return both spans and processed text.
+        
+        Useful when caller needs the OCR-corrected text.
+        
+        Returns:
+            Tuple of (spans, processed_text)
+        """
+        if not text:
+            return [], text
+
+        all_spans: List[Span] = []
+        processed_text = text
+        
+        # Step 1: Run structured extractor first
+        if self.enable_structured:
+            try:
+                structured_result = extract_structured_phi(text)
+                all_spans.extend(structured_result.spans)
+                processed_text = structured_result.processed_text
+            except Exception as e:
+                logger.error(f"Structured extractor failed: {e}")
+
+        # Step 2: Run all other detectors
+        available = [d for d in self._detectors if d.is_available()]
+
+        if available:
+            if self.parallel and len(available) > 1:
+                other_spans = self._detect_parallel(processed_text, available, timeout)
+            else:
+                other_spans = self._detect_sequential(processed_text, available)
+            all_spans.extend(other_spans)
+        
+        return all_spans, processed_text
 
     def _detect_sequential(self, text: str, detectors: List[BaseDetector]) -> List[Span]:
         """Run detectors sequentially."""

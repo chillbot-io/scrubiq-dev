@@ -168,6 +168,7 @@ class UploadResultResponse(BaseModel):
     pages: int
     processing_time_ms: float
     ocr_confidence: Optional[float] = None
+    has_redacted_image: bool = False  # True if redacted image available for download
 
 
 class AuditEntry(BaseModel):
@@ -344,7 +345,7 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
         if file_contents:
             # Prepend file content to user message
             files_section = "\n\n---\n".join(file_contents)
-            message = f"Attached document(s):\n\n{files_section}\n\n---\n\nUser message: {req.text}"
+            message = f"Attached document(s):\n\n{files_section}\n\n---\n\nQuery: {req.text}"
 
     result = cr.chat(
         message=message,
@@ -473,7 +474,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             
             if file_contents:
                 files_section = "\n\n---\n".join(file_contents)
-                message = f"Attached document(s):\n\n{files_section}\n\n---\n\nUser message: {req.text}"
+                message = f"Attached document(s):\n\n{files_section}\n\n---\n\nQuery: {req.text}"
                 logger.debug(f"Stream: Final message length: {len(message)}, file spans: {len(all_file_spans)}")
             else:
                 logger.warning("Stream: No file contents retrieved from provided file_ids")
@@ -797,6 +798,38 @@ def get_upload_result(
         pages=result.get("pages", 1),
         processing_time_ms=result.get("processing_time_ms", 0),
         ocr_confidence=result.get("ocr_confidence"),
+        has_redacted_image=result.get("has_redacted_image", False),
+    )
+
+
+@router.get("/uploads/{job_id}/image")
+def download_redacted_image(
+    job_id: str,
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """
+    Download redacted image for completed upload.
+    
+    Returns the image with faces blurred and PHI text redacted as black boxes.
+    Only available for image uploads that have completed processing.
+    """
+    from fastapi.responses import Response
+    
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    result = cr.get_redacted_image(job_id)
+    if not result:
+        raise HTTPException(404, "No redacted image available")
+    
+    image_bytes, filename, content_type = result
+    
+    return Response(
+        content=image_bytes,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="redacted_{filename}"'
+        }
     )
 
 

@@ -10,13 +10,14 @@ class Tier(IntEnum):
     """Detection authority hierarchy. Higher tier = higher authority."""
     ML = 1
     PATTERN = 2
-    CHECKSUM = 3
+    STRUCTURED = 3  # Label-based extraction (DOB:, NAME:, etc.)
+    CHECKSUM = 4    # Algorithmically validated (Luhn, etc.)
 
     @classmethod
     def from_value(cls, value: int) -> "Tier":
         """Convert int to Tier with validation."""
-        if value not in (1, 2, 3):
-            raise ValueError(f"Invalid Tier value: {value}. Must be 1, 2, or 3.")
+        if value not in (1, 2, 3, 4):
+            raise ValueError(f"Invalid Tier value: {value}. Must be 1-4.")
         return cls(value)
 
 
@@ -46,6 +47,8 @@ class AuditEventType(Enum):
     PHI_DETECTED = "PHI_DETECTED"
     PHI_REDACTED = "PHI_REDACTED"
     PHI_RESTORED = "PHI_RESTORED"
+    IMAGE_REDACTED = "IMAGE_REDACTED"  # Visual PHI redaction in image
+    FILE_PROCESSED = "FILE_PROCESSED"  # File upload processing complete
     REVIEW_APPROVED = "REVIEW_APPROVED"
     REVIEW_REJECTED = "REVIEW_REJECTED"
     ERROR = "ERROR"
@@ -70,11 +73,14 @@ KNOWN_ENTITY_TYPES = frozenset([
     "GPS_COORDINATE", "LATITUDE", "LONGITUDE", "COORDINATE", "COORDINATES",
     "GPE", "LOC", "STREET_ADDRESS", "STREET", "ZIPCODE", "LOCATION_ZIP",
     "ZIP_CODE", "POSTCODE", "LOCATION-OTHER", "LOCATION_OTHER",
+    "ROOM", "ROOM_NUMBER",  # Hospital room numbers
     # Identifiers - Government
     "SSN", "SSN_PARTIAL", "US_SSN", "SOCIAL_SECURITY", "SOCIALSECURITYNUMBER",
     "UKNINUMBER",  # UK National Insurance Number
     "DRIVER_LICENSE", "LICENSE", "US_DRIVER_LICENSE", "DRIVERSLICENSE", "DRIVER_LICENSE_NUMBER",
+    "STATE_ID", "STATEID",  # Non-driver state ID
     "PASSPORT", "US_PASSPORT", "PASSPORT_NUMBER", "PASSPORTNUMBER",
+    "MILITARY_ID", "EDIPI", "DOD_ID",  # Military identifiers
     # Identifiers - Medical
     "MRN", "MEDICAL_RECORD", "MEDICALRECORD",
     "NPI", "DEA", "MEDICAL_LICENSE",
@@ -95,6 +101,10 @@ KNOWN_ENTITY_TYPES = frozenset([
     "IP_ADDRESS", "IP", "IPADDRESS", "IPV4", "IPV6",
     "MAC_ADDRESS", "MAC", "MACADDRESS",
     "DEVICE_ID", "IMEI", "DEVICE", "BIOID", "USERAGENT", "USER_AGENT",
+    "BIOMETRIC_ID", "FINGERPRINT", "RETINAL", "IRIS", "VOICEPRINT", "DNA_ID",  # Safe Harbor #16
+    "IMAGE_ID", "PHOTO_ID", "DICOM_UID",  # Safe Harbor #17
+    "CERTIFICATE_NUMBER", "CERTIFICATION",  # Safe Harbor #11
+    "CLAIM_NUMBER",  # Insurance claims
     # Financial
     "CREDIT_CARD", "CREDIT_CARD_NUMBER", "CREDITCARDNUMBER", "CREDITCARD", "CC",
     "ACCOUNT_NUMBER", "ACCOUNT", "ACCOUNTNUMBER", "BANK_ACCOUNT",
@@ -105,12 +115,17 @@ KNOWN_ENTITY_TYPES = frozenset([
     "PROFESSION", "OCCUPATION", "JOB", "JOB_TITLE", "JOBTITLE",
     # Medical (context-only but still valid types)
     "DRUG", "LAB_TEST", "DIAGNOSIS", "PROCEDURE", "PAYER",
+    "RX_NUMBER", "PRESCRIPTION", "SCRIPT",  # Prescription numbers
     # Facility/Organization
     "FACILITY", "HOSPITAL", "ORG", "ORGANIZATION", "VENDOR",
     "COMPANYNAME", "COMPANY",
     # Stanford PHI-BERT specific
     "HCW",  # Healthcare Worker
     "ID",   # Generic identifier
+    # Physical Descriptors (from IDs)
+    "PHYSICAL_DESC",  # Height, weight, eye color, sex, etc.
+    # Document IDs
+    "DOCUMENT_ID", "ID_NUMBER",  # Document discriminator, generic IDs
     # Other
     "RELATIVE", "FAMILY",
     "UNIQUE_ID",

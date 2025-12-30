@@ -1,5 +1,7 @@
-import { getUploadStatus, getUploadResult, UploadResultResponse } from '../api';
+import { useState } from 'react';
+import { getUploadStatus, getUploadResult, getRedactedImageUrl, UploadResultResponse } from '../api';
 import { usePollingEffect } from '../hooks/usePollingEffect';
+import { ImagePreviewModal } from './ImagePreviewModal';
 
 // File type icons
 function FileIcon({ type }: { type: string }) {
@@ -27,11 +29,23 @@ function CloseIcon() {
   );
 }
 
+// Eye icon for preview
+function EyeIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </svg>
+  );
+}
+
 // Status indicator
 function StatusIndicator({ status }: { status: string }) {
   const statusConfig: Record<string, { color: string; label: string }> = {
     uploading: { color: 'var(--caramel-400)', label: 'Uploading' },
     queued: { color: 'var(--caramel-400)', label: 'Queued' },
+    loading_models: { color: 'var(--caramel-400)', label: 'Loading models' },
+    processing: { color: 'var(--caramel-500)', label: 'Processing' },
     extracting: { color: 'var(--caramel-500)', label: 'Extracting' },
     ocr: { color: 'var(--caramel-500)', label: 'OCR' },
     detecting: { color: 'var(--caramel-600)', label: 'Detecting PHI' },
@@ -52,7 +66,7 @@ export interface FileAttachment {
   id: string;
   file: File;
   jobId?: string;
-  status: 'pending' | 'uploading' | 'queued' | 'extracting' | 'ocr' | 'detecting' | 'complete' | 'failed';
+  status: 'pending' | 'uploading' | 'queued' | 'loading_models' | 'processing' | 'extracting' | 'ocr' | 'detecting' | 'complete' | 'failed';
   progress: number;
   error?: string;
   result?: UploadResultResponse;
@@ -68,6 +82,7 @@ interface FileChipProps {
 
 export default function FileChip({ attachment, onRemove, onStatusUpdate, onComplete, privacyMode: _privacyMode }: FileChipProps) {
   const { id, jobId, status, file, progress, error, result } = attachment;
+  const [showPreview, setShowPreview] = useState(false);
   
   // Should we be polling?
   const shouldPoll = !!jobId && !['complete', 'failed'].includes(status);
@@ -97,6 +112,7 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
 
   const phiCount = result?.spans?.length || 0;
   const isProcessing = !['complete', 'failed', 'pending'].includes(status);
+  const hasRedactedImage = status === 'complete' && result?.has_redacted_image && jobId;
 
   // Format file size
   const formatSize = (bytes: number) => {
@@ -106,56 +122,90 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
   };
 
   return (
-    <div className={`file-chip ${status} ${isProcessing ? 'processing' : ''}`}>
-      <FileIcon type={file.type} />
-      
-      <div className="file-info">
-        <span className="file-name" title={file.name}>
-          {file.name.length > 25 
-            ? file.name.slice(0, 22) + '...' 
-            : file.name}
-        </span>
-        <span className="file-meta">
-          {formatSize(file.size)}
-          {result?.pages && result.pages > 1 && (
-            <> · {result.pages} pages</>
+    <>
+      <div className={`file-chip ${status} ${isProcessing ? 'processing' : ''}`}>
+        {/* Show thumbnail preview if redacted image available */}
+        {hasRedactedImage ? (
+          <img 
+            src={getRedactedImageUrl(jobId!)} 
+            alt="Redacted preview"
+            className="file-chip-thumbnail"
+            onClick={() => setShowPreview(true)}
+            title="Click to preview redacted image"
+          />
+        ) : (
+          <FileIcon type={file.type} />
+        )}
+        
+        <div className="file-info">
+          <span className="file-name" title={file.name}>
+            {file.name.length > 25 
+              ? file.name.slice(0, 22) + '...' 
+              : file.name}
+          </span>
+          <span className="file-meta">
+            {formatSize(file.size)}
+            {result?.pages && result.pages > 1 && (
+              <> · {result.pages} pages</>
+            )}
+          </span>
+        </div>
+
+        <div className="file-status-area">
+          {isProcessing && (
+            <div className="progress-bar">
+              <div 
+                className="progress-fill" 
+                style={{ width: `${progress * 100}%` }}
+              />
+            </div>
           )}
-        </span>
+          
+          <StatusIndicator status={status} />
+          
+          {status === 'complete' && phiCount > 0 && (
+            <span className="phi-badge" title={`${phiCount} PHI entities detected`}>
+              🛡️ {phiCount}
+            </span>
+          )}
+
+          {hasRedactedImage && (
+            <button
+              className="file-preview-btn"
+              onClick={() => setShowPreview(true)}
+              title="Preview redacted image"
+            >
+              <EyeIcon />
+              <span>Preview</span>
+            </button>
+          )}
+
+          {error && (
+            <span className="error-text" title={error}>
+              {error.slice(0, 30)}
+            </span>
+          )}
+        </div>
+
+        <button 
+          className="remove-btn" 
+          onClick={() => onRemove(id)}
+          title="Remove file"
+          disabled={isProcessing}
+        >
+          <CloseIcon />
+        </button>
       </div>
-
-      <div className="file-status-area">
-        {isProcessing && (
-          <div className="progress-bar">
-            <div 
-              className="progress-fill" 
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-        )}
-        
-        <StatusIndicator status={status} />
-        
-        {status === 'complete' && phiCount > 0 && (
-          <span className="phi-badge" title={`${phiCount} PHI entities detected`}>
-            🛡️ {phiCount}
-          </span>
-        )}
-
-        {error && (
-          <span className="error-text" title={error}>
-            {error.slice(0, 30)}
-          </span>
-        )}
-      </div>
-
-      <button 
-        className="remove-btn" 
-        onClick={() => onRemove(id)}
-        title="Remove file"
-        disabled={isProcessing}
-      >
-        <CloseIcon />
-      </button>
-    </div>
+      
+      {/* Image Preview Modal */}
+      {showPreview && hasRedactedImage && (
+        <ImagePreviewModal
+          jobId={jobId!}
+          filename={file.name}
+          phiCount={phiCount}
+          onClose={() => setShowPreview(false)}
+        />
+      )}
+    </>
   );
 }

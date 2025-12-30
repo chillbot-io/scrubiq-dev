@@ -47,6 +47,64 @@ SAFE_ALLOWLIST = frozenset([
     "mrs. butterworth", "mrs butterworth",
 ])
 
+# Job titles and common phrases that look like names with credentials
+# These trigger NAME_PROVIDER patterns but are never actual personal names
+# Accumulated from precision testing false positives
+FALSE_POSITIVE_PHRASES = frozenset([
+    # Job titles with credentials (look like "Name, MD" but aren't)
+    "lab director, md",
+    "lab director md",
+    "medical director, md",
+    "medical director md", 
+    "clinical director, md",
+    "chief of staff, md",
+    "attending physician, md",
+    "resident physician, md",
+    "staff physician, md",
+    "consulting physician, md",
+    "department chair, md",
+    "section chief, md",
+    "program director, md",
+    "nurse manager, rn",
+    "charge nurse, rn",
+    "staff nurse, rn",
+    "clinical coordinator, rn",
+    "nurse practitioner, np",
+    "physician assistant, pa",
+    "physical therapist, pt",
+    "occupational therapist, ot",
+    "respiratory therapist, rt",
+    "pharmacist, pharmd",
+    "dietitian, rd",
+    # Common instructional phrases (trigger "Primary Care:" pattern)
+    "call to schedule",
+    "call for appointment",
+    "call to reschedule",
+    "call if needed",
+    "call if worse",
+    "call if worsens",
+    "call if symptoms worsen",
+    "return if symptoms worsen",
+    "return if worse",
+    "follow up as needed",
+    "follow up prn",
+    "see as needed",
+    "pending results",
+    "to be determined",
+    "to be scheduled",
+    "not applicable",
+    "none reported",
+    "none noted",
+    "not available",
+    "see above",
+    "see below",
+    "as above",
+    "as noted",
+    "as discussed",
+    "per protocol",
+    "per routine",
+])
+
 # Clinical field labels - these are labels/headers, never PHI
 # PHI-BERT sometimes misclassifies these as NAME entities
 CLINICAL_LABELS = frozenset([
@@ -317,6 +375,7 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
     
     Rules:
     - Safe allowlist terms: fully suppress (skip)
+    - False positive phrases: suppress if detected as NAME (job titles, instructions)
     - Clinical labels: suppress if detected as NAME (they're field headers)
     - Drug names WITH medication context: fully suppress (skip)
     - Drug names WITHOUT context: no change (could be a personal name)
@@ -337,6 +396,11 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
         # Common words - suppress if detected as NAME type
         if text_lower in COMMON_WORDS and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - "if" is not a name
+
+        # False positive phrases - suppress if detected as NAME type
+        # These are job titles ("Lab Director, MD") and instructions ("Call to schedule")
+        if text_lower in FALSE_POSITIVE_PHRASES and span.entity_type.startswith("NAME"):
+            continue  # Don't add to result - not a personal name
 
         # Clinical labels - suppress if detected as NAME type
         # These are field headers like "SSN", "DOB", "MRN", not actual PHI

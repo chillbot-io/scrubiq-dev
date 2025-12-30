@@ -25,6 +25,7 @@ Usage:
 
 import hashlib
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -156,6 +157,70 @@ class FaceDetector:
         self._ultraface_session = None
         self._initialized = False
         self._available_models: List[str] = []
+        
+        # Threading for async loading
+        self._loading = False
+        self._ready_event = threading.Event()
+        self._load_error: Optional[Exception] = None
+        self._lock = threading.Lock()
+    
+    @property
+    def is_loading(self) -> bool:
+        """Check if models are currently loading."""
+        return self._loading and not self._initialized
+    
+    def start_loading(self) -> None:
+        """
+        Start loading models in background thread.
+        
+        Non-blocking. Use await_ready() to wait for completion.
+        """
+        with self._lock:
+            if self._initialized or self._loading:
+                return
+            self._loading = True
+        
+        thread = threading.Thread(target=self._background_load, daemon=True)
+        thread.start()
+    
+    def _background_load(self) -> None:
+        """Background thread for model loading."""
+        try:
+            self._load_models()
+            # Also warm up to reduce first-call latency
+            self.warm_up()
+        except Exception as e:
+            self._load_error = e
+            logger.error(f"Background face detection loading failed: {e}")
+        finally:
+            self._ready_event.set()
+    
+    def await_ready(self, timeout: float = 60.0) -> bool:
+        """
+        Wait for models to be ready.
+        
+        Args:
+            timeout: Maximum seconds to wait
+            
+        Returns:
+            True if ready, False if timeout
+            
+        Raises:
+            Exception if loading failed
+        """
+        if self._initialized:
+            return True
+        
+        # Start loading if not already started
+        if not self._loading:
+            self.start_loading()
+        
+        ready = self._ready_event.wait(timeout=timeout)
+        
+        if self._load_error:
+            raise self._load_error
+        
+        return ready
     
     @property
     def is_available(self) -> bool:
@@ -813,6 +878,24 @@ class FaceProtector:
     def is_available(self) -> bool:
         """Check if face detection models are available."""
         return self.detector.is_available
+    
+    @property
+    def is_initialized(self) -> bool:
+        """Check if models are loaded."""
+        return self.detector._initialized
+    
+    @property
+    def is_loading(self) -> bool:
+        """Check if models are currently loading."""
+        return self.detector.is_loading
+    
+    def start_loading(self) -> None:
+        """Start loading models in background thread."""
+        self.detector.start_loading()
+    
+    def await_ready(self, timeout: float = 60.0) -> bool:
+        """Wait for models to be ready."""
+        return self.detector.await_ready(timeout=timeout)
     
     def warm_up(self) -> bool:
         """Pre-warm models."""

@@ -11,11 +11,85 @@ Models required in models_dir/rapidocr/:
 """
 
 import logging
+import threading
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Union
+from typing import List, Optional, Tuple, Union
 import numpy as np
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class OCRBlock:
+    """
+    A single text block from OCR with coordinates.
+    
+    Represents one detected text region with its bounding box,
+    enabling mapping of PHI spans back to image coordinates for redaction.
+    """
+    text: str
+    bbox: List[List[float]]  # [[x1,y1], [x2,y2], [x3,y3], [x4,y4]] quadrilateral
+    confidence: float
+    
+    @property
+    def bounding_rect(self) -> Tuple[int, int, int, int]:
+        """
+        Convert quadrilateral to axis-aligned rectangle.
+        
+        Returns:
+            (x1, y1, x2, y2) where (x1,y1) is top-left and (x2,y2) is bottom-right
+        """
+        xs = [p[0] for p in self.bbox]
+        ys = [p[1] for p in self.bbox]
+        return (int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys)))
+
+
+@dataclass
+class OCRResult:
+    """
+    Complete OCR result with text-to-coordinate mapping.
+    
+    Contains the full extracted text, individual blocks with coordinates,
+    and an offset map that links character positions in full_text back to
+    their source blocks. This enables mapping PHI spans to image regions.
+    
+    Offset map format: List of (start_char, end_char, block_index) tuples.
+    
+    Example:
+        Block 0: "SAMPLE"        chars 0-5
+        Block 1: "ANDREW JASON"  chars 7-18   (char 6 is newline)
+        Block 2: "01/07/1973"    chars 20-29  (char 19 is newline)
+        
+        offset_map = [(0, 6, 0), (7, 19, 1), (20, 30, 2)]
+        
+        When PHI detection finds "01/07/1973" at chars 20-30, we look up 
+        offset_map and find it maps to block_idx=2, which has bounding box.
+    """
+    full_text: str
+    blocks: List[OCRBlock]
+    offset_map: List[Tuple[int, int, int]]  # (start_char, end_char, block_index)
+    confidence: float
+    
+    def get_blocks_for_span(self, start: int, end: int) -> List[OCRBlock]:
+        """
+        Find all OCR blocks that overlap with a character span.
+        
+        Used to map a PHI detection span back to image regions for redaction.
+        
+        Args:
+            start: Start character position in full_text
+            end: End character position in full_text
+            
+        Returns:
+            List of OCRBlocks whose text overlaps the given span
+        """
+        overlapping = []
+        for (block_start, block_end, block_idx) in self.offset_map:
+            # Check if span overlaps this block's character range
+            if start < block_end and end > block_start:
+                overlapping.append(self.blocks[block_idx])
+        return overlapping
 
 
 class OCREngine:
@@ -31,6 +105,10 @@ class OCREngine:
         
     Pre-warming (call after unlock):
         engine.warm_up()
+        
+    Lazy loading (for non-blocking startup):
+        engine.start_loading()  # Starts background thread
+        engine.await_ready(timeout=30)  # Blocks until ready
     """
     
     def __init__(self, models_dir: Path):
@@ -44,6 +122,10 @@ class OCREngine:
         self.rapidocr_dir = models_dir / "rapidocr"
         self._ocr = None  # Lazy load
         self._initialized = False
+        self._loading = False
+        self._ready_event = threading.Event()
+        self._load_error: Optional[Exception] = None
+        self._lock = threading.Lock()
         
     @property
     def is_available(self) -> bool:
@@ -55,6 +137,64 @@ class OCREngine:
     def is_initialized(self) -> bool:
         """Check if OCR engine has been loaded."""
         return self._initialized
+    
+    @property
+    def is_loading(self) -> bool:
+        """Check if OCR engine is currently loading."""
+        return self._loading and not self._initialized
+    
+    def start_loading(self) -> None:
+        """
+        Start loading models in background thread.
+        
+        Non-blocking. Use await_ready() to wait for completion.
+        """
+        with self._lock:
+            if self._initialized or self._loading:
+                return
+            self._loading = True
+        
+        thread = threading.Thread(target=self._background_load, daemon=True)
+        thread.start()
+    
+    def _background_load(self) -> None:
+        """Background thread for model loading."""
+        try:
+            self._ensure_initialized()
+            # Also warm up to reduce first-call latency
+            self.warm_up()
+        except Exception as e:
+            self._load_error = e
+            logger.error(f"Background OCR loading failed: {e}")
+        finally:
+            self._ready_event.set()
+    
+    def await_ready(self, timeout: float = 60.0) -> bool:
+        """
+        Wait for models to be ready.
+        
+        Args:
+            timeout: Maximum seconds to wait
+            
+        Returns:
+            True if ready, False if timeout
+            
+        Raises:
+            Exception if loading failed
+        """
+        if self._initialized:
+            return True
+        
+        # Start loading if not already started
+        if not self._loading:
+            self.start_loading()
+        
+        ready = self._ready_event.wait(timeout=timeout)
+        
+        if self._load_error:
+            raise self._load_error
+        
+        return ready
     
     def _ensure_initialized(self) -> None:
         """Lazy-load RapidOCR on first use."""
@@ -206,3 +346,83 @@ class OCREngine:
         avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
         
         return text, avg_confidence
+    
+    def extract_with_coordinates(
+        self,
+        image: Union[str, Path, "np.ndarray", "Image.Image"],
+    ) -> OCRResult:
+        """
+        Extract text with bounding box coordinates.
+        
+        Returns OCRResult with full_text, blocks, and offset_map for
+        mapping PHI spans back to image coordinates for visual redaction.
+        
+        Args:
+            image: Can be:
+                - Path to image file (str or Path)
+                - numpy array (H, W, C) in RGB or BGR
+                - PIL Image
+                
+        Returns:
+            OCRResult with full text, blocks with coordinates, and offset map.
+            
+        Raises:
+            FileNotFoundError: If models not available
+            ImportError: If rapidocr-onnxruntime not installed
+        """
+        self._ensure_initialized()
+        
+        if isinstance(image, Path):
+            image = str(image)
+        
+        result, _ = self._ocr(image)
+        
+        if not result:
+            return OCRResult(
+                full_text="",
+                blocks=[],
+                offset_map=[],
+                confidence=0.0,
+            )
+        
+        # Sort by reading order (top-to-bottom, left-to-right)
+        def sort_key(item):
+            bbox = item[0]
+            y_top = min(p[1] for p in bbox)
+            x_left = min(p[0] for p in bbox)
+            # Group into approximate lines (within 20px = same line)
+            line_group = int(y_top / 20)
+            return (line_group, x_left)
+        
+        result.sort(key=sort_key)
+        
+        # Build blocks and offset map
+        blocks = []
+        offset_map = []
+        text_parts = []
+        current_offset = 0
+        confidences = []
+        
+        for i, (bbox, text, conf) in enumerate(result):
+            blocks.append(OCRBlock(
+                text=text,
+                bbox=bbox,
+                confidence=conf,
+            ))
+            
+            start = current_offset
+            end = current_offset + len(text)
+            offset_map.append((start, end, i))
+            
+            text_parts.append(text)
+            current_offset = end + 1  # +1 for newline separator
+            confidences.append(conf)
+        
+        avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
+        
+        return OCRResult(
+            full_text="\n".join(text_parts),
+            blocks=blocks,
+            offset_map=offset_map,
+            confidence=avg_confidence,
+        )

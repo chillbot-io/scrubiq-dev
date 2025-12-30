@@ -70,6 +70,8 @@ export interface FileInfo {
   size: number;
   pages?: number;
   phiCount: number;
+  jobId?: string;  // For downloading redacted image
+  hasRedactedImage?: boolean;
 }
 
 export interface Message {
@@ -380,7 +382,7 @@ export interface UploadResponse {
 export interface UploadStatusResponse {
   job_id: string;
   filename: string;
-  status: 'uploading' | 'queued' | 'extracting' | 'ocr' | 'detecting' | 'complete' | 'failed';
+  status: 'uploading' | 'queued' | 'loading_models' | 'processing' | 'extracting' | 'ocr' | 'detecting' | 'complete' | 'failed';
   progress: number;
   pages_total: number | null;
   pages_processed: number | null;
@@ -396,6 +398,7 @@ export interface UploadResultResponse {
   pages: number;
   processing_time_ms: number;
   ocr_confidence: number | null;
+  has_redacted_image: boolean;
 }
 
 /**
@@ -439,6 +442,14 @@ export async function getUploadStatus(jobId: string): Promise<UploadStatusRespon
  */
 export async function getUploadResult(jobId: string): Promise<UploadResultResponse> {
   return request(`/uploads/${jobId}/result`);
+}
+
+/**
+ * Get URL for downloading redacted image.
+ * Only available when upload result has_redacted_image is true.
+ */
+export function getRedactedImageUrl(jobId: string): string {
+  return `${API_BASE}/uploads/${jobId}/image`;
 }
 
 /**

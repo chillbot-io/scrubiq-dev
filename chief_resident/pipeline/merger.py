@@ -5,6 +5,103 @@ from typing import List, Dict
 from ..types import Span
 
 
+def snap_to_word_boundaries(spans: List[Span], text: str) -> List[Span]:
+    """
+    Snap span boundaries to word edges to prevent partial word tokenization.
+    
+    Fixes issues like:
+    - "[PHYS_1]YES" → "EYES" should be fully captured or not at all
+    - "r[NAME_4]" → end of "our" shouldn't be tokenized
+    - "5D[NAME_3]23" → partial document ID
+    
+    Algorithm:
+    - If span starts mid-word, expand left to word start
+    - If span ends mid-word, expand right to word end
+    - Word boundaries: whitespace, punctuation, or string edges
+    
+    Args:
+        spans: Spans to adjust (will be mutated)
+        text: Original text for boundary detection
+        
+    Returns:
+        Adjusted spans
+    """
+    import re
+    
+    # Characters that constitute word boundaries
+    WORD_BOUNDARY = re.compile(r'[\s\-\.,;:!?\(\)\[\]{}"\'/\\|<>]')
+    
+    def is_word_char(c: str) -> bool:
+        """Check if character is part of a word (not a boundary)."""
+        return bool(c) and not WORD_BOUNDARY.match(c)
+    
+    def find_word_start(pos: int) -> int:
+        """Find the start of the word containing position."""
+        while pos > 0 and is_word_char(text[pos - 1]):
+            pos -= 1
+        return pos
+    
+    def find_word_end(pos: int) -> int:
+        """Find the end of the word containing position."""
+        while pos < len(text) and is_word_char(text[pos]):
+            pos += 1
+        return pos
+    
+    adjusted = []
+    for span in spans:
+        new_start = span.start
+        new_end = span.end
+        
+        # Safety: skip invalid spans
+        if span.start < 0 or span.end > len(text) or span.start >= span.end:
+            adjusted.append(span)
+            continue
+        
+        # Check if we're starting mid-word
+        # Need: char before exists, is word char, AND current char is word char
+        if (span.start > 0 and 
+            span.start < len(text) and 
+            is_word_char(text[span.start - 1]) and 
+            is_word_char(text[span.start])):
+            # We're in the middle of a word - expand to word start
+            new_start = find_word_start(span.start)
+        
+        # Check if we're ending mid-word  
+        # Need: char at end exists, is word char, AND char before end is word char
+        if (span.end > 0 and 
+            span.end < len(text) and 
+            is_word_char(text[span.end]) and 
+            is_word_char(text[span.end - 1])):
+            # We're in the middle of a word - expand to word end
+            new_end = find_word_end(span.end)
+        
+        # Only adjust if boundaries changed and the expansion is reasonable
+        # Don't expand more than 10 characters in either direction (prevents runaway)
+        if new_start != span.start or new_end != span.end:
+            start_delta = span.start - new_start
+            end_delta = new_end - span.end
+            
+            if start_delta <= 10 and end_delta <= 10:
+                # Create new span with adjusted boundaries
+                new_text = text[new_start:new_end]
+                adjusted.append(Span(
+                    start=new_start,
+                    end=new_end,
+                    text=new_text,
+                    entity_type=span.entity_type,
+                    confidence=span.confidence * 0.95,  # Slight confidence reduction for adjusted spans
+                    detector=span.detector,
+                    tier=span.tier,
+                ))
+            else:
+                # Expansion too large - likely a bad detection, keep original
+                adjusted.append(span)
+        else:
+            adjusted.append(span)
+    
+    return adjusted
+
+
 # Type normalization map - different detectors emit different labels
 # Sources: i2b2 2014, AI4Privacy, Stanford PHI-BERT, custom PII-BERT
 TYPE_NORMALIZE: Dict[str, str] = {
@@ -380,7 +477,7 @@ def normalize_name_types(spans: List[Span], text: str) -> List[Span]:
     return spans
 
 
-def merge_spans(spans: List[Span], min_confidence: float = 0.50) -> List[Span]:
+def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = None) -> List[Span]:
     """
     Merge overlapping spans using authority ranking.
     
@@ -392,14 +489,16 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50) -> List[Span]:
     1. Normalize entity types (MUTATES INPUT)
     2. Filter low confidence
     3. Filter context-only types
-    4. Exact dedup (same position + type → keep highest tier)
-    5. Sort by authority (tier desc, confidence desc, length desc)
-    6. Greedy select non-overlapping (O(n log n) using sorted endpoints)
-    7. Sort output by position
+    4. Snap to word boundaries (if text provided)
+    5. Exact dedup (same position + type → keep highest tier)
+    6. Sort by authority (tier desc, confidence desc, length desc)
+    7. Greedy select non-overlapping (O(n log n) using sorted endpoints)
+    8. Sort output by position
     
     Args:
         spans: Raw spans from detectors (will be mutated)
         min_confidence: Minimum confidence threshold
+        text: Original text (optional, enables word boundary snapping)
     
     Returns:
         Non-overlapping spans sorted by position
@@ -424,6 +523,10 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50) -> List[Span]:
 
     if not spans:
         return []
+
+    # Step 4: Snap to word boundaries (prevents partial word tokenization)
+    if text:
+        spans = snap_to_word_boundaries(spans, text)
 
     # Step 4: Exact dedup - group by (start, end, type)
     groups: Dict[tuple, List[Span]] = {}

@@ -388,15 +388,11 @@ class ChiefResident:
             self._audit = AuditLog(self._db, self._session_id)
             self._conversations = ConversationStore(self._db)
             
-            # Restore last conversation context for token persistence
-            # This ensures tokens survive lock/unlock cycles
+            # Don't auto-load previous conversation
+            # Each new chat session starts fresh with token numbering from _1
+            # Users can explicitly select an old conversation from the sidebar
             self._current_conversation_id = None
             self._store = None
-            existing_convs = self._conversations.list(limit=1)
-            if existing_convs:
-                self._current_conversation_id = existing_convs[0].id
-                self._store = TokenStore(self._db, self._keys, existing_convs[0].id)
-                logger.debug(f"Restored conversation context: {existing_convs[0].id}")
 
             if self.config.gateway_url:
                 self._gateway = GatewayClient(
@@ -597,8 +593,8 @@ class ChiefResident:
         # 2. Detect
         raw_spans = self._detectors.detect(normalized)
 
-        # 3. Merge
-        merged = merge_spans(raw_spans, self.config.min_confidence)
+        # 3. Merge (with word boundary snapping)
+        merged = merge_spans(raw_spans, self.config.min_confidence, text=normalized)
         
         # 3b. Normalize name types based on context
         # Downgrades NAME_PROVIDER/NAME_PATIENT to NAME without evidence
@@ -1283,6 +1279,34 @@ class ChiefResident:
             return None
         
         return self._file_processor.get_job_result(job_id)
+
+    def get_redacted_image(self, job_id: str) -> Optional[tuple]:
+        """
+        Get redacted image for download.
+        
+        Args:
+            job_id: Job ID from process_file_async
+            
+        Returns:
+            Tuple of (image_bytes, filename, content_type) or None if not available
+        """
+        self._require_unlock()
+        
+        if not self._file_processor or not self._file_processor.image_store:
+            return None
+        
+        from .storage import ImageFileType
+        
+        image_store = self._file_processor.image_store
+        
+        # Try redacted image first, then redacted PDF (for multi-page)
+        for file_type in [ImageFileType.REDACTED, ImageFileType.REDACTED_PDF]:
+            result = image_store.retrieve(job_id, file_type)
+            if result:
+                image_bytes, info = result
+                return (image_bytes, info.original_filename, info.content_type)
+        
+        return None
 
     def list_upload_jobs(
         self,

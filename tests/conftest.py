@@ -674,9 +674,25 @@ def span_iou(span1_start: int, span1_end: int, span2_start: int, span2_end: int)
     return intersection / union if union > 0 else 0.0
 
 
+def span_contains(outer_start: int, outer_end: int, inner_start: int, inner_end: int) -> bool:
+    """Check if outer span fully contains inner span."""
+    return outer_start <= inner_start and outer_end >= inner_end
+
+
+# Types where containment matching should be allowed
+# (detected span fully contains expected = still a match)
+CONTAINMENT_MATCH_TYPES = frozenset([
+    "ADDRESS", "STREET", "STREET_ADDRESS", "CITY", "STATE", "ZIP", "ZIP_CODE",
+    "LOCATION", "GEOGRAPHIC",
+])
+
+
 def calculate_metrics(detected: list, expected: list, text: str, iou_threshold: float = 0.5) -> dict:
     """
     Calculate precision, recall, F1 for a single sample using IoU-based matching.
+    
+    For ADDRESS types, also allows containment matching (detected fully contains expected).
+    This handles cases where detector finds full address but ground truth is split.
     
     Args:
         detected: List of detected spans (with start, end, entity_type)
@@ -710,6 +726,7 @@ def calculate_metrics(detected: list, expected: list, text: str, iou_threshold: 
                 expected_span.start, expected_span.end
             )
             
+            # Standard IoU matching
             if iou >= iou_threshold and iou > best_iou:
                 best_iou = iou
                 best_match_idx = e_idx
@@ -717,6 +734,16 @@ def calculate_metrics(detected: list, expected: list, text: str, iou_threshold: 
                     detected_span.entity_type, 
                     expected_span.entity_type
                 )
+            
+            # Containment matching for geographic types
+            # If detected span fully contains expected span and types compatible
+            elif (iou > 0 and best_match_idx is None and
+                  expected_span.entity_type in CONTAINMENT_MATCH_TYPES and
+                  types_compatible(detected_span.entity_type, expected_span.entity_type) and
+                  span_contains(detected_span.start, detected_span.end,
+                               expected_span.start, expected_span.end)):
+                best_match_idx = e_idx
+                best_type_match = True
         
         if best_match_idx is not None:
             matched_expected.add(best_match_idx)

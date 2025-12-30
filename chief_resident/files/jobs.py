@@ -23,6 +23,7 @@ class JobStatus(str, Enum):
     """File processing job status."""
     UPLOADING = "uploading"      # File being received
     QUEUED = "queued"            # Waiting to process
+    LOADING_MODELS = "loading_models"  # Waiting for models to initialize
     PROCESSING = "processing"    # Metadata stripping, face detection
     EXTRACTING = "extracting"    # Text extraction in progress
     OCR = "ocr"                  # OCR in progress (if needed)
@@ -63,6 +64,9 @@ class FileJob:
     spans: Optional[List["Span"]] = None
     phi_count: Optional[int] = None
     
+    # Image redaction
+    has_redacted_image: bool = False  # True if redacted image available for download
+    
     # Metadata
     created_at: datetime = field(default_factory=datetime.utcnow)
     updated_at: datetime = field(default_factory=datetime.utcnow)
@@ -93,6 +97,7 @@ class FileJob:
         spans: List["Span"],
         processing_time_ms: float,
         ocr_confidence: float = None,
+        has_redacted_image: bool = False,
     ) -> None:
         """Mark job as complete with results."""
         self.status = JobStatus.COMPLETE
@@ -103,6 +108,7 @@ class FileJob:
         self.phi_count = len(spans)
         self.processing_time_ms = processing_time_ms
         self.ocr_confidence = ocr_confidence
+        self.has_redacted_image = has_redacted_image
         self.updated_at = datetime.utcnow()
     
     def to_dict(self) -> dict:
@@ -119,6 +125,7 @@ class FileJob:
             "error": self.error,
             "phi_count": self.phi_count,
             "processing_time_ms": self.processing_time_ms,
+            "has_redacted_image": self.has_redacted_image,
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat(),
             "conversation_id": self.conversation_id,
@@ -148,6 +155,7 @@ class FileJob:
             "pages": self.pages_total or 1,
             "processing_time_ms": self.processing_time_ms,
             "ocr_confidence": self.ocr_confidence,
+            "has_redacted_image": self.has_redacted_image,
         }
 
 
@@ -264,6 +272,7 @@ class JobManager:
         spans: List["Span"],
         processing_time_ms: float,
         ocr_confidence: float = None,
+        has_redacted_image: bool = False,
     ) -> Optional[FileJob]:
         """
         Mark job as complete with results.
@@ -275,6 +284,7 @@ class JobManager:
             spans: Detected PHI spans
             processing_time_ms: Processing time
             ocr_confidence: Average OCR confidence (if OCR was used)
+            has_redacted_image: Whether a redacted image is available for download
             
         Returns:
             Completed job, or None if not found
@@ -290,11 +300,13 @@ class JobManager:
                 spans=spans,
                 processing_time_ms=processing_time_ms,
                 ocr_confidence=ocr_confidence,
+                has_redacted_image=has_redacted_image,
             )
             
             logger.info(
                 f"Job {job_id} complete: {job.phi_count} PHI entities, "
                 f"{processing_time_ms:.0f}ms"
+                f"{', has redacted image' if has_redacted_image else ''}"
             )
             return job
     

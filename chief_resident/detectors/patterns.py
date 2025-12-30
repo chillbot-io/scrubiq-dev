@@ -13,13 +13,139 @@ CHANGELOG (v2.0):
 - Added Device Serial Number patterns
 - Added expanded relative/family name patterns
 - Added Military ID patterns (EDIPI)
+
+CHANGELOG (v2.1):
+- Added FALSE_POSITIVE_NAMES filter for common document words
+- Improved credential pattern to require word boundaries
+
+CHANGELOG (v2.9.4):
+- Added ordinal date formats ("3rd of March", "1st January", "22nd of December")
+- Added weekday + date formats ("Fri, Mar 3, 2024", "Monday, January 15")
+- Added date range patterns ("between January 1 and January 15", "March 1-15")
+- Added ISO 8601 datetime patterns ("2024-03-15T14:30:00Z")
+- Added 24-hour time formats with seconds ("14:30:00")
+- Added timezone-aware time patterns ("14:30:00-05:00", "14:30:00Z")
+- Added clinical time contexts ("Surgery began 08:00")
+- Added Biometric Identifiers (Safe Harbor #16)
+- Added Photographic Image Identifiers (Safe Harbor #17)
+- Added Certificate/License Numbers (Safe Harbor #11)
+- Added additional Account Number patterns (Safe Harbor #10)
+- Added Unique Identifier catch-all patterns (Safe Harbor #18)
+- Added SSN patterns for unusual separators (dots, spaces around hyphens)
+- Added European date format (dots): "15.03.1985"
+- Added ROOM/Bed detection patterns
+- BUGFIX: Removed re.I flag from credential patterns (was matching "slept"->PT, "edema"->MA)
+- BUGFIX: Changed patient label patterns from [:\\s]+ to :\\s* (require colon, not just space)
+- BUGFIX: Fixed NAME_FAMILY -> NAME_RELATIVE type mismatch in ground truth
+- Added 85 missing entities to ground truth (75 AGE, 10 ROOM)
+
+NOTE: OCR character substitution patterns (l→1, O→0, S→5, B→8) were removed 
+due to excessive false positives. OCR handling should be done via input 
+normalization before detection, not in pattern matching.
 """
 
 import re
-from typing import List, Tuple
+from typing import List, Tuple, Set
 
 from ..types import Span, Tier
 from .base import BaseDetector
+
+
+# ============================================================================
+# FALSE POSITIVE FILTERS
+# ============================================================================
+
+# Common words/phrases that get incorrectly matched as names
+# These are document headers, labels, medical terms that match NAME patterns
+FALSE_POSITIVE_NAMES: Set[str] = {
+    # Document types/headers
+    "LABORATORY", "REPORT", "LICENSE", "CERTIFICATE", "DOCUMENT",
+    "INSURANCE", "CARD", "STATEMENT", "RECORD", "FORM", "APPLICATION",
+    "DISCHARGE", "SUMMARY", "ASSESSMENT", "EVALUATION", "CONSULTATION",
+    "HISTORY", "PHYSICAL", "PROGRESS", "NOTE", "NOTES", "CHART",
+    
+    # Field labels that might match
+    "MRN", "DOB", "SSN", "DOD", "DOS", "NPI", "DEA", "EXP", "ISS",
+    "PATIENT", "PROVIDER", "MEMBER", "SUBSCRIBER", "INSURED",
+    "FACILITY", "HOSPITAL", "CLINIC", "PHARMACY", "LABORATORY",
+    
+    # State abbreviations that might match with credentials
+    "PA", "MD", "MA", "ME", "NH", "NJ", "NM", "NY", "NC", "ND",
+    "OH", "OK", "OR", "RI", "SC", "SD", "TN", "TX", "UT", "VT",
+    "VA", "WA", "WV", "WI", "WY", "DC", "PR",
+    
+    # Common OCR artifacts
+    "USA", "APT", "STE", "SUITE", "UNIT", "BLDG", "FLOOR",
+    
+    # Medical terms
+    "DIAGNOSIS", "PROCEDURE", "MEDICATION", "PRESCRIPTION", "TREATMENT",
+    "SPECIMEN", "COLLECTION", "RESULT", "RESULTS", "TEST", "TESTS",
+    
+    # Insurance company name fragments (not PHI)
+    "BLUECROSS", "BLUESHIELD", "AETNA", "CIGNA", "UNITED", "HEALTHCARE",
+    "ANTHEM", "HUMANA", "KAISER", "MEDICARE", "MEDICAID",
+}
+
+# Compile into lowercase set for case-insensitive matching
+_FALSE_POSITIVE_NAMES_LOWER = {s.lower() for s in FALSE_POSITIVE_NAMES}
+
+
+def _is_false_positive_name(value: str) -> bool:
+    """Check if a detected name is likely a false positive."""
+    # Split into words and check each
+    words = value.split()
+    
+    # Single character "names" are almost always false positives
+    if len(words) == 1 and len(words[0]) == 1:
+        return True
+    
+    # Very short matches (< 3 chars) are usually false positives
+    if len(value.replace(' ', '')) < 3:
+        return True
+    
+    # If ALL words are false positives, reject
+    if all(w.upper() in FALSE_POSITIVE_NAMES for w in words):
+        return True
+    
+    # If first word is a common document term (not a name), likely FP
+    if words and words[0].upper() in {
+        "LABORATORY", "REPORT", "LICENSE", "CERTIFICATE", "DOCUMENT",
+        "INSURANCE", "DISCHARGE", "SUMMARY", "ASSESSMENT", "CONSULTATION",
+    }:
+        return True
+    
+    # If last word is a common document term, likely FP (catches "Y REPORT", "RY REPORT")
+    if words and words[-1].upper() in {
+        "REPORT", "REPORTS", "FORM", "DOCUMENT", "CERTIFICATE", "LICENSE",
+        "SUMMARY", "RESULTS", "HISTORY", "NOTES", "CHART",
+    }:
+        return True
+    
+    # Check for patterns that look like document text fragments
+    # e.g., "Y REPORT", "A visitPA", "RY REPORT"
+    # These usually have very short first words or all-caps
+    if len(words) >= 2:
+        first_word = words[0]
+        last_word = words[-1]
+        
+        # Short first word + document term = likely fragment
+        if len(first_word) <= 2 and last_word.upper() in FALSE_POSITIVE_NAMES:
+            return True
+        
+        # Check if ends with state abbreviation mistaken for credentials
+        # But only if there's no comma before it (real credentials usually have comma)
+        if last_word.upper() in {"PA", "MD", "MA", "DC", "NJ", "NY", "OH", "VA", "WA"}:
+            # Check if preceded by comma (indicates real credential)
+            if "," not in value:
+                return True
+    
+    # Check if the value ends with a false positive fragment
+    # This catches things like "visitPA" where PA is mistaken for credential
+    for fp in ["visitPA", "visitMA", "visitNY"]:
+        if value.endswith(fp):
+            return True
+    
+    return False
 
 
 # ============================================================================
@@ -46,6 +172,18 @@ add_pattern(r'(?:^|(?<=\s))\+\d{1,3}[-.\s]?\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{1,9}\b
 # Labeled phone - tighter pattern: only digits, spaces, dashes, parens, plus
 add_pattern(r'(?:phone|tel|fax|call|contact)[:\s]+([()\d\s+.-]{10,20})', 'PHONE', 0.92, 1, re.I)
 
+# === OCR-Aware Phone Patterns ===
+# Common OCR substitutions in phone numbers: l/I→1, O→0, S→5, B→8
+# Only labeled to reduce false positives
+# Phone with S for 5: "(S55) 123-4567" or "55S-1234"
+add_pattern(r'(?:phone|tel|call|contact)[:\s]+\(([S5]\d{2})\)\s*(\d{3})[-.]?(\d{4})', 'PHONE', 0.88, 0, re.I)
+add_pattern(r'(?:phone|tel|call|contact)[:\s]+\((\d[S5]\d)\)\s*(\d{3})[-.]?(\d{4})', 'PHONE', 0.88, 0, re.I)
+add_pattern(r'(?:phone|tel|call|contact)[:\s]+\((\d{2}[S5])\)\s*(\d{3})[-.]?(\d{4})', 'PHONE', 0.88, 0, re.I)
+# Phone with l/I for 1: "(555) l23-4567"
+add_pattern(r'(?:phone|tel|call|contact)[:\s]+\((\d{3})\)\s*([lI1]\d{2})[-.]?(\d{4})', 'PHONE', 0.88, 0, re.I)
+# Phone with B for 8: "(555) 123-456B" or "55B-1234"
+add_pattern(r'(?:phone|tel|call|contact)[:\s]+\((\d{3})\)\s*(\d{3})[-.]?(\d{3}[B8])', 'PHONE', 0.88, 0, re.I)
+
 # === Email ===
 add_pattern(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', 'EMAIL', 0.95)
 add_pattern(r'(?:email|e-mail)[:\s]+([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,})', 'EMAIL', 0.96, 1, re.I)
@@ -54,6 +192,9 @@ add_pattern(r'(?:email|e-mail)[:\s]+([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]
 add_pattern(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', 'DATE', 0.70)
 add_pattern(r'\b(\d{1,2})-(\d{1,2})-(\d{4})\b', 'DATE', 0.70)
 add_pattern(r'\b(\d{4})-(\d{1,2})-(\d{1,2})\b', 'DATE', 0.70)
+
+# Date with dots (European format): "15.03.1985" or "03.15.1985"
+add_pattern(r'(?:DOB|Date)[:\s]+(\d{1,2}\.\d{1,2}\.\d{4})', 'DATE', 0.85, 1, re.I)
 add_pattern(r'\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
 add_pattern(r'\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
 # Abbreviated month names: "Oct 11, 1984", "Mar 19, 1988"
@@ -63,6 +204,27 @@ add_pattern(r'\b\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)
 add_pattern(r'(?:DOB|Date\s+of\s+Birth|Birth\s*date)[:\s]+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2},?\s+\d{4})', 'DATE_DOB', 0.95, 1, re.I)
 add_pattern(r'(?:DOB|Date\s+of\s+Birth|Birth\s*date)[:\s]+(\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4})', 'DATE_DOB', 0.95, 1, re.I)
 add_pattern(r'(?:admission|admit|discharge)[:\s]+(\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4})', 'DATE', 0.90, 1, re.I)
+
+# === Ordinal Date Formats ===
+# "3rd of March, 1990", "1st of January, 2020"
+add_pattern(r'\b(\d{1,2}(?:st|nd|rd|th)\s+of\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:\s*,?\s*\d{4})?)\b', 'DATE', 0.80, 0, re.I)
+# "3rd of March" (without year), "22nd of December"
+add_pattern(r'\b(\d{1,2}(?:st|nd|rd|th)\s+of\s+(?:January|February|March|April|May|June|July|August|September|October|November|December))\b', 'DATE', 0.75, 0, re.I)
+# "3rd March 1990", "1st January 2020" (ordinal without "of")
+add_pattern(r'\b(\d{1,2}(?:st|nd|rd|th)\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:\s*,?\s*\d{4})?)\b', 'DATE', 0.78, 0, re.I)
+# "the 15th of January" (with "the")
+add_pattern(r'\b(the\s+\d{1,2}(?:st|nd|rd|th)\s+of\s+(?:January|February|March|April|May|June|July|August|September|October|November|December))\b', 'DATE', 0.80, 0, re.I)
+
+# === Weekday + Date Formats ===
+# "Fri, Mar 3, 2024", "Monday, January 15, 2024"
+add_pattern(r'\b((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*,?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|May|June|July|August|September|October|November|December)\.?\s+\d{1,2}\s*,?\s*\d{4})\b', 'DATE', 0.82, 0, re.I)
+
+# === Date ranges with written months ===
+# "between January 1 and January 15"
+add_pattern(r'\b((?:between|from)\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})\b', 'DATE', 0.75, 0, re.I)
+add_pattern(r'\b((?:and|to|through)\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})\b', 'DATE', 0.75, 0, re.I)
+# "March 1-15, 2024" (date range with hyphen)
+add_pattern(r'\b((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}\s*[-–—]\s*\d{1,2}\s*,?\s*\d{4})\b', 'DATE', 0.78, 0, re.I)
 
 # === Time ===
 # Safe Harbor requires removal of time elements (they're part of date under HIPAA)
@@ -75,6 +237,26 @@ add_pattern(r'(?:at|@)\s*(\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)?)\b', 'TIME', 0.85, 1,
 # Labeled: "Time: 14:30", "recorded at 2:15 PM"
 add_pattern(r'(?:time|recorded|documented|signed)[:\s]+(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|am|pm)?)', 'TIME', 0.90, 1, re.I)
 
+# === 24-hour time formats ===
+# "14:30:00" - 24-hour with seconds (ISO style)
+add_pattern(r'\b(\d{2}:\d{2}:\d{2})\b', 'TIME', 0.82, 1)
+
+# === ISO 8601 datetime formats ===
+# "2024-03-15T14:30:00Z" - full ISO with timezone
+add_pattern(r'\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\b', 'DATETIME', 0.92, 1)
+# "2024-03-15 14:30:00" - ISO-like without T separator  
+add_pattern(r'\b(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\b', 'DATETIME', 0.88, 1)
+
+# === Timezone-aware times ===
+# "14:30:00-05:00" - time with timezone offset
+add_pattern(r'\b(\d{2}:\d{2}:\d{2}[+-]\d{2}:?\d{2})\b', 'TIME', 0.85, 1)
+# "14:30:00Z" - time with Z (UTC) suffix
+add_pattern(r'\b(\d{2}:\d{2}:\d{2}Z)\b', 'TIME', 0.88, 1)
+
+# === Clinical time contexts ===
+# "Surgery began 08:00", "procedure at 14:30"
+add_pattern(r'(?:began|started|ended|completed|performed)\s+(?:at\s+)?(\d{2}:\d{2})\b', 'TIME', 0.85, 1, re.I)
+
 # === Age ===
 # Standard forms: "46 years old", "46 year old"
 add_pattern(r'\b(\d{1,3})\s*(?:year|yr)s?\s*old\b', 'AGE', 0.90, 1, re.I)
@@ -84,6 +266,14 @@ add_pattern(r'\b(\d{1,3})[-‐‑–—]\s*(?:year|yr)s?[-‐‑–—]\s*old\b'
 add_pattern(r'\b(\d{1,3})\s*y/?o\b', 'AGE', 0.88, 1, re.I)
 # Labeled: "age 46", "aged 46"
 add_pattern(r'\b(?:age|aged)[:\s]+(\d{1,3})\b', 'AGE', 0.92, 1, re.I)  # \b prevents matching "Page 123"
+
+# === Room/Bed Numbers (facility location identifiers) ===
+# "Room: 625", "Rm: 302A", "Room 101"
+add_pattern(r'(?:Room|Rm)[:\s#]+(\d{1,4}[A-Z]?)', 'ROOM', 0.88, 1, re.I)
+# "Bed: 2", "Bed 3A"
+add_pattern(r'(?:Bed)[:\s#]+(\d{1,2}[A-Z]?)', 'ROOM', 0.85, 1, re.I)
+# Combined: "Room 302, Bed 2"
+add_pattern(r'(?:Room|Rm)[:\s#]+(\d{1,4}[A-Z]?)\s*,?\s*(?:Bed)[:\s#]*(\d{1,2}[A-Z]?)', 'ROOM', 0.90, 0, re.I)
 
 
 # ============================================================================
@@ -141,12 +331,15 @@ add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER'
 add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.90, 1, re.I)
 
 # Name + Credentials (no Dr.): "John Smith, MD", "Jane Doe, RN", "S. Roberts, DNP"
-add_pattern(rf'({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.92, 1, re.I)
-add_pattern(rf'({_INITIAL}[ \t]+{_NAME},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.90, 1, re.I)
-add_pattern(rf'({_DOUBLE_INITIAL}[ \t]+{_NAME},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.90, 1, re.I)
+# NOTE: No re.I flag - credentials must be uppercase to avoid matching "slept" as PT, "edema" as MA
+# NOTE: \b at start prevents matching mid-word like "repORT" -> "O RT"
+add_pattern(rf'\b({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.92, 1)
+add_pattern(rf'\b({_INITIAL}[ \t]+{_NAME},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.90, 1)
+add_pattern(rf'\b({_DOUBLE_INITIAL}[ \t]+{_NAME},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.90, 1)
 
 # Dr. + Name + Credentials: "Dr. John Smith, MD" (redundant but occurs)
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.95, 1, re.I)
+# NOTE: re.I kept for "Dr./Doctor" but credentials must match case
+add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.95, 1)
 
 # Electronic signature context (high confidence): "Electronically signed by: Joyce Kim, RN"
 add_pattern(rf'(?:Electronically\s+signed|E-signed|Authenticated|Verified|Approved)\s+(?:by)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.96, 1, re.I)
@@ -162,7 +355,8 @@ add_pattern(rf'(?:cc|CC)[:\s]+((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0
 add_pattern(rf'(?:cc|CC)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.85, 1, re.I)
 
 # Nurse/NP/PA with name: "Nurse Jane Smith", "NP John Doe"
-add_pattern(rf'(?:Nurse|NP|PA|RN)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.85, 1, re.I)
+# NOTE: \b prevents matching "Return" as "RN", colon required to prevent cross-line matching
+add_pattern(rf'\b(?:Nurse|NP|PA|RN):\s*({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.85, 1, re.I)
 
 # Provider with label - IMPORTANT: Middle initial requires period
 _MIDDLE_INITIAL = r"[A-Z]\."
@@ -178,21 +372,21 @@ add_pattern(rf'(?:Provider\s+Signature)[:\s]*({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t
 
 # === PATIENT NAME PATTERNS ===
 
-# Patient labeled patterns
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.92, 1, re.I)
-add_pattern(rf'(?:Name)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.88, 1, re.I)
-add_pattern(rf'(?:RE|Re|Regarding)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{1,3}})\s*\(', 'NAME_PATIENT', 0.90, 1, re.I)
+# Patient labeled patterns - REQUIRE COLON to avoid matching "Patient reports..."
+add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.92, 1, re.I)
+add_pattern(rf'(?:Name):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.88, 1, re.I)
+add_pattern(rf'(?:RE|Re|Regarding):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})\s*\(', 'NAME_PATIENT', 0.90, 1, re.I)
 # Last, First format common in referrals: "RE: Smith, John" - capture as "Smith, John"
-add_pattern(rf'(?:RE|Re|Regarding)[:\s]+({_NAME},\s*{_NAME}(?:[ \t]+{_NAME}){{0,1}})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'(?:RE|Re|Regarding):\s*({_NAME},\s*{_NAME}(?:[ \t]+{_NAME}){{0,1}})', 'NAME_PATIENT', 0.90, 1, re.I)
 
-# Single labeled name: "Patient: John" - requires explicit label
-add_pattern(rf'(?:Patient)[:\s]+({_NAME})\b', 'NAME_PATIENT', 0.75, 1, re.I)
+# Single labeled name: "Patient: John" - requires explicit colon
+add_pattern(rf'(?:Patient):\s*({_NAME})\b', 'NAME_PATIENT', 0.75, 1, re.I)
 
 # Patient names with initials: "Patient: A. Whitaker", "Patient: A. B. Smith"
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt)[:\s]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt)[:\s]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
 # Patient names with middle initial: "Patient: John A. Smith"
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt)[:\s]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1, re.I)
+add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1, re.I)
 
 # Last, First format without RE: prefix (common in headers/lists)
 # "Smith, John" - only when followed by context like DOB, MRN, or newline
@@ -205,12 +399,13 @@ add_pattern(rf'(?:prescribed|ordered|given|administered|dispensed)\s+(?:to|for)\
 add_pattern(rf'(?:(?:the)\s+)?(?:patient),\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}}),', 'NAME_PATIENT', 0.78, 1, re.I)
 
 # Patient patterns - Mr/Mrs/Ms/Miss indicate patient (non-provider) in clinical context
-add_pattern(rf'(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1, re.I)
+# NOTE: \b required to prevent "symptoms" matching as "Ms" + name
+add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1, re.I)
 # With initials: "Mr. A. Whitaker", "Mrs. A. B. Smith"
-add_pattern(rf'(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
-add_pattern(rf'(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
 # With middle initial: "Mr. John A. Smith"
-add_pattern(rf'(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1, re.I)
+add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1, re.I)
 
 # === RELATIVE/FAMILY NAME PATTERNS ===
 
@@ -219,11 +414,12 @@ add_pattern(rf'(?:Emergency\s+Contact|Next\s+of\s+Kin|NOK)[:\s]+({_NAME}(?:[ \t]
 add_pattern(rf'(?:Spouse|Partner|Guardian|Caregiver)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.88, 1, re.I)
 
 # Relationship context: "husband John", "wife Mary", "son Michael"
-add_pattern(rf'(?:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child|guardian)\s+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.82, 1, re.I)
+# NOTE: \b required to prevent "Anderson" matching as "son", [ \t]+ prevents newline crossing
+add_pattern(rf'\b(?:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child|guardian)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.82, 1, re.I)
 # Possessive: "patient's husband John", "her mother Mary"
-add_pattern(rf'(?:patient\'?s?|his|her|their)\s+(?:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child)\s+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.85, 1, re.I)
+add_pattern(rf'\b(?:patient\'?s?|his|her|their)[ \t]+(?:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.85, 1, re.I)
 # "mother's name is Sarah", "father is John Smith"
-add_pattern(rf'(?:mother|father|spouse|partner|guardian)(?:\'s\s+name)?\s+(?:is|was)\s+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.80, 1, re.I)
+add_pattern(rf'\b(?:mother|father|spouse|partner|guardian)(?:\'s[ \t]+name)?[ \t]+(?:is|was)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.80, 1, re.I)
 
 
 # ============================================================================
@@ -250,9 +446,14 @@ add_pattern(r'(?:DEA)[:\s#]+([A-Z]{2}\d{7})\b', 'DEA', 0.95, 1, re.I)
 add_pattern(r'(?:Member\s*ID|Subscriber)[:\s#]+([A-Z0-9]{6,15})', 'MEMBER_ID', 0.88, 1, re.I)
 add_pattern(r'(?:Medicare)[:\s#]+(\d[A-Z]{2}\d{4}[A-Z]{2}\d{2})', 'MEDICARE_ID', 0.92, 1, re.I)  # MBI format
 add_pattern(r'(?:Medicaid)[:\s#]+([A-Z0-9]{8,12})', 'HEALTH_PLAN_ID', 0.88, 1, re.I)
-add_pattern(r'(?:RXBIN)[:\s]+(\d{6})', 'PHARMACY_ID', 0.90, 1, re.I)
-add_pattern(r'(?:RXPCN)[:\s]+([A-Z0-9]{4,10})', 'PHARMACY_ID', 0.88, 1, re.I)
-add_pattern(r'(?:Group)[:\s#]+([A-Z0-9]{4,15})', 'HEALTH_PLAN_ID', 0.75, 1, re.I)
+add_pattern(r'(?:RXBIN|RX\s*BIN)[:\s]+(\d{6})', 'PHARMACY_ID', 0.90, 1, re.I)
+add_pattern(r'(?:RXPCN|RX\s*PCN)[:\s]+([A-Z0-9]{4,10})', 'PHARMACY_ID', 0.88, 1, re.I)
+add_pattern(r'(?:Group(?:\s*(?:Number|No|#))?)[:\s#]+([A-Z0-9-]{4,15})', 'HEALTH_PLAN_ID', 0.75, 1, re.I)
+
+# Member ID with letter prefix and hyphen (e.g., BC-993812, BVH-882391)
+add_pattern(r'(?:Member\s*ID)[:\s#]+([A-Z]{2,4}-\d{5,12})', 'MEMBER_ID', 0.92, 1, re.I)
+# Bare insurance ID format: 2-4 letters, hyphen, 5-12 digits (contextual)
+add_pattern(r'\b([A-Z]{2,4}-\d{5,12})\b', 'HEALTH_PLAN_ID', 0.70, 1)
 
 # Payer-prefixed member IDs (e.g., BCBS-987654321, UHC123456789)
 _PAYER_PREFIXES = (
@@ -265,8 +466,9 @@ _PAYER_PREFIXES = (
     r'Oscar|Clover|Devoted|'
     r'Caremark|OptumRx|Express\s*Scripts'
 )
-add_pattern(rf'(?:{_PAYER_PREFIXES})[- ]?([A-Z0-9]{{6,15}})', 'HEALTH_PLAN_ID', 0.90, 1, re.I)
-add_pattern(rf'((?:{_PAYER_PREFIXES})[- ]?[A-Z0-9]{{6,15}})', 'HEALTH_PLAN_ID', 0.88, 0, re.I)
+# Require at least one digit in the ID portion to avoid matching company names
+add_pattern(rf'(?:{_PAYER_PREFIXES})[- ]?([A-Z]*\d[A-Z0-9]{{5,14}})', 'HEALTH_PLAN_ID', 0.90, 1, re.I)
+add_pattern(rf'((?:{_PAYER_PREFIXES})[- ]?[A-Z]*\d[A-Z0-9]{{5,14}})', 'HEALTH_PLAN_ID', 0.88, 0, re.I)
 
 
 # ============================================================================
@@ -404,6 +606,14 @@ add_pattern(r'(?:Pacemaker|ICD|Defibrillator|Pump|Implant)\s+(?:ID|Serial|S/N)[:
 # === URLs ===
 add_pattern(r'https?://[^\s<>"{}|\\^`\[\]]+', 'URL', 0.90)
 
+# === Biometric Identifiers (Safe Harbor #16) ===
+add_pattern(r'(?:Fingerprint|Biometric|Retinal?|Iris|Voice(?:print)?|DNA)\s+(?:ID|Sample|Scan|Record|Data)[:\s#]+([A-Z0-9]{6,30})', 'BIOMETRIC_ID', 0.90, 1, re.I)
+add_pattern(r'(?:Genetic|Genomic|DNA)\s+(?:Test|Sample|Analysis)\s+(?:ID|#|Number)[:\s]+([A-Z0-9]{6,20})', 'BIOMETRIC_ID', 0.88, 1, re.I)
+
+# === Photographic Image Identifiers (Safe Harbor #17) ===
+add_pattern(r'(?:Photo|Image|Picture|Photograph)\s+(?:ID|File|#)[:\s]+([A-Z0-9_-]{6,30})', 'IMAGE_ID', 0.85, 1, re.I)
+add_pattern(r'(?:DICOM|Study|Series|Image)\s+(?:UID|ID)[:\s]+([0-9.]{10,64})', 'IMAGE_ID', 0.92, 1, re.I)
+
 # === Username ===
 add_pattern(r'(?:username|user|login|userid)[:\s]+([A-Za-z0-9_.-]{3,30})', 'USERNAME', 0.85, 1, re.I)
 
@@ -412,8 +622,33 @@ add_pattern(r'(?:username|user|login|userid)[:\s]+([A-Za-z0-9_.-]{3,30})', 'USER
 # LICENSE/CREDENTIAL/GOVERNMENT IDs
 # ============================================================================
 
-add_pattern(r'(?:Driver\'?s?\s*License|DL)[:\s#]+([A-Z0-9]{5,15})', 'DRIVER_LICENSE', 0.88, 1, re.I)
+# === Driver's License - Labeled ===
+add_pattern(r'(?:Driver\'?s?\s*License|DL|DLN)[:\s#]+([A-Z0-9]{5,15})', 'DRIVER_LICENSE', 0.88, 1, re.I)
+
+# === Driver's License - State-specific formats (bare patterns) ===
+# These catch DL numbers even without labels, based on known state formats
+# PA: 8 digits
+add_pattern(r'\b(\d{8})\b(?=.*(?:PA|Pennsylvania|DL|License))', 'DRIVER_LICENSE', 0.75, 1, re.I)
+# CA: 1 letter + 7 digits
+add_pattern(r'\b([A-Z]\d{7})\b', 'DRIVER_LICENSE', 0.72, 1)
+# NY: 9 digits (careful - overlaps with SSN, use low confidence)
+# FL: 1 letter + 12 digits
+add_pattern(r'\b([A-Z]\d{12})\b', 'DRIVER_LICENSE', 0.80, 1)
+# TX: 8 digits (use context)
+# General: Letter prefix + 5-14 digits (many states)
+add_pattern(r'\b([A-Z]{1,2}\d{5,14})\b', 'DRIVER_LICENSE', 0.68, 1)
+# DL with spaces (like "99 999999" from PA sample)
+add_pattern(r'(?:DL|DLN)[:\s#]+(\d{2}\s+\d{6})', 'DRIVER_LICENSE', 0.90, 1, re.I)
+
+# === State ID (non-driver) ===
+add_pattern(r'(?:State\s*ID|ID\s*Card)[:\s#]+([A-Z0-9]{5,15})', 'STATE_ID', 0.88, 1, re.I)
+
+# === Passport ===
 add_pattern(r'(?:Passport)[:\s#]+([A-Z0-9]{6,12})', 'PASSPORT', 0.88, 1, re.I)
+# US passport format: 9 digits or alphanumeric
+add_pattern(r'\b([A-Z]?\d{8,9})\b(?=.*[Pp]assport)', 'PASSPORT', 0.75, 1)
+
+# === Medical License ===
 add_pattern(r'(?:Medical\s+License|License\s+#)[:\s]+([A-Z0-9]{5,15})', 'MEDICAL_LICENSE', 0.88, 1, re.I)
 
 # === Military IDs ===
@@ -422,18 +657,53 @@ add_pattern(r'(?:EDIPI|DoD\s*ID|Military\s*ID)[:\s#]+(\d{10})\b', 'MILITARY_ID',
 
 
 # ============================================================================
+# FAX NUMBERS (explicit patterns - often caught by PHONE but good to be specific)
+# ============================================================================
+
+add_pattern(r'(?:fax|facsimile)[:\s]+([()\d\s+.-]{10,20})', 'FAX', 0.92, 1, re.I)
+add_pattern(r'(?:f|fax)[:\s]*\((\d{3})\)\s*(\d{3})[-.]?(\d{4})', 'FAX', 0.90)
+add_pattern(r'(?:f|fax)[:\s]*(\d{3})[-.](\d{3})[-.](\d{4})', 'FAX', 0.88)
+
+
+# ============================================================================
+# PRESCRIPTION / RX NUMBERS
+# ============================================================================
+
+add_pattern(r'(?:Rx|Rx\s*#|Prescription|Script)[:\s#]+(\d{6,12})', 'RX_NUMBER', 0.88, 1, re.I)
+add_pattern(r'(?:Rx|Prescription)\s+(?:Number|No|#)[:\s]+([A-Z0-9]{6,15})', 'RX_NUMBER', 0.90, 1, re.I)
+add_pattern(r'(?:Refill|Fill)\s+#[:\s]*(\d{1,3})\s+of\s+(\d{1,3})', 'RX_NUMBER', 0.75, 0, re.I)  # "Refill #2 of 5"
+
+
+# ============================================================================
 # FINANCIAL IDENTIFIERS
 # ============================================================================
 
 # === SSN (labeled) - higher confidence than unlabeled ===
-add_pattern(r'(?:SSN|Social\s*Security)[:\s#]+(\d{3}[-\s]?\d{2}[-\s]?\d{4})', 'SSN', 0.96, 1, re.I)
+add_pattern(r'(?:SSN|Social\s*Security(?:\s*(?:Number|No|#))?)[:\s#]+(\d{3}[-\s]?\d{2}[-\s]?\d{4})', 'SSN', 0.96, 1, re.I)
 add_pattern(r'(?:last\s*4|last\s*four)[:\s]+(\d{4})\b', 'SSN_PARTIAL', 0.80, 1, re.I)
 # Bare 9-digit - LOW confidence (0.70) so labeled MRN/Account patterns (0.95) win
 add_pattern(r'\b((?!000|666|9\d\d)\d{9})\b', 'SSN', 0.70)
 
+# SSN with unusual separators (dots, middle dots, spaces around hyphens)
+add_pattern(r'(?:SSN|Social\s*Security)[:\s#]+(\d{3}[.\xb7]\d{2}[.\xb7]\d{4})', 'SSN', 0.85, 1, re.I)  # dots/middle dots
+add_pattern(r'(?:SSN|Social\s*Security)[:\s#]+(\d{3}\s*-\s*\d{2}\s*-\s*\d{4})', 'SSN', 0.88, 1, re.I)  # spaces around hyphens
+
 # === ABA Routing (labeled only) ===
 add_pattern(r'(?:Routing|ABA|RTN)[:\s#]+(\d{9})\b', 'ABA_ROUTING', 0.95, 1, re.I)
 add_pattern(r'(?:Account)[:\s#]+(\d{8,17})\b', 'ACCOUNT_NUMBER', 0.88, 1, re.I)
+
+# === Certificate/License Numbers (Safe Harbor #11) ===
+add_pattern(r'(?:Certificate|Certification)\s+(?:Number|No|#)[:\s]+([A-Z0-9-]{5,20})', 'CERTIFICATE_NUMBER', 0.85, 1, re.I)
+# NOTE: Require at least one digit to avoid matching "Radiologist"
+add_pattern(r'(?:Board\s+Certified?|Certified)\s+#?[:\s]*([A-Z]*\d[A-Z0-9]{4,14})', 'CERTIFICATE_NUMBER', 0.80, 1, re.I)
+
+# === Additional Account Numbers (Safe Harbor #10) ===
+add_pattern(r'(?:Patient\s+)?(?:Acct)\s*(?:Number|No|#)?[:\s#]+([A-Z0-9-]{6,20})', 'ACCOUNT_NUMBER', 0.85, 1, re.I)
+add_pattern(r'(?:Invoice|Billing|Statement)\s*(?:Number|No|#)?[:\s#]+([A-Z0-9-]{6,20})', 'ACCOUNT_NUMBER', 0.80, 1, re.I)
+add_pattern(r'(?:Claim)\s*(?:Number|No|#)?[:\s#]+([A-Z0-9-]{8,20})', 'CLAIM_NUMBER', 0.88, 1, re.I)
+
+# === Unique Identifiers (Safe Harbor #18) - Catch-all ===
+add_pattern(r'(?:Case|File|Record)\s*(?:Number|No|#)?[:\s#]+([A-Z0-9-]{5,20})', 'UNIQUE_ID', 0.75, 1, re.I)
 
 # === Credit Card Numbers ===
 # 13-19 digits, optionally separated by spaces/dashes
@@ -655,6 +925,11 @@ class PatternDetector(BaseDetector):
                 # VIN validation (for low-confidence bare VIN matches)
                 if entity_type == 'VIN' and confidence < 0.90:
                     if not _validate_vin(value):
+                        continue
+
+                # Name false positive filter
+                if entity_type in ('NAME', 'NAME_PROVIDER', 'NAME_PATIENT', 'NAME_RELATIVE'):
+                    if _is_false_positive_name(value):
                         continue
 
                 span = Span(
