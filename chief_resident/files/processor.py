@@ -321,6 +321,13 @@ class FileProcessor:
                     
                     # Load image
                     img = Image.open(io.BytesIO(content))
+                    
+                    # Convert to RGB mode - required for face detection
+                    # Handles CMYK, palette (P), grayscale (L), RGBA, etc.
+                    if img.mode != 'RGB':
+                        logger.debug(f"Converting image from {img.mode} to RGB for face detection")
+                        img = img.convert('RGB')
+                    
                     img_array = np.array(img)
                     
                     # Detect and redact faces

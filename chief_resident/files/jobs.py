@@ -221,6 +221,7 @@ class JobManager:
         progress: float = None,
         pages_total: int = None,
         pages_processed: int = None,
+        status_message: str = None,
     ) -> Optional[FileJob]:
         """
         Update job status.
@@ -231,6 +232,7 @@ class JobManager:
             progress: Progress (0.0 - 1.0)
             pages_total: Total pages (for multi-page docs)
             pages_processed: Pages processed so far
+            status_message: Human-readable status message
             
         Returns:
             Updated job, or None if not found
@@ -248,6 +250,8 @@ class JobManager:
                 job.pages_total = pages_total
             if pages_processed is not None:
                 job.pages_processed = pages_processed
+            if status_message is not None:
+                job.status_message = status_message
             
             job.updated_at = datetime.utcnow()
             return job
