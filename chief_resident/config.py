@@ -100,6 +100,11 @@ class Config:
         return self.models_dir / "rapidocr"
 
     @property
+    def face_detection_dir(self) -> Path:
+        """Directory for face detection models."""
+        return self.models_dir / "face_detection"
+
+    @property
     def dictionaries_dir(self) -> Path:
         return self.data_dir / "dictionaries"
 
@@ -140,6 +145,11 @@ class Config:
     max_upload_size_mb: int = 50
     max_upload_results: int = 10
 
+    # Image Protection
+    enable_face_detection: bool = True
+    enable_metadata_stripping: bool = True
+    face_redaction_method: str = "blur"  # blur, pixelate, fill
+
     # API
     api_host: str = "127.0.0.1"
     api_port: int = 8741
@@ -148,7 +158,7 @@ class Config:
         """Create data directories with secure permissions (0700)."""
         import stat
         
-        for dir_path in [self.data_dir, self.models_dir, self.dictionaries_dir]:
+        for dir_path in [self.data_dir, self.models_dir, self.dictionaries_dir, self.face_detection_dir]:
             dir_path.mkdir(parents=True, exist_ok=True)
             # Set permissions to owner-only (rwx------)
             dir_path.chmod(stat.S_IRWXU)

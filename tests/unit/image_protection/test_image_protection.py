@@ -149,7 +149,7 @@ class TestMetadataStripper:
     
     def test_detect_jpeg(self):
         """Test JPEG detection by magic bytes."""
-        from chief_resident.files.metadata_stripper import detect_file_type, FileType
+        from chief_resident.image_protection.metadata_stripper import detect_file_type, FileType
         
         # Valid JPEG header
         jpeg_data = b'\xff\xd8\xff\xe0' + b'\x00' * 100
@@ -157,21 +157,21 @@ class TestMetadataStripper:
     
     def test_detect_png(self):
         """Test PNG detection by magic bytes."""
-        from chief_resident.files.metadata_stripper import detect_file_type, FileType
+        from chief_resident.image_protection.metadata_stripper import detect_file_type, FileType
         
         png_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
         assert detect_file_type(png_data) == FileType.PNG
     
     def test_detect_pdf(self):
         """Test PDF detection by magic bytes."""
-        from chief_resident.files.metadata_stripper import detect_file_type, FileType
+        from chief_resident.image_protection.metadata_stripper import detect_file_type, FileType
         
         pdf_data = b'%PDF-1.4' + b'\x00' * 100
         assert detect_file_type(pdf_data) == FileType.PDF
     
     def test_detect_dicom(self):
         """Test DICOM detection by magic bytes."""
-        from chief_resident.files.metadata_stripper import detect_file_type, FileType
+        from chief_resident.image_protection.metadata_stripper import detect_file_type, FileType
         
         # DICOM has 128-byte preamble then "DICM"
         dicom_data = b'\x00' * 128 + b'DICM' + b'\x00' * 100
@@ -179,7 +179,7 @@ class TestMetadataStripper:
     
     def test_strip_jpeg_removes_exif(self, jpeg_with_exif):
         """Test that JPEG EXIF data is completely removed."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         stripped, result = stripper.strip(jpeg_with_exif, "test.jpg")
@@ -202,7 +202,7 @@ class TestMetadataStripper:
         Thumbnails can contain the original unredacted image, making this
         a critical security test for face redaction workflows.
         """
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         stripped, result = stripper.strip(jpeg_with_exif, "test.jpg")
@@ -225,7 +225,7 @@ class TestMetadataStripper:
     
     def test_strip_png_removes_text_chunks(self, png_with_metadata):
         """Test that PNG text metadata is removed."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         stripped, result = stripper.strip(png_with_metadata, "test.png")
@@ -244,7 +244,7 @@ class TestMetadataStripper:
     
     def test_strip_preserves_image_quality(self, sample_jpeg_bytes):
         """Test that stripping doesn't significantly degrade image quality."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         from PIL import Image
         
         stripper = MetadataStripper()
@@ -262,7 +262,7 @@ class TestMetadataStripper:
     
     def test_strip_unknown_type_returns_original(self):
         """Test that unknown file types are returned unchanged with warning."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         unknown_data = b'UNKNOWN_FORMAT' + b'\x00' * 100
@@ -274,7 +274,7 @@ class TestMetadataStripper:
     
     def test_strip_dicom_warns(self):
         """Test that DICOM files generate appropriate warning."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         dicom_data = b'\x00' * 128 + b'DICM' + b'\x00' * 100
@@ -286,7 +286,7 @@ class TestMetadataStripper:
     
     def test_audit_dict_no_phi(self, jpeg_with_exif):
         """Test that audit dict doesn't contain actual PHI values."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         stripped, result = stripper.strip(jpeg_with_exif, "test.jpg")
@@ -329,7 +329,7 @@ class TestMetadataStrippingOffice:
     
     def test_strip_docx_removes_author(self, sample_docx):
         """Test that DOCX author metadata is removed."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         stripped, result = stripper.strip(sample_docx, "test.docx")
@@ -354,21 +354,21 @@ class TestFaceDetector:
     
     def test_detector_not_available_without_models(self, tmp_path):
         """Test that detector reports unavailable when models missing."""
-        from chief_resident.files.face_detection import FaceDetector
+        from chief_resident.image_protection.face_detection import FaceDetector
         
         detector = FaceDetector(models_dir=tmp_path)
         assert not detector.is_available
     
     def test_detector_available_with_models(self, mock_models_dir):
         """Test that detector reports available when models present."""
-        from chief_resident.files.face_detection import FaceDetector
+        from chief_resident.image_protection.face_detection import FaceDetector
         
         detector = FaceDetector(models_dir=mock_models_dir)
         assert detector.is_available
     
     def test_empty_image_returns_no_faces(self, mock_models_dir):
         """Test that empty image returns empty list."""
-        from chief_resident.files.face_detection import FaceDetector
+        from chief_resident.image_protection.face_detection import FaceDetector
         
         detector = FaceDetector(models_dir=mock_models_dir)
         
@@ -387,7 +387,7 @@ class TestFaceDetector:
     
     def test_grayscale_image_converted(self, mock_models_dir):
         """Test that grayscale images are converted to RGB."""
-        from chief_resident.files.face_detection import FaceDetector
+        from chief_resident.image_protection.face_detection import FaceDetector
         
         detector = FaceDetector(models_dir=mock_models_dir)
         
@@ -405,7 +405,7 @@ class TestFaceDetector:
     
     def test_rgba_image_converted(self, mock_models_dir):
         """Test that RGBA images are converted to RGB."""
-        from chief_resident.files.face_detection import FaceDetector
+        from chief_resident.image_protection.face_detection import FaceDetector
         
         detector = FaceDetector(models_dir=mock_models_dir)
         
@@ -423,7 +423,7 @@ class TestFaceDetector:
     
     def test_nms_merges_overlapping(self):
         """Test that NMS properly merges overlapping detections."""
-        from chief_resident.files.face_detection import FaceDetector, FaceDetection
+        from chief_resident.image_protection.face_detection import FaceDetector, FaceDetection
         
         detector = FaceDetector(models_dir=Path("/tmp"))
         
@@ -441,7 +441,7 @@ class TestFaceDetector:
     
     def test_nms_keeps_non_overlapping(self):
         """Test that NMS keeps non-overlapping detections."""
-        from chief_resident.files.face_detection import FaceDetector, FaceDetection
+        from chief_resident.image_protection.face_detection import FaceDetector, FaceDetection
         
         detector = FaceDetector(models_dir=Path("/tmp"))
         
@@ -458,7 +458,7 @@ class TestFaceDetector:
     
     def test_box_expansion(self):
         """Test that bounding boxes are expanded correctly."""
-        from chief_resident.files.face_detection import FaceDetector, FaceDetection
+        from chief_resident.image_protection.face_detection import FaceDetector, FaceDetection
         
         detector = FaceDetector(models_dir=Path("/tmp"))
         
@@ -481,7 +481,7 @@ class TestFaceDetector:
     
     def test_box_expansion_clips_to_image(self):
         """Test that expanded boxes don't exceed image bounds."""
-        from chief_resident.files.face_detection import FaceDetector, FaceDetection
+        from chief_resident.image_protection.face_detection import FaceDetector, FaceDetection
         
         detector = FaceDetector(models_dir=Path("/tmp"))
         
@@ -507,7 +507,7 @@ class TestFaceRedactor:
     
     def test_blur_method(self, sample_image):
         """Test Gaussian blur redaction."""
-        from chief_resident.files.face_detection import FaceRedactor, FaceDetection, RedactionMethod
+        from chief_resident.image_protection.face_detection import FaceRedactor, FaceDetection, RedactionMethod
         
         redactor = FaceRedactor(method=RedactionMethod.BLUR)
         
@@ -532,7 +532,7 @@ class TestFaceRedactor:
     
     def test_pixelate_method(self, sample_image):
         """Test pixelation redaction."""
-        from chief_resident.files.face_detection import FaceRedactor, FaceDetection, RedactionMethod
+        from chief_resident.image_protection.face_detection import FaceRedactor, FaceDetection, RedactionMethod
         
         redactor = FaceRedactor(method=RedactionMethod.PIXELATE)
         
@@ -551,7 +551,7 @@ class TestFaceRedactor:
     
     def test_fill_method(self, sample_image):
         """Test solid fill redaction."""
-        from chief_resident.files.face_detection import FaceRedactor, FaceDetection, RedactionMethod
+        from chief_resident.image_protection.face_detection import FaceRedactor, FaceDetection, RedactionMethod
         
         redactor = FaceRedactor(method=RedactionMethod.FILL)
         
@@ -567,7 +567,7 @@ class TestFaceRedactor:
     
     def test_no_detections_returns_original(self, sample_image):
         """Test that no detections returns unchanged image."""
-        from chief_resident.files.face_detection import FaceRedactor
+        from chief_resident.image_protection.face_detection import FaceRedactor
         
         redactor = FaceRedactor()
         redacted = redactor.redact(sample_image, [])
@@ -576,7 +576,7 @@ class TestFaceRedactor:
     
     def test_original_not_modified(self, sample_image):
         """Test that original image is not modified."""
-        from chief_resident.files.face_detection import FaceRedactor, FaceDetection
+        from chief_resident.image_protection.face_detection import FaceRedactor, FaceDetection
         
         original_copy = sample_image.copy()
         
@@ -597,7 +597,7 @@ class TestFaceProtector:
     
     def test_process_returns_result_and_image(self, mock_models_dir, sample_image):
         """Test that process returns both result and image."""
-        from chief_resident.files.face_detection import FaceProtector
+        from chief_resident.image_protection.face_detection import FaceProtector
         
         protector = FaceProtector(models_dir=mock_models_dir)
         
@@ -612,7 +612,7 @@ class TestFaceProtector:
     
     def test_audit_dict_no_coordinates(self, mock_models_dir, sample_image):
         """Test that audit dict doesn't expose face coordinates."""
-        from chief_resident.files.face_detection import FaceProtector, FaceDetection
+        from chief_resident.image_protection.face_detection import FaceProtector, FaceDetection
         
         protector = FaceProtector(models_dir=mock_models_dir)
         
@@ -648,8 +648,8 @@ class TestIntegration:
         This order is critical because EXIF thumbnails may contain
         the original unredacted image.
         """
-        from chief_resident.files.metadata_stripper import MetadataStripper
-        from chief_resident.files.face_detection import FaceProtector
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.face_detection import FaceProtector
         
         stripper = MetadataStripper()
         protector = FaceProtector(models_dir=mock_models_dir)
@@ -674,7 +674,7 @@ class TestIntegration:
     
     def test_full_pipeline_jpeg(self, jpeg_with_exif, mock_models_dir):
         """Test full processing pipeline on JPEG."""
-        from chief_resident.files.metadata_stripper import MetadataStripper, FileType
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper, FileType
         
         stripper = MetadataStripper()
         
@@ -682,7 +682,7 @@ class TestIntegration:
         stripped, result = stripper.strip(jpeg_with_exif, "test.jpg")
         
         # Verify it's still a valid JPEG
-        from chief_resident.files.metadata_stripper import detect_file_type
+        from chief_resident.image_protection.metadata_stripper import detect_file_type
         assert detect_file_type(stripped) == FileType.JPEG
         
         # Verify it's loadable
@@ -702,7 +702,7 @@ class TestPerformance:
     @pytest.mark.performance
     def test_metadata_stripping_speed(self, jpeg_with_exif):
         """Test that metadata stripping is fast enough."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         import time
         
         stripper = MetadataStripper()
@@ -720,7 +720,7 @@ class TestPerformance:
     @pytest.mark.performance
     def test_large_image_handling(self):
         """Test handling of large images."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         from PIL import Image
         import time
         
@@ -749,7 +749,7 @@ class TestSecurity:
     
     def test_no_phi_in_logs(self, jpeg_with_exif, caplog):
         """Test that PHI doesn't appear in logs."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         import logging
         
         caplog.set_level(logging.DEBUG)
@@ -768,7 +768,7 @@ class TestSecurity:
     
     def test_no_phi_in_exceptions(self, jpeg_with_exif):
         """Test that PHI doesn't leak through exceptions."""
-        from chief_resident.files.metadata_stripper import MetadataStripper
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
         
         stripper = MetadataStripper()
         
@@ -785,7 +785,7 @@ class TestSecurity:
     
     def test_detection_audit_safe(self):
         """Test that FaceDetection.to_dict is audit-safe."""
-        from chief_resident.files.face_detection import FaceDetection
+        from chief_resident.image_protection.face_detection import FaceDetection
         
         # Coordinates could theoretically be used to locate faces
         detection = FaceDetection(

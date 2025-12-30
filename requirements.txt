@@ -47,3 +47,4 @@ onnxruntime>=1.16.0,<2.0.0
 # === LLM Client ===
 anthropic>=0.18.0,<1.0.0
 tokenizers>=0.15.0
+opencv-python-headless

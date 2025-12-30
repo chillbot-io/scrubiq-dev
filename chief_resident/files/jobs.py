@@ -23,6 +23,7 @@ class JobStatus(str, Enum):
     """File processing job status."""
     UPLOADING = "uploading"      # File being received
     QUEUED = "queued"            # Waiting to process
+    PROCESSING = "processing"    # Metadata stripping, face detection
     EXTRACTING = "extracting"    # Text extraction in progress
     OCR = "ocr"                  # OCR in progress (if needed)
     DETECTING = "detecting"      # PHI detection running
@@ -47,6 +48,7 @@ class FileJob:
     # Status
     status: JobStatus = JobStatus.QUEUED
     progress: float = 0.0  # 0.0 - 1.0
+    status_message: Optional[str] = None  # Human-readable status
     
     # Page tracking (for multi-page docs)
     pages_total: Optional[int] = None
@@ -69,6 +71,7 @@ class FileJob:
     # Processing metadata
     processing_time_ms: Optional[float] = None
     ocr_confidence: Optional[float] = None
+    metadata: Dict = field(default_factory=dict)  # Image protection results
     
     def update_status(self, status: JobStatus, progress: float = None) -> None:
         """Update job status and timestamp."""

@@ -1,7 +1,20 @@
 """
-File processor orchestrating extraction → OCR → PHI detection.
+File processor orchestrating extraction → metadata stripping → face detection → OCR → PHI detection.
 
 Coordinates all file processing stages and updates job status.
+
+Processing Order (Critical for Security):
+1. Validate file type and size
+2. Strip ALL metadata (including thumbnails that may contain unredacted faces)
+3. Detect and redact faces (for images)
+4. Extract text (with OCR if needed)
+5. Run PHI detection on text
+6. Store results
+
+The order matters:
+- Metadata must be stripped BEFORE face detection because EXIF thumbnails
+  may contain the original unredacted image
+- Face redaction must happen BEFORE OCR so any text in face regions is also removed
 """
 
 import asyncio
@@ -32,6 +45,17 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# Image MIME types that should have face detection applied
+IMAGE_MIME_TYPES = {
+    'image/jpeg',
+    'image/png',
+    'image/tiff',
+    'image/webp',
+    'image/gif',
+    'image/bmp',
+}
+
+
 class FileProcessor:
     """
     Orchestrates file processing pipeline.
@@ -39,9 +63,11 @@ class FileProcessor:
     Flow:
     1. Validate file
     2. Create job
-    3. Extract text (with OCR if needed)
-    4. Run PHI detection
-    5. Store results
+    3. Strip metadata (all files)
+    4. Detect/redact faces (images only)
+    5. Extract text (with OCR if needed)
+    6. Run PHI detection
+    7. Store results
     
     Processing runs in a thread pool to avoid blocking.
     """
@@ -51,6 +77,9 @@ class FileProcessor:
         chief_resident: "ChiefResident",
         ocr_engine: Optional[OCREngine] = None,
         max_workers: int = 2,
+        enable_face_detection: bool = True,
+        enable_metadata_stripping: bool = True,
+        face_redaction_method: str = "blur",
     ):
         """
         Initialize file processor.
@@ -59,15 +88,29 @@ class FileProcessor:
             chief_resident: Main CR instance for PHI detection
             ocr_engine: OCR engine (created if not provided)
             max_workers: Max concurrent file processing tasks
+            enable_face_detection: Whether to detect and redact faces
+            enable_metadata_stripping: Whether to strip file metadata
+            face_redaction_method: "blur", "pixelate", or "fill"
         """
         self.cr = chief_resident
         self.job_manager = JobManager()
+        
+        # Feature flags
+        self.enable_face_detection = enable_face_detection
+        self.enable_metadata_stripping = enable_metadata_stripping
+        self.face_redaction_method = face_redaction_method
         
         # OCR engine
         if ocr_engine:
             self.ocr_engine = ocr_engine
         else:
             self.ocr_engine = OCREngine(chief_resident.config.models_dir)
+        
+        # Metadata stripper (lazy loaded)
+        self._metadata_stripper = None
+        
+        # Face protector (lazy loaded)
+        self._face_protector = None
         
         # Thread pool for background processing
         self._executor = ThreadPoolExecutor(max_workers=max_workers)
@@ -81,6 +124,40 @@ class FileProcessor:
             TextExtractor(),
             RTFExtractor(),
         ]
+    
+    @property
+    def metadata_stripper(self):
+        """Lazy load metadata stripper."""
+        if self._metadata_stripper is None and self.enable_metadata_stripping:
+            try:
+                from ..image_protection import MetadataStripper
+                self._metadata_stripper = MetadataStripper()
+                logger.info("Metadata stripper initialized")
+            except ImportError as e:
+                logger.warning(f"Metadata stripping unavailable: {e}")
+                self.enable_metadata_stripping = False
+        return self._metadata_stripper
+    
+    @property
+    def face_protector(self):
+        """Lazy load face protector."""
+        if self._face_protector is None and self.enable_face_detection:
+            try:
+                from ..image_protection import FaceProtector
+                self._face_protector = FaceProtector(
+                    models_dir=self.cr.config.models_dir,
+                    method=self.face_redaction_method,
+                )
+                if not self._face_protector.is_available:
+                    logger.warning("Face detection models not found, feature disabled")
+                    self.enable_face_detection = False
+                    self._face_protector = None
+                else:
+                    logger.info("Face protector initialized")
+            except ImportError as e:
+                logger.warning(f"Face detection unavailable: {e}")
+                self.enable_face_detection = False
+        return self._face_protector
     
     def get_extractor(
         self, 
@@ -196,11 +273,91 @@ class FileProcessor:
                 job.set_error(f"Unsupported file type: {job.content_type}")
                 return
             
-            # 2. Extract text
+            # 2. Strip metadata FIRST (critical for security)
+            if self.enable_metadata_stripping and self.metadata_stripper:
+                self.job_manager.update_job(
+                    job.id,
+                    status=JobStatus.PROCESSING,
+                    progress=0.05,
+                    status_message="Stripping metadata...",
+                )
+                
+                try:
+                    content, meta_result = self.metadata_stripper.strip(content, job.filename)
+                    
+                    # Store metadata stripping result in job
+                    if hasattr(job, 'metadata'):
+                        job.metadata['metadata_stripped'] = meta_result.to_audit_dict()
+                    
+                    if meta_result.had_thumbnail:
+                        logger.warning(
+                            f"Stripped EXIF thumbnail from {job.filename} - "
+                            "may have contained unredacted image"
+                        )
+                    
+                    logger.info(
+                        f"Stripped {meta_result.total_fields_removed} metadata fields "
+                        f"from {job.filename}"
+                    )
+                except Exception as e:
+                    logger.error(f"Metadata stripping failed: {e}")
+                    # Continue processing - metadata stripping failure shouldn't block
+            
+            # 3. Face detection/redaction (for images only)
+            is_image = job.content_type in IMAGE_MIME_TYPES
+            
+            if is_image and self.enable_face_detection and self.face_protector:
+                self.job_manager.update_job(
+                    job.id,
+                    status=JobStatus.PROCESSING,
+                    progress=0.15,
+                    status_message="Detecting faces...",
+                )
+                
+                try:
+                    import numpy as np
+                    from PIL import Image
+                    import io
+                    
+                    # Load image
+                    img = Image.open(io.BytesIO(content))
+                    img_array = np.array(img)
+                    
+                    # Detect and redact faces
+                    face_result, redacted_array = self.face_protector.process(img_array)
+                    
+                    if face_result.redaction_applied:
+                        # Save back to bytes
+                        redacted_img = Image.fromarray(redacted_array)
+                        output = io.BytesIO()
+                        
+                        # Determine format
+                        fmt = 'JPEG' if job.content_type == 'image/jpeg' else 'PNG'
+                        if fmt == 'JPEG':
+                            redacted_img.save(output, format=fmt, quality=95)
+                        else:
+                            redacted_img.save(output, format=fmt)
+                        
+                        content = output.getvalue()
+                        
+                        logger.info(
+                            f"Redacted {face_result.faces_detected} faces in {job.filename}"
+                        )
+                    
+                    # Store face detection result
+                    if hasattr(job, 'metadata'):
+                        job.metadata['face_detection'] = face_result.to_audit_dict()
+                        
+                except Exception as e:
+                    logger.error(f"Face detection failed: {e}")
+                    # Continue processing - face detection failure shouldn't block
+            
+            # 4. Extract text
             self.job_manager.update_job(
                 job.id, 
                 status=JobStatus.EXTRACTING,
-                progress=0.1,
+                progress=0.3,
+                status_message="Extracting text...",
             )
             
             logger.info(f"Extracting text from {job.filename}")
@@ -219,7 +376,8 @@ class FileProcessor:
                 self.job_manager.update_job(
                     job.id,
                     status=JobStatus.OCR,
-                    progress=0.4,
+                    progress=0.5,
+                    status_message="Running OCR...",
                 )
             
             # Check for extraction errors
@@ -227,17 +385,18 @@ class FileProcessor:
                 job.set_error(f"Extraction failed: {extraction.warnings[0]}")
                 return
             
-            # 3. Run PHI detection
+            # 5. Run PHI detection
             self.job_manager.update_job(
                 job.id,
                 status=JobStatus.DETECTING,
-                progress=0.6,
+                progress=0.7,
+                status_message="Detecting PHI...",
             )
             
             logger.info(f"Running PHI detection on {job.filename}")
             redaction_result = self.cr.redact(extraction.text)
             
-            # 4. Complete job
+            # 6. Complete job
             processing_time = (time.perf_counter() - start_time) * 1000
             
             self.job_manager.complete_job(
@@ -286,13 +445,66 @@ class FileProcessor:
             limit=limit,
         )
     
+    def warm_up(self) -> dict:
+        """
+        Pre-warm all processing engines.
+        
+        Call after unlock to reduce first-use latency.
+        
+        Returns:
+            Dict with status of each component
+        """
+        results = {}
+        
+        # Warm up OCR
+        results['ocr'] = self.ocr_engine.warm_up()
+        
+        # Warm up face detection
+        if self.enable_face_detection and self.face_protector:
+            results['face_detection'] = self.face_protector.warm_up()
+        else:
+            results['face_detection'] = None
+        
+        # Metadata stripper doesn't need warm-up
+        results['metadata_stripper'] = self.enable_metadata_stripping
+        
+        return results
+    
     def warm_up_ocr(self) -> bool:
         """
-        Pre-warm OCR engine.
+        Pre-warm OCR engine only.
         
         Call after unlock to reduce first-use latency.
         """
         return self.ocr_engine.warm_up()
+    
+    def get_capabilities(self) -> dict:
+        """
+        Get current processor capabilities.
+        
+        Returns:
+            Dict describing enabled features and available models
+        """
+        caps = {
+            'ocr': {
+                'enabled': True,
+                'available': self.ocr_engine.is_available,
+            },
+            'metadata_stripping': {
+                'enabled': self.enable_metadata_stripping,
+                'available': self.metadata_stripper is not None,
+            },
+            'face_detection': {
+                'enabled': self.enable_face_detection,
+                'available': self.face_protector is not None and self.face_protector.is_available,
+                'method': self.face_redaction_method,
+            },
+        }
+        
+        if self.face_protector and self.face_protector.is_available:
+            caps['face_detection']['models'] = self.face_protector.detector.available_models
+        
+        return caps
     
     def shutdown(self) -> None:
         """Shutdown thread pool."""

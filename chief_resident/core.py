@@ -522,12 +522,15 @@ class ChiefResident:
             logger.warning(f"OCR initialization failed: {e}", exc_info=True)
             self._ocr_engine = None
         
-        # Initialize FileProcessor
+        # Initialize FileProcessor with image protection settings
         try:
             logger.debug("Creating FileProcessor...")
             self._file_processor = FileProcessor(
                 chief_resident=self,
                 ocr_engine=self._ocr_engine,
+                enable_face_detection=self.config.enable_face_detection,
+                enable_metadata_stripping=self.config.enable_metadata_stripping,
+                face_redaction_method=self.config.face_redaction_method,
             )
             logger.info("FileProcessor ready")
         except Exception as e:
