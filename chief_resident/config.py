@@ -150,6 +150,12 @@ class Config:
     enable_metadata_stripping: bool = True
     face_redaction_method: str = "blur"  # blur, pixelate, fill
 
+    # Device / GPU Configuration
+    # Options: "auto" (detect), "cuda" (force GPU), "cpu" (force CPU)
+    device: str = "auto"
+    # For multi-GPU systems, specify which GPU (0, 1, etc.) when device="cuda"
+    cuda_device_id: int = 0
+
     # API
     api_host: str = "127.0.0.1"
     api_port: int = 8741

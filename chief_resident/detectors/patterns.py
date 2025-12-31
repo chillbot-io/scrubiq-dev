@@ -133,10 +133,46 @@ def _is_false_positive_name(value: str) -> bool:
             return True
         
         # Check if ends with state abbreviation mistaken for credentials
-        # But only if there's no comma before it (real credentials usually have comma)
-        if last_word.upper() in {"PA", "MD", "MA", "DC", "NJ", "NY", "OH", "VA", "WA"}:
-            # Check if preceded by comma (indicates real credential)
-            if "," not in value:
+        # Full list of US state abbreviations
+        US_STATE_ABBREVS = {
+            "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA",
+            "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD",
+            "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ",
+            "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC",
+            "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC"
+        }
+        
+        if last_word.upper() in US_STATE_ABBREVS:
+            # Check for "City, STATE" pattern (address, not name)
+            # Pattern: "Baltimore, MD" or "New York, NY"
+            # Real credentials would be "John Smith, MD" (name + credential)
+            if "," in value:
+                # Split at comma to check what's before it
+                before_comma = value.rsplit(",", 1)[0].strip()
+                before_words = before_comma.split()
+                
+                # If only 1-2 words before comma, likely a city not a person
+                # "Baltimore, MD" = 1 word → city
+                # "New York, NY" = 2 words → city
+                # "San Francisco, CA" = 2 words → city
+                # "John Smith, MD" = 2 words → could be either, but...
+                # Key insight: city names before state don't have typical name patterns
+                
+                # Simple heuristic: if 1 word before comma + state abbrev, it's a city
+                if len(before_words) == 1:
+                    return True
+                
+                # If 2 words and second word is a common city suffix/word, it's a city
+                if len(before_words) == 2:
+                    city_words = {"city", "york", "orleans", "angeles", "francisco", 
+                                  "diego", "antonio", "vegas", "beach", "springs",
+                                  "falls", "rapids", "creek", "river", "lake", "park",
+                                  "heights", "hills", "valley", "grove", "point"}
+                    if before_words[1].lower() in city_words:
+                        return True
+            else:
+                # No comma - state abbrev without comma is likely false positive
+                # e.g., pattern matched "visit MD" as name ending in MD
                 return True
     
     # Check if the value ends with a false positive fragment
@@ -192,6 +228,10 @@ add_pattern(r'(?:email|e-mail)[:\s]+([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]
 add_pattern(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', 'DATE', 0.70)
 add_pattern(r'\b(\d{1,2})-(\d{1,2})-(\d{4})\b', 'DATE', 0.70)
 add_pattern(r'\b(\d{4})-(\d{1,2})-(\d{1,2})\b', 'DATE', 0.70)
+# Dates with 2-digit years: "12/27/25", "01/15/24"
+# Lower confidence due to ambiguity (could be scores, prices, etc.)
+add_pattern(r'\b(\d{1,2}/\d{1,2}/\d{2})\b', 'DATE', 0.65)
+add_pattern(r'\b(\d{1,2}-\d{1,2}-\d{2})\b', 'DATE', 0.65)
 
 # Date with dots (European format): "15.03.1985" or "03.15.1985"
 add_pattern(r'(?:DOB|Date)[:\s]+(\d{1,2}\.\d{1,2}\.\d{4})', 'DATE', 0.85, 1, re.I)

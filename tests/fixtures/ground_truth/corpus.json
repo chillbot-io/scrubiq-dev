@@ -5,6 +5,13 @@
       "text": "PROGRESS NOTE\n\nDate: 12/27/2025 21:58\nPatient: Jeffrey Johansson\nDOB: 1979-11-07 | Age: 70\nMRN: 97454571\nRoom: 625\nHospital Day: #5\n\nSUBJECTIVE:\nPatient reports feeling better today. He slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nDr. Khan\n",
       "entities": [
         {
+          "start": 21,
+          "end": 31,
+          "text": "12/27/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
           "start": 47,
           "end": 64,
           "text": "Jeffrey Johansson",
@@ -26,18 +33,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12/27/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 633,
           "end": 641,
           "text": "Dr. Khan",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 88,
+          "end": 90,
+          "text": "70",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 111,
+          "end": 114,
+          "text": "625",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -80,6 +92,13 @@
           "category": "date"
         },
         {
+          "start": 144,
+          "end": 160,
+          "text": "Dr. Luis Collins",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 995,
           "end": 1005,
           "text": "2025-12-24",
@@ -87,11 +106,10 @@
           "category": "date"
         },
         {
-          "start": 144,
-          "end": 160,
-          "text": "Dr. Luis Collins",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 73,
+          "end": 75,
+          "text": "85",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -132,6 +150,13 @@
           "category": "date"
         },
         {
+          "start": 133,
+          "end": 148,
+          "text": "J. Murphy, APRN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 983,
           "end": 991,
           "text": "12/27/25",
@@ -139,11 +164,10 @@
           "category": "date"
         },
         {
-          "start": 133,
-          "end": 148,
-          "text": "J. Murphy, APRN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 64,
+          "end": 66,
+          "text": "53",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -163,13 +187,6 @@
           "category": "name"
         },
         {
-          "start": 108,
-          "end": 122,
-          "text": "Sharon Collins",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 29,
           "end": 42,
           "text": "July 09, 1964",
@@ -182,6 +199,34 @@
           "text": "43859311",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 65,
+          "end": 75,
+          "text": "12-30-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 89,
+          "end": 91,
+          "text": "59",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 108,
+          "end": 122,
+          "text": "Sharon Collins",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 254,
+          "end": 303,
+          "text": "5734 Mill Highway, Apt 773, Springfield, IL 62701",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 314,
@@ -198,17 +243,10 @@
           "category": "contact"
         },
         {
-          "start": 254,
-          "end": 303,
-          "text": "5734 Mill Highway, Apt 773, Springfield, IL 62701",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 376,
           "end": 393,
           "text": "Oluwaseun O'Brien",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -233,11 +271,10 @@
           "category": "identifier"
         },
         {
-          "start": 65,
-          "end": 75,
-          "text": "12-30-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 89,
+          "end": 91,
+          "text": "59",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -261,13 +298,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 115,
-          "text": "Eric Anderson",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 28,
           "end": 38,
           "text": "1937-03-09",
@@ -280,6 +310,34 @@
           "text": "91178885",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 61,
+          "end": 71,
+          "text": "12-06-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "31",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 115,
+          "text": "Eric Anderson",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 259,
+          "end": 303,
+          "text": "8005 Union St, # 850, Jacksonville, FL 32201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 314,
@@ -296,17 +354,10 @@
           "category": "contact"
         },
         {
-          "start": 259,
-          "end": 303,
-          "text": "8005 Union St, # 850, Jacksonville, FL 32201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 378,
           "end": 390,
           "text": "Sanjay Jones",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -331,11 +382,10 @@
           "category": "identifier"
         },
         {
-          "start": 61,
-          "end": 71,
-          "text": "12-06-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "31",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -351,6 +401,13 @@
       "id": "prog_70846",
       "text": "PROGRESS NOTE\n\nDate: 12/28/2025 13:02\nPatient: Priya Phillips\nDOB: 09/19/1990 | Age: 42\nMRN: 33318633\nRoom: 996\nHospital Day: #6\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nSusan Campbell, NP\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "12/28/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 61,
@@ -373,18 +430,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12/28/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 631,
           "end": 649,
           "text": "Susan Campbell, NP",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "42",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 108,
+          "end": 111,
+          "text": "996",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -406,13 +468,6 @@
           "category": "name"
         },
         {
-          "start": 114,
-          "end": 130,
-          "text": "Olivia MacDonald",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 31,
           "end": 48,
           "text": "December 23, 1983",
@@ -425,6 +480,34 @@
           "text": "76354180",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 71,
+          "end": 81,
+          "text": "2025-12-22",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 95,
+          "end": 97,
+          "text": "91",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 114,
+          "end": 130,
+          "text": "Olivia MacDonald",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 258,
+          "end": 293,
+          "text": "1747 Summit Ct, Las Vegas, NV 89101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 304,
@@ -441,17 +524,10 @@
           "category": "contact"
         },
         {
-          "start": 258,
-          "end": 293,
-          "text": "1747 Summit Ct, Las Vegas, NV 89101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 379,
           "end": 393,
           "text": "Chioma Edwards",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -476,11 +552,10 @@
           "category": "identifier"
         },
         {
-          "start": 71,
-          "end": 81,
-          "text": "2025-12-22",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 95,
+          "end": 97,
+          "text": "91",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -560,20 +635,6 @@
           "category": "name"
         },
         {
-          "start": 863,
-          "end": 882,
-          "text": "Melissa Johnson, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 920,
-          "end": 939,
-          "text": "Melissa Johnson, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 274,
           "end": 284,
           "text": "1932966850",
@@ -586,6 +647,20 @@
           "text": "St. Mary's Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 863,
+          "end": 882,
+          "text": "Melissa Johnson, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 920,
+          "end": 939,
+          "text": "Melissa Johnson, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -605,13 +680,6 @@
           "category": "name"
         },
         {
-          "start": 100,
-          "end": 111,
-          "text": "Jose Rivera",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 36,
           "text": "2001-05-20",
@@ -624,6 +692,34 @@
           "text": "57197152",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 59,
+          "end": 69,
+          "text": "12-02-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 83,
+          "end": 85,
+          "text": "72",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 100,
+          "end": 111,
+          "text": "Jose Rivera",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 222,
+          "end": 254,
+          "text": "7901 Mill Ave, Detroit, MI 48201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 265,
@@ -640,17 +736,10 @@
           "category": "contact"
         },
         {
-          "start": 222,
-          "end": 254,
-          "text": "7901 Mill Ave, Detroit, MI 48201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 327,
           "end": 342,
           "text": "Jonathan Tanaka",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -675,11 +764,10 @@
           "category": "identifier"
         },
         {
-          "start": 59,
-          "end": 69,
-          "text": "12-02-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 83,
+          "end": 85,
+          "text": "72",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -759,20 +847,6 @@
           "category": "name"
         },
         {
-          "start": 944,
-          "end": 959,
-          "text": "K. Edwards, DNP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 997,
-          "end": 1012,
-          "text": "K. Edwards, DNP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 274,
           "end": 284,
           "text": "1886805898",
@@ -785,6 +859,20 @@
           "text": "Children's Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 944,
+          "end": 959,
+          "text": "K. Edwards, DNP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 997,
+          "end": 1012,
+          "text": "K. Edwards, DNP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -796,6 +884,13 @@
       "id": "prog_26769",
       "text": "PROGRESS NOTE\n\nDate: 2025-12-30 22:19\nPatient: Heather Jones\nDOB: 12-19-1933 | Age: 46\nMRN: 56059101\nRoom: 802\nHospital Day: #8\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nDr. Andrei White\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "2025-12-30",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 60,
@@ -818,18 +913,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "2025-12-30",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 630,
           "end": 646,
           "text": "Dr. Andrei White",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "46",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 107,
+          "end": 110,
+          "text": "802",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -907,20 +1007,6 @@
           "category": "name"
         },
         {
-          "start": 970,
-          "end": 985,
-          "text": "Dr. Frank Brown",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 1023,
-          "end": 1038,
-          "text": "Dr. Frank Brown",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 266,
           "end": 276,
           "text": "1461125456",
@@ -933,6 +1019,20 @@
           "text": "Memorial Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 970,
+          "end": 985,
+          "text": "Dr. Frank Brown",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 1023,
+          "end": 1038,
+          "text": "Dr. Frank Brown",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -973,6 +1073,13 @@
           "category": "date"
         },
         {
+          "start": 130,
+          "end": 149,
+          "text": "Dr. Nancy Jefferson",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 984,
           "end": 992,
           "text": "12/25/25",
@@ -980,11 +1087,10 @@
           "category": "date"
         },
         {
-          "start": 130,
-          "end": 149,
-          "text": "Dr. Nancy Jefferson",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 61,
+          "end": 63,
+          "text": "72",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -1060,20 +1166,6 @@
           "category": "name"
         },
         {
-          "start": 950,
-          "end": 964,
-          "text": "R. Torres, PhD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 1002,
-          "end": 1016,
-          "text": "R. Torres, PhD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 269,
           "end": 279,
           "text": "1978819146",
@@ -1086,6 +1178,20 @@
           "text": "Baptist Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 950,
+          "end": 964,
+          "text": "R. Torres, PhD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 1002,
+          "end": 1016,
+          "text": "R. Torres, PhD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -1126,13 +1232,6 @@
           "category": "date"
         },
         {
-          "start": 604,
-          "end": 614,
-          "text": "12/26/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 130,
           "end": 140,
           "text": "Dr. Nelson",
@@ -1145,6 +1244,13 @@
           "text": "Samantha Perez, DO",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 604,
+          "end": 614,
+          "text": "12/26/2025",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -1159,15 +1265,15 @@
       "text": "CONSULTATION NOTE\n\nDATE: 12/28/25\nPATIENT: Samuel Ortiz\nDOB: 01/22/1983 | AGE: 49\nMRN: 94112495\n\nREQUESTING PHYSICIAN: Dr. Frank Flores\nCONSULTANT: Dr. Ali\nSPECIALTY: Pulmonology\nNPI: 1104478981\n\nREASON FOR CONSULTATION:\nDyspnea Workup\n\nHISTORY OF PRESENT ILLNESS:\nSamuel Ortiz is a 49-year-old male referred for dyspnea workup.\nHe has a history of Obesity.\nHis symptoms began approximately 3 weeks ago.\n\nREVIEW OF SYSTEMS:\nConstitutional: No fever, chills, or weight loss\nCardiovascular: As per HPI\nRespiratory: No cough or shortness of breath at rest\nGI: No nausea, vomiting, or abdominal pain\n\nPHYSICAL EXAMINATION:\nGeneral: Well-appearing, no acute distress\nVital Signs: Stable\n\nASSESSMENT AND RECOMMENDATIONS:\n1. Dyspnea Workup - will obtain additional workup\n2. Recommend cardiac monitoring\n3. Will follow with patient during hospitalization\n\nThank you for this interesting consultation.\n\nDr. Ali\nPulmonology\nNPI: 1104478981\n",
       "entities": [
         {
-          "start": 43,
-          "end": 55,
-          "text": "Samuel Ortiz",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
+          "start": 25,
+          "end": 33,
+          "text": "12/28/25",
+          "entity_type": "DATE",
+          "category": "date"
         },
         {
-          "start": 265,
-          "end": 277,
+          "start": 43,
+          "end": 55,
           "text": "Samuel Ortiz",
           "entity_type": "NAME_PATIENT",
           "category": "name"
@@ -1187,13 +1293,6 @@
           "category": "identifier"
         },
         {
-          "start": 25,
-          "end": 33,
-          "text": "12/28/25",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 119,
           "end": 135,
           "text": "Dr. Frank Flores",
@@ -1208,13 +1307,6 @@
           "category": "name"
         },
         {
-          "start": 895,
-          "end": 902,
-          "text": "Dr. Ali",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 184,
           "end": 194,
           "text": "1104478981",
@@ -1222,11 +1314,44 @@
           "category": "identifier"
         },
         {
+          "start": 265,
+          "end": 277,
+          "text": "Samuel Ortiz",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 283,
+          "end": 285,
+          "text": "49",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 895,
+          "end": 902,
+          "text": "Dr. Ali",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 920,
           "end": 930,
           "text": "1104478981",
           "entity_type": "NPI",
           "category": "identifier"
+        },
+        {
+          "start": 79,
+          "end": 81,
+          "text": "49",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 283,
+          "end": 285,
+          "text": "49",
+          "entity_type": "AGE"
         }
       ],
       "template": "consultation",
@@ -1304,20 +1429,6 @@
           "category": "name"
         },
         {
-          "start": 861,
-          "end": 873,
-          "text": "R. Gomez, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 911,
-          "end": 923,
-          "text": "R. Gomez, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 259,
           "end": 269,
           "text": "1374545899",
@@ -1330,6 +1441,20 @@
           "text": "County Medical Center",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 861,
+          "end": 873,
+          "text": "R. Gomez, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 911,
+          "end": 923,
+          "text": "R. Gomez, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -1349,13 +1474,6 @@
           "category": "name"
         },
         {
-          "start": 107,
-          "end": 123,
-          "text": "Nicole Andersson",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 31,
           "end": 41,
           "text": "03/02/1993",
@@ -1368,6 +1486,34 @@
           "text": "50851122",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 64,
+          "end": 74,
+          "text": "12-02-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 88,
+          "end": 90,
+          "text": "70",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 107,
+          "end": 123,
+          "text": "Nicole Andersson",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 271,
+          "end": 304,
+          "text": "6368 Fourth Dr, Detroit, MI 48201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 315,
@@ -1384,17 +1530,10 @@
           "category": "contact"
         },
         {
-          "start": 271,
-          "end": 304,
-          "text": "6368 Fourth Dr, Detroit, MI 48201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 377,
           "end": 392,
           "text": "Victoria Walker",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -1419,11 +1558,10 @@
           "category": "identifier"
         },
         {
-          "start": 64,
-          "end": 74,
-          "text": "12-02-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 88,
+          "end": 90,
+          "text": "70",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -1440,15 +1578,15 @@
       "text": "CONSULTATION NOTE\n\nDATE: 12-30-2025\nPATIENT: Betty M\u00fcller\nDOB: May 20, 1941 | AGE: 71\nMRN: 28409776\n\nREQUESTING PHYSICIAN: Mohammed Washington, DO\nCONSULTANT: Dr. Murphy\nSPECIALTY: GI\nNPI: 1483564203\n\nREASON FOR CONSULTATION:\nDyspnea Workup\n\nHISTORY OF PRESENT ILLNESS:\nBetty M\u00fcller is a 71-year-old female referred for dyspnea workup.\nShe has a history of Asthma.\nHer symptoms began approximately 1 weeks ago.\n\nREVIEW OF SYSTEMS:\nConstitutional: No fever, chills, or weight loss\nCardiovascular: As per HPI\nRespiratory: No cough or shortness of breath at rest\nGI: No nausea, vomiting, or abdominal pain\n\nPHYSICAL EXAMINATION:\nGeneral: Well-appearing, no acute distress\nVital Signs: Stable\n\nASSESSMENT AND RECOMMENDATIONS:\n1. Dyspnea Workup - will obtain additional workup\n2. Recommend cardiac monitoring\n3. Will follow with patient during hospitalization\n\nThank you for this interesting consultation.\n\nDr. Murphy\nGI\nNPI: 1483564203\n",
       "entities": [
         {
-          "start": 45,
-          "end": 57,
-          "text": "Betty M\u00fcller",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
+          "start": 25,
+          "end": 35,
+          "text": "12-30-2025",
+          "entity_type": "DATE",
+          "category": "date"
         },
         {
-          "start": 270,
-          "end": 282,
+          "start": 45,
+          "end": 57,
           "text": "Betty M\u00fcller",
           "entity_type": "NAME_PATIENT",
           "category": "name"
@@ -1468,13 +1606,6 @@
           "category": "identifier"
         },
         {
-          "start": 25,
-          "end": 35,
-          "text": "12-30-2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 123,
           "end": 146,
           "text": "Mohammed Washington, DO",
@@ -1489,13 +1620,6 @@
           "category": "name"
         },
         {
-          "start": 902,
-          "end": 912,
-          "text": "Dr. Murphy",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 189,
           "end": 199,
           "text": "1483564203",
@@ -1503,11 +1627,44 @@
           "category": "identifier"
         },
         {
+          "start": 270,
+          "end": 282,
+          "text": "Betty M\u00fcller",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 288,
+          "end": 290,
+          "text": "71",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 902,
+          "end": 912,
+          "text": "Dr. Murphy",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 921,
           "end": 931,
           "text": "1483564203",
           "entity_type": "NPI",
           "category": "identifier"
+        },
+        {
+          "start": 83,
+          "end": 85,
+          "text": "71",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 288,
+          "end": 290,
+          "text": "71",
+          "entity_type": "AGE"
         }
       ],
       "template": "consultation",
@@ -1529,13 +1686,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 117,
-          "text": "Giulia Stewart",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 29,
           "end": 39,
           "text": "2003-11-07",
@@ -1548,6 +1698,34 @@
           "text": "57912262",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 62,
+          "end": 70,
+          "text": "12/19/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "50",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 117,
+          "text": "Giulia Stewart",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 245,
+          "end": 280,
+          "text": "6030 Second Court, Denver, CO 80201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 291,
@@ -1564,17 +1742,10 @@
           "category": "contact"
         },
         {
-          "start": 245,
-          "end": 280,
-          "text": "6030 Second Court, Denver, CO 80201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 364,
           "end": 380,
           "text": "Katherine Wilson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -1599,11 +1770,10 @@
           "category": "identifier"
         },
         {
-          "start": 62,
-          "end": 70,
-          "text": "12/19/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 84,
+          "end": 86,
+          "text": "50",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -1627,13 +1797,6 @@
           "category": "name"
         },
         {
-          "start": 101,
-          "end": 113,
-          "text": "Tyler Garcia",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 37,
           "text": "2005-08-03",
@@ -1646,6 +1809,34 @@
           "text": "87277086",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 60,
+          "end": 70,
+          "text": "12-11-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "73",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 101,
+          "end": 113,
+          "text": "Tyler Garcia",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 222,
+          "end": 256,
+          "text": "1888 West Street, Dallas, TX 75201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 267,
@@ -1662,17 +1853,10 @@
           "category": "contact"
         },
         {
-          "start": 222,
-          "end": 256,
-          "text": "1888 West Street, Dallas, TX 75201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 335,
           "end": 347,
           "text": "Laura Nelson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -1697,11 +1881,10 @@
           "category": "identifier"
         },
         {
-          "start": 60,
-          "end": 70,
-          "text": "12-11-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 84,
+          "end": 86,
+          "text": "73",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -1746,6 +1929,13 @@
           "category": "date"
         },
         {
+          "start": 137,
+          "end": 150,
+          "text": "Dr. Johansson",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 985,
           "end": 995,
           "text": "2025-12-24",
@@ -1753,11 +1943,10 @@
           "category": "date"
         },
         {
-          "start": 137,
-          "end": 150,
-          "text": "Dr. Johansson",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 66,
+          "end": 68,
+          "text": "65",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -1833,20 +2022,6 @@
           "category": "name"
         },
         {
-          "start": 893,
-          "end": 902,
-          "text": "Dr. Young",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 940,
-          "end": 949,
-          "text": "Dr. Young",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 257,
           "end": 267,
           "text": "1517518308",
@@ -1859,6 +2034,20 @@
           "text": "Presbyterian Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 893,
+          "end": 902,
+          "text": "Dr. Young",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 940,
+          "end": 949,
+          "text": "Dr. Young",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -1878,13 +2067,6 @@
           "category": "name"
         },
         {
-          "start": 100,
-          "end": 111,
-          "text": "Paul Martin",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 38,
           "text": "Feb 17, 1970",
@@ -1897,6 +2079,34 @@
           "text": "80669879",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 61,
+          "end": 69,
+          "text": "12/20/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 83,
+          "end": 85,
+          "text": "27",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 100,
+          "end": 111,
+          "text": "Paul Martin",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 226,
+          "end": 272,
+          "text": "9786 East Road, Suite 739, Nashville, TN 37201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 283,
@@ -1913,17 +2123,10 @@
           "category": "contact"
         },
         {
-          "start": 226,
-          "end": 272,
-          "text": "9786 East Road, Suite 739, Nashville, TN 37201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 343,
           "end": 354,
           "text": "Jack Dubois",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -1948,11 +2151,10 @@
           "category": "identifier"
         },
         {
-          "start": 61,
-          "end": 69,
-          "text": "12/20/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 83,
+          "end": 85,
+          "text": "27",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -1976,13 +2178,6 @@
           "category": "name"
         },
         {
-          "start": 100,
-          "end": 111,
-          "text": "Nancy Lewis",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 36,
           "text": "02-21-1948",
@@ -1995,6 +2190,34 @@
           "text": "76890827",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 59,
+          "end": 67,
+          "text": "12/27/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 81,
+          "end": 83,
+          "text": "32",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 100,
+          "end": 111,
+          "text": "Nancy Lewis",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 231,
+          "end": 267,
+          "text": "7906 Fifth Blvd, San Diego, CA 92101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 278,
@@ -2011,17 +2234,10 @@
           "category": "contact"
         },
         {
-          "start": 231,
-          "end": 267,
-          "text": "7906 Fifth Blvd, San Diego, CA 92101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 340,
           "end": 356,
           "text": "Michelle Edwards",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -2046,11 +2262,10 @@
           "category": "identifier"
         },
         {
-          "start": 59,
-          "end": 67,
-          "text": "12/27/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 81,
+          "end": 83,
+          "text": "32",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -2074,13 +2289,6 @@
           "category": "name"
         },
         {
-          "start": 101,
-          "end": 111,
-          "text": "Betty Cruz",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 25,
           "end": 35,
           "text": "08-01-1940",
@@ -2093,6 +2301,34 @@
           "text": "65026398",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 58,
+          "end": 68,
+          "text": "12-13-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 82,
+          "end": 84,
+          "text": "30",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 101,
+          "end": 111,
+          "text": "Betty Cruz",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 260,
+          "end": 299,
+          "text": "6513 Magnolia Avenue, Detroit, MI 48201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 310,
@@ -2109,17 +2345,10 @@
           "category": "contact"
         },
         {
-          "start": 260,
-          "end": 299,
-          "text": "6513 Magnolia Avenue, Detroit, MI 48201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 371,
           "end": 384,
           "text": "Douglas Perez",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -2144,11 +2373,10 @@
           "category": "identifier"
         },
         {
-          "start": 58,
-          "end": 68,
-          "text": "12-13-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 82,
+          "end": 84,
+          "text": "30",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -2193,6 +2421,13 @@
           "category": "date"
         },
         {
+          "start": 135,
+          "end": 158,
+          "text": "Dr. Christopher Sanchez",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 993,
           "end": 1003,
           "text": "2025-12-28",
@@ -2200,11 +2435,10 @@
           "category": "date"
         },
         {
-          "start": 135,
-          "end": 158,
-          "text": "Dr. Christopher Sanchez",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 64,
+          "end": 66,
+          "text": "68",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -2280,20 +2514,6 @@
           "category": "name"
         },
         {
-          "start": 945,
-          "end": 961,
-          "text": "Ahmed Nguyen, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 999,
-          "end": 1015,
-          "text": "Ahmed Nguyen, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 260,
           "end": 270,
           "text": "1995342833",
@@ -2306,6 +2526,20 @@
           "text": "Baptist Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 945,
+          "end": 961,
+          "text": "Ahmed Nguyen, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 999,
+          "end": 1015,
+          "text": "Ahmed Nguyen, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -2346,6 +2580,13 @@
           "category": "date"
         },
         {
+          "start": 137,
+          "end": 156,
+          "text": "Alexander Gomez, MD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 991,
           "end": 1001,
           "text": "2025-12-26",
@@ -2353,11 +2594,10 @@
           "category": "date"
         },
         {
-          "start": 137,
-          "end": 156,
-          "text": "Alexander Gomez, MD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 66,
+          "end": 68,
+          "text": "23",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -2398,6 +2638,13 @@
           "category": "date"
         },
         {
+          "start": 135,
+          "end": 148,
+          "text": "Dr. Hernandez",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 983,
           "end": 993,
           "text": "2025-12-25",
@@ -2405,11 +2652,10 @@
           "category": "date"
         },
         {
-          "start": 135,
-          "end": 148,
-          "text": "Dr. Hernandez",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 64,
+          "end": 66,
+          "text": "56",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -2421,6 +2667,13 @@
       "id": "prog_30836",
       "text": "PROGRESS NOTE\n\nDate: 12-27-2025 20:13\nPatient: Ryan Moore\nDOB: 1969-12-15 | Age: 71\nMRN: 46160937\nRoom: 719\nHospital Day: #9\n\nSUBJECTIVE:\nPatient reports feeling better today. He slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nDr. Mei Gutierrez\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "12-27-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 57,
@@ -2443,18 +2696,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12-27-2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 626,
           "end": 643,
           "text": "Dr. Mei Gutierrez",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 81,
+          "end": 83,
+          "text": "71",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 104,
+          "end": 107,
+          "text": "719",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -2476,13 +2734,6 @@
           "category": "name"
         },
         {
-          "start": 107,
-          "end": 118,
-          "text": "Brian Evans",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 43,
           "text": "December 11, 1985",
@@ -2495,6 +2746,34 @@
           "text": "99913412",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 66,
+          "end": 76,
+          "text": "12/19/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 90,
+          "end": 92,
+          "text": "21",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 107,
+          "end": 118,
+          "text": "Brian Evans",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 235,
+          "end": 278,
+          "text": "635 Fifth Blvd, # 359, Fort Worth, TX 76101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 289,
@@ -2511,17 +2790,10 @@
           "category": "contact"
         },
         {
-          "start": 235,
-          "end": 278,
-          "text": "635 Fifth Blvd, # 359, Fort Worth, TX 76101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 356,
           "end": 370,
           "text": "Linda Anderson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -2546,11 +2818,10 @@
           "category": "identifier"
         },
         {
-          "start": 66,
-          "end": 76,
-          "text": "12/19/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 90,
+          "end": 92,
+          "text": "21",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -2595,6 +2866,13 @@
           "category": "date"
         },
         {
+          "start": 139,
+          "end": 154,
+          "text": "Dr. Laura Brown",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 989,
           "end": 999,
           "text": "2025-12-29",
@@ -2602,11 +2880,10 @@
           "category": "date"
         },
         {
-          "start": 139,
-          "end": 154,
-          "text": "Dr. Laura Brown",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 68,
+          "end": 70,
+          "text": "59",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -2626,13 +2903,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 115,
-          "text": "Gary Okonkwo",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 39,
           "text": "Sep 17, 1951",
@@ -2645,6 +2915,34 @@
           "text": "31306555",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 62,
+          "end": 72,
+          "text": "2025-12-13",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 86,
+          "end": 88,
+          "text": "74",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 115,
+          "text": "Gary Okonkwo",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 243,
+          "end": 291,
+          "text": "5544 Dogwood Trail, Unit 68, Charlotte, NC 28201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 302,
@@ -2661,17 +2959,10 @@
           "category": "contact"
         },
         {
-          "start": 243,
-          "end": 291,
-          "text": "5544 Dogwood Trail, Unit 68, Charlotte, NC 28201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 373,
           "end": 385,
           "text": "Diane Taylor",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -2696,11 +2987,10 @@
           "category": "identifier"
         },
         {
-          "start": 62,
-          "end": 72,
-          "text": "2025-12-13",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 86,
+          "end": 88,
+          "text": "74",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -2724,13 +3014,6 @@
           "category": "name"
         },
         {
-          "start": 108,
-          "end": 125,
-          "text": "Victoria Martinez",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 32,
           "end": 42,
           "text": "10/05/1966",
@@ -2743,6 +3026,34 @@
           "text": "26937148",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 65,
+          "end": 75,
+          "text": "12/02/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 89,
+          "end": 91,
+          "text": "28",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 108,
+          "end": 125,
+          "text": "Victoria Martinez",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 237,
+          "end": 272,
+          "text": "9788 Eighth Ln, Baltimore, MD 21201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 283,
@@ -2759,17 +3070,10 @@
           "category": "contact"
         },
         {
-          "start": 237,
-          "end": 272,
-          "text": "9788 Eighth Ln, Baltimore, MD 21201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 348,
           "end": 361,
           "text": "Benjamin Diaz",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -2794,11 +3098,10 @@
           "category": "identifier"
         },
         {
-          "start": 65,
-          "end": 75,
-          "text": "12/02/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 89,
+          "end": 91,
+          "text": "28",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -2843,13 +3146,6 @@
           "category": "date"
         },
         {
-          "start": 602,
-          "end": 612,
-          "text": "12-30-2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 142,
           "end": 161,
           "text": "Gregory Mensah, PhD",
@@ -2862,6 +3158,13 @@
           "text": "Dr. Robert Jackson",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 602,
+          "end": 612,
+          "text": "12-30-2025",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -2904,13 +3207,6 @@
           "category": "date"
         },
         {
-          "start": 581,
-          "end": 591,
-          "text": "2025-12-21",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 132,
           "end": 140,
           "text": "Dr. Wong",
@@ -2923,6 +3219,13 @@
           "text": "G. Flores, PhD",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 581,
+          "end": 591,
+          "text": "2025-12-21",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -2944,13 +3247,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 115,
-          "text": "Pierre Garcia",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 28,
           "end": 38,
           "text": "1939-07-22",
@@ -2963,6 +3259,34 @@
           "text": "19255216",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 61,
+          "end": 71,
+          "text": "2025-12-25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "62",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 115,
+          "text": "Pierre Garcia",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 221,
+          "end": 260,
+          "text": "8032 Washington Ct, Nashville, TN 37201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 271,
@@ -2979,17 +3303,10 @@
           "category": "contact"
         },
         {
-          "start": 221,
-          "end": 260,
-          "text": "8032 Washington Ct, Nashville, TN 37201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 343,
           "end": 352,
           "text": "Amy Reyes",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -3014,11 +3331,10 @@
           "category": "identifier"
         },
         {
-          "start": 61,
-          "end": 71,
-          "text": "2025-12-25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "62",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -3098,20 +3414,6 @@
           "category": "name"
         },
         {
-          "start": 883,
-          "end": 894,
-          "text": "K. Khan, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 932,
-          "end": 943,
-          "text": "K. Khan, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 262,
           "end": 272,
           "text": "1046618397",
@@ -3124,6 +3426,20 @@
           "text": "Regional Medical Center",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 883,
+          "end": 894,
+          "text": "K. Khan, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 932,
+          "end": 943,
+          "text": "K. Khan, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -3164,13 +3480,6 @@
           "category": "date"
         },
         {
-          "start": 581,
-          "end": 591,
-          "text": "12/20/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 135,
           "end": 144,
           "text": "Dr. Perez",
@@ -3183,6 +3492,13 @@
           "text": "D. Lopez, RN",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 581,
+          "end": 591,
+          "text": "12/20/2025",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -3204,13 +3520,6 @@
           "category": "name"
         },
         {
-          "start": 101,
-          "end": 111,
-          "text": "Luis Reyes",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 25,
           "end": 37,
           "text": "Aug 22, 1933",
@@ -3223,6 +3532,34 @@
           "text": "96300902",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 60,
+          "end": 70,
+          "text": "12-16-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "90",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 101,
+          "end": 111,
+          "text": "Luis Reyes",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 213,
+          "end": 247,
+          "text": "7206 Pine Pl, Fort Worth, TX 76101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 258,
@@ -3239,17 +3576,10 @@
           "category": "contact"
         },
         {
-          "start": 213,
-          "end": 247,
-          "text": "7206 Pine Pl, Fort Worth, TX 76101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 318,
           "end": 328,
           "text": "Jamal Khan",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -3274,11 +3604,10 @@
           "category": "identifier"
         },
         {
-          "start": 60,
-          "end": 70,
-          "text": "12-16-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 84,
+          "end": 86,
+          "text": "90",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -3323,13 +3652,6 @@
           "category": "date"
         },
         {
-          "start": 602,
-          "end": 610,
-          "text": "12/16/25",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 127,
           "end": 141,
           "text": "O. Perez, APRN",
@@ -3342,6 +3664,13 @@
           "text": "Dr. Rachel Patel",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 602,
+          "end": 610,
+          "text": "12/16/25",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -3384,13 +3713,6 @@
           "category": "date"
         },
         {
-          "start": 609,
-          "end": 619,
-          "text": "12-30-2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 149,
           "end": 169,
           "text": "Dr. Nicole Hernandez",
@@ -3403,6 +3725,13 @@
           "text": "Dr. Edwards",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 609,
+          "end": 619,
+          "text": "12-30-2025",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -3424,13 +3753,6 @@
           "category": "name"
         },
         {
-          "start": 108,
-          "end": 120,
-          "text": "Brenda White",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 44,
           "text": "November 27, 1952",
@@ -3443,6 +3765,34 @@
           "text": "22246348",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 67,
+          "end": 75,
+          "text": "12/28/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 89,
+          "end": 91,
+          "text": "92",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 108,
+          "end": 120,
+          "text": "Brenda White",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 238,
+          "end": 275,
+          "text": "1714 Forest Drive, Portland, OR 97201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 286,
@@ -3459,17 +3809,10 @@
           "category": "contact"
         },
         {
-          "start": 238,
-          "end": 275,
-          "text": "1714 Forest Drive, Portland, OR 97201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 344,
           "end": 356,
           "text": "Julie Miller",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -3494,11 +3837,10 @@
           "category": "identifier"
         },
         {
-          "start": 67,
-          "end": 75,
-          "text": "12/28/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 89,
+          "end": 91,
+          "text": "92",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -3522,13 +3864,6 @@
           "category": "name"
         },
         {
-          "start": 107,
-          "end": 123,
-          "text": "Michelle Okonkwo",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 31,
           "end": 41,
           "text": "1999-07-14",
@@ -3541,6 +3876,34 @@
           "text": "82828034",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 64,
+          "end": 74,
+          "text": "12/18/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 88,
+          "end": 90,
+          "text": "45",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 107,
+          "end": 123,
+          "text": "Michelle Okonkwo",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 245,
+          "end": 281,
+          "text": "9570 Peach Street, Memphis, TN 38101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 292,
@@ -3557,17 +3920,10 @@
           "category": "contact"
         },
         {
-          "start": 245,
-          "end": 281,
-          "text": "9570 Peach Street, Memphis, TN 38101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 364,
           "end": 380,
           "text": "Virginia Morales",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -3592,11 +3948,10 @@
           "category": "identifier"
         },
         {
-          "start": 64,
-          "end": 74,
-          "text": "12/18/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 88,
+          "end": 90,
+          "text": "45",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -3620,13 +3975,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 115,
-          "text": "Sophie Lopez",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 37,
           "text": "10-19-1986",
@@ -3639,6 +3987,34 @@
           "text": "32978158",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 60,
+          "end": 70,
+          "text": "2025-12-10",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "82",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 115,
+          "text": "Sophie Lopez",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 227,
+          "end": 256,
+          "text": "465 Elm St, Memphis, TN 38101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 267,
@@ -3655,17 +4031,10 @@
           "category": "contact"
         },
         {
-          "start": 227,
-          "end": 256,
-          "text": "465 Elm St, Memphis, TN 38101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 329,
           "end": 343,
           "text": "Karen Yamamoto",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -3690,11 +4059,10 @@
           "category": "identifier"
         },
         {
-          "start": 60,
-          "end": 70,
-          "text": "2025-12-10",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 84,
+          "end": 86,
+          "text": "82",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -3739,6 +4107,13 @@
           "category": "date"
         },
         {
+          "start": 134,
+          "end": 150,
+          "text": "Dr. Jacob Murphy",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 985,
           "end": 995,
           "text": "12-23-2025",
@@ -3746,11 +4121,10 @@
           "category": "date"
         },
         {
-          "start": 134,
-          "end": 150,
-          "text": "Dr. Jacob Murphy",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 63,
+          "end": 65,
+          "text": "55",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -3826,20 +4200,6 @@
           "category": "name"
         },
         {
-          "start": 893,
-          "end": 908,
-          "text": "J. Collins, PhD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 946,
-          "end": 961,
-          "text": "J. Collins, PhD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 273,
           "end": 283,
           "text": "1790874063",
@@ -3852,6 +4212,20 @@
           "text": "General Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 893,
+          "end": 908,
+          "text": "J. Collins, PhD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 946,
+          "end": 961,
+          "text": "J. Collins, PhD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -3927,20 +4301,6 @@
           "category": "name"
         },
         {
-          "start": 922,
-          "end": 939,
-          "text": "Maria Morales, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 977,
-          "end": 994,
-          "text": "Maria Morales, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 264,
           "end": 274,
           "text": "1866296191",
@@ -3953,6 +4313,20 @@
           "text": "Regional Medical Center",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 922,
+          "end": 939,
+          "text": "Maria Morales, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 977,
+          "end": 994,
+          "text": "Maria Morales, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -3972,13 +4346,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 117,
-          "text": "Patrick Parker",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 29,
           "end": 39,
           "text": "10/11/1965",
@@ -3991,6 +4358,34 @@
           "text": "50308572",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 62,
+          "end": 72,
+          "text": "2025-12-21",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 86,
+          "end": 88,
+          "text": "26",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 117,
+          "text": "Patrick Parker",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 238,
+          "end": 279,
+          "text": "4845 Walnut Road, # 694, Dallas, TX 75201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 290,
@@ -4007,17 +4402,10 @@
           "category": "contact"
         },
         {
-          "start": 238,
-          "end": 279,
-          "text": "4845 Walnut Road, # 694, Dallas, TX 75201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 356,
           "end": 369,
           "text": "Sharon Rogers",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -4042,11 +4430,10 @@
           "category": "identifier"
         },
         {
-          "start": 62,
-          "end": 72,
-          "text": "2025-12-21",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 86,
+          "end": 88,
+          "text": "26",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -4126,20 +4513,6 @@
           "category": "name"
         },
         {
-          "start": 967,
-          "end": 985,
-          "text": "Dr. Pierre Stewart",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 1023,
-          "end": 1041,
-          "text": "Dr. Pierre Stewart",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 277,
           "end": 287,
           "text": "1148902509",
@@ -4152,6 +4525,20 @@
           "text": "Presbyterian Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 967,
+          "end": 985,
+          "text": "Dr. Pierre Stewart",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 1023,
+          "end": 1041,
+          "text": "Dr. Pierre Stewart",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -4163,6 +4550,13 @@
       "id": "prog_44003",
       "text": "PROGRESS NOTE\n\nDate: 12/28/2025 18:42\nPatient: Brenda Van Der Berg\nDOB: 1966-05-09 | Age: 37\nMRN: 35281262\nRoom: 629\nHospital Day: #5\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nE. Washington, MD\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "12/28/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 66,
@@ -4185,18 +4579,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12/28/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 636,
           "end": 653,
           "text": "E. Washington, MD",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 90,
+          "end": 92,
+          "text": "37",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 113,
+          "end": 116,
+          "text": "629",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -4274,20 +4673,6 @@
           "category": "name"
         },
         {
-          "start": 963,
-          "end": 971,
-          "text": "Dr. Cook",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 1009,
-          "end": 1017,
-          "text": "Dr. Cook",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 254,
           "end": 264,
           "text": "1118233984",
@@ -4300,6 +4685,20 @@
           "text": "Community Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 963,
+          "end": 971,
+          "text": "Dr. Cook",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 1009,
+          "end": 1017,
+          "text": "Dr. Cook",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -4319,13 +4718,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 113,
-          "text": "Julie Reyes",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 36,
           "text": "1995-01-13",
@@ -4338,6 +4730,34 @@
           "text": "24665841",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 59,
+          "end": 69,
+          "text": "12/18/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 83,
+          "end": 85,
+          "text": "24",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 113,
+          "text": "Julie Reyes",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 237,
+          "end": 271,
+          "text": "6913 River Lane, Phoenix, AZ 85001",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 282,
@@ -4354,17 +4774,10 @@
           "category": "contact"
         },
         {
-          "start": 237,
-          "end": 271,
-          "text": "6913 River Lane, Phoenix, AZ 85001",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 347,
           "end": 359,
           "text": "Kevin Carter",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -4389,11 +4802,10 @@
           "category": "identifier"
         },
         {
-          "start": 59,
-          "end": 69,
-          "text": "12/18/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 83,
+          "end": 85,
+          "text": "24",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -4473,20 +4885,6 @@
           "category": "name"
         },
         {
-          "start": 986,
-          "end": 996,
-          "text": "Dr. Nelson",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 1034,
-          "end": 1044,
-          "text": "Dr. Nelson",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 264,
           "end": 274,
           "text": "1459375261",
@@ -4499,6 +4897,20 @@
           "text": "General Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 986,
+          "end": 996,
+          "text": "Dr. Nelson",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 1034,
+          "end": 1044,
+          "text": "Dr. Nelson",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -4518,13 +4930,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 113,
-          "text": "Justin Diaz",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 40,
           "text": "April 19, 1962",
@@ -4537,6 +4942,34 @@
           "text": "35140847",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 63,
+          "end": 71,
+          "text": "12/30/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "18",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 113,
+          "text": "Justin Diaz",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 232,
+          "end": 270,
+          "text": "8619 Ninth Circle, Las Vegas, NV 89101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 281,
@@ -4553,17 +4986,10 @@
           "category": "contact"
         },
         {
-          "start": 232,
-          "end": 270,
-          "text": "8619 Ninth Circle, Las Vegas, NV 89101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 340,
           "end": 352,
           "text": "Emily Garcia",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -4588,11 +5014,10 @@
           "category": "identifier"
         },
         {
-          "start": 63,
-          "end": 71,
-          "text": "12/30/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "18",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -4637,6 +5062,13 @@
           "category": "date"
         },
         {
+          "start": 134,
+          "end": 152,
+          "text": "Dr. Jessica Flores",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 987,
           "end": 997,
           "text": "12/26/2025",
@@ -4644,11 +5076,10 @@
           "category": "date"
         },
         {
-          "start": 134,
-          "end": 152,
-          "text": "Dr. Jessica Flores",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 63,
+          "end": 65,
+          "text": "25",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -4660,6 +5091,13 @@
       "id": "prog_32570",
       "text": "PROGRESS NOTE\n\nDate: 2025-12-27 17:56\nPatient: Sandra Turner\nDOB: Mar 19, 1988 | Age: 30\nMRN: 88205594\nRoom: 208\nHospital Day: #1\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nS. Roberts, DNP\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "2025-12-27",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 60,
@@ -4682,18 +5120,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "2025-12-27",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 632,
           "end": 647,
           "text": "S. Roberts, DNP",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 86,
+          "end": 88,
+          "text": "30",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 109,
+          "end": 112,
+          "text": "208",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -4715,13 +5158,6 @@
           "category": "name"
         },
         {
-          "start": 107,
-          "end": 125,
-          "text": "Mohammed Hernandez",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 33,
           "end": 43,
           "text": "10-03-1999",
@@ -4734,6 +5170,34 @@
           "text": "64193837",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 66,
+          "end": 76,
+          "text": "2025-12-14",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 90,
+          "end": 92,
+          "text": "41",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 107,
+          "end": 125,
+          "text": "Mohammed Hernandez",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 265,
+          "end": 304,
+          "text": "1344 First Parkway, Las Vegas, NV 89101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 315,
@@ -4750,17 +5214,10 @@
           "category": "contact"
         },
         {
-          "start": 265,
-          "end": 304,
-          "text": "1344 First Parkway, Las Vegas, NV 89101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 379,
           "end": 394,
           "text": "Keisha Gonzalez",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -4785,11 +5242,10 @@
           "category": "identifier"
         },
         {
-          "start": 66,
-          "end": 76,
-          "text": "2025-12-14",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 90,
+          "end": 92,
+          "text": "41",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -4813,13 +5269,6 @@
           "category": "name"
         },
         {
-          "start": 108,
-          "end": 119,
-          "text": "Maria Young",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 42,
           "text": "January 10, 1995",
@@ -4832,6 +5281,34 @@
           "text": "92594562",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 65,
+          "end": 75,
+          "text": "12/11/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 89,
+          "end": 91,
+          "text": "36",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 108,
+          "end": 119,
+          "text": "Maria Young",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 237,
+          "end": 272,
+          "text": "5124 Spring Rd, Las Vegas, NV 89101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 283,
@@ -4848,17 +5325,10 @@
           "category": "contact"
         },
         {
-          "start": 237,
-          "end": 272,
-          "text": "5124 Spring Rd, Las Vegas, NV 89101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 342,
           "end": 356,
           "text": "Richard Torres",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -4883,11 +5353,10 @@
           "category": "identifier"
         },
         {
-          "start": 65,
-          "end": 75,
-          "text": "12/11/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 89,
+          "end": 91,
+          "text": "36",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -4967,20 +5436,6 @@
           "category": "name"
         },
         {
-          "start": 939,
-          "end": 955,
-          "text": "J. Yamamoto, PhD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 993,
-          "end": 1009,
-          "text": "J. Yamamoto, PhD",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 284,
           "end": 294,
           "text": "1692966272",
@@ -4993,6 +5448,20 @@
           "text": "Memorial Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 939,
+          "end": 955,
+          "text": "J. Yamamoto, PhD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 993,
+          "end": 1009,
+          "text": "J. Yamamoto, PhD",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -5012,13 +5481,6 @@
           "category": "name"
         },
         {
-          "start": 114,
-          "end": 130,
-          "text": "Barbara Robinson",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 31,
           "end": 48,
           "text": "December 28, 1971",
@@ -5031,6 +5493,34 @@
           "text": "19553585",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 71,
+          "end": 81,
+          "text": "12/07/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 95,
+          "end": 97,
+          "text": "54",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 114,
+          "end": 130,
+          "text": "Barbara Robinson",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 242,
+          "end": 278,
+          "text": "3242 Second Ave, San Diego, CA 92101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 289,
@@ -5047,17 +5537,10 @@
           "category": "contact"
         },
         {
-          "start": 242,
-          "end": 278,
-          "text": "3242 Second Ave, San Diego, CA 92101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 350,
           "end": 359,
           "text": "Anna Cook",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -5082,11 +5565,10 @@
           "category": "identifier"
         },
         {
-          "start": 71,
-          "end": 81,
-          "text": "12/07/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 95,
+          "end": 97,
+          "text": "54",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -5110,13 +5592,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 115,
-          "text": "Steven M\u00fcller",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 28,
           "end": 40,
           "text": "Mar 09, 1937",
@@ -5129,6 +5604,34 @@
           "text": "91415657",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 63,
+          "end": 71,
+          "text": "12/18/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "78",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 115,
+          "text": "Steven M\u00fcller",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 247,
+          "end": 285,
+          "text": "5108 West Parkway, Nashville, TN 37201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 296,
@@ -5145,17 +5648,10 @@
           "category": "contact"
         },
         {
-          "start": 247,
-          "end": 285,
-          "text": "5108 West Parkway, Nashville, TN 37201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 360,
           "end": 375,
           "text": "Joseph Robinson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -5180,11 +5676,10 @@
           "category": "identifier"
         },
         {
-          "start": 63,
-          "end": 71,
-          "text": "12/18/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "78",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -5208,13 +5703,6 @@
           "category": "name"
         },
         {
-          "start": 105,
-          "end": 119,
-          "text": "Kenneth Wright",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 29,
           "end": 43,
           "text": "March 27, 1942",
@@ -5227,6 +5715,34 @@
           "text": "22309586",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 66,
+          "end": 74,
+          "text": "12/19/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 88,
+          "end": 90,
+          "text": "75",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 105,
+          "end": 119,
+          "text": "Kenneth Wright",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 256,
+          "end": 290,
+          "text": "6496 Seventh Dr, Phoenix, AZ 85001",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 301,
@@ -5243,17 +5759,10 @@
           "category": "contact"
         },
         {
-          "start": 256,
-          "end": 290,
-          "text": "6496 Seventh Dr, Phoenix, AZ 85001",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 369,
           "end": 383,
           "text": "Mary Hernandez",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -5278,11 +5787,10 @@
           "category": "identifier"
         },
         {
-          "start": 66,
-          "end": 74,
-          "text": "12/19/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 88,
+          "end": 90,
+          "text": "75",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -5306,13 +5814,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 115,
-          "text": "Justin Garcia",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 28,
           "end": 38,
           "text": "1997-06-15",
@@ -5325,6 +5826,34 @@
           "text": "74300930",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 61,
+          "end": 71,
+          "text": "12/07/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "54",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 115,
+          "text": "Justin Garcia",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 243,
+          "end": 275,
+          "text": "4451 Hill Ave, Memphis, TN 38101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 286,
@@ -5341,17 +5870,10 @@
           "category": "contact"
         },
         {
-          "start": 243,
-          "end": 275,
-          "text": "4451 Hill Ave, Memphis, TN 38101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 346,
           "end": 360,
           "text": "Jose Andersson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -5376,11 +5898,10 @@
           "category": "identifier"
         },
         {
-          "start": 61,
-          "end": 71,
-          "text": "12/07/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "54",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -5460,20 +5981,6 @@
           "category": "name"
         },
         {
-          "start": 894,
-          "end": 910,
-          "text": "Lucia Morgan, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 948,
-          "end": 964,
-          "text": "Lucia Morgan, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 265,
           "end": 275,
           "text": "1458771759",
@@ -5486,6 +5993,20 @@
           "text": "VA Medical Center",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 894,
+          "end": 910,
+          "text": "Lucia Morgan, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 948,
+          "end": 964,
+          "text": "Lucia Morgan, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -5497,6 +6018,13 @@
       "id": "prog_31352",
       "text": "PROGRESS NOTE\n\nDate: 2025-12-30 17:10\nPatient: Ashley Rossi\nDOB: April 12, 2004 | Age: 75\nMRN: 89731181\nRoom: 281\nHospital Day: #1\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nN. Torres, MD\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "2025-12-30",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 59,
@@ -5519,18 +6047,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "2025-12-30",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 633,
           "end": 646,
           "text": "N. Torres, MD",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 87,
+          "end": 89,
+          "text": "75",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 110,
+          "end": 113,
+          "text": "281",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -5552,13 +6085,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 115,
-          "text": "Jerry Carter",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 39,
           "text": "Sep 09, 1948",
@@ -5571,6 +6097,34 @@
           "text": "11540956",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 62,
+          "end": 72,
+          "text": "12/07/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 86,
+          "end": 88,
+          "text": "94",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 115,
+          "text": "Jerry Carter",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 235,
+          "end": 276,
+          "text": "4372 Summit Highway, Fort Worth, TX 76101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 287,
@@ -5587,17 +6141,10 @@
           "category": "contact"
         },
         {
-          "start": 235,
-          "end": 276,
-          "text": "4372 Summit Highway, Fort Worth, TX 76101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 353,
           "end": 361,
           "text": "Jack Lee",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -5622,11 +6169,10 @@
           "category": "identifier"
         },
         {
-          "start": 62,
-          "end": 72,
-          "text": "12/07/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 86,
+          "end": 88,
+          "text": "94",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -5671,6 +6217,13 @@
           "category": "date"
         },
         {
+          "start": 136,
+          "end": 153,
+          "text": "Paul Thomas, APRN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 988,
           "end": 996,
           "text": "12/29/25",
@@ -5678,11 +6231,10 @@
           "category": "date"
         },
         {
-          "start": 136,
-          "end": 153,
-          "text": "Paul Thomas, APRN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 67,
+          "end": 69,
+          "text": "37",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -5758,20 +6310,6 @@
           "category": "name"
         },
         {
-          "start": 986,
-          "end": 1011,
-          "text": "Ashley Van Der Berg, PA-C",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 1049,
-          "end": 1074,
-          "text": "Ashley Van Der Berg, PA-C",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 284,
           "end": 294,
           "text": "1933272795",
@@ -5784,6 +6322,20 @@
           "text": "Methodist Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 986,
+          "end": 1011,
+          "text": "Ashley Van Der Berg, PA-C",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 1049,
+          "end": 1074,
+          "text": "Ashley Van Der Berg, PA-C",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -5795,6 +6347,13 @@
       "id": "prog_91665",
       "text": "PROGRESS NOTE\n\nDate: 12/27/2025 18:35\nPatient: Nathan Hernandez\nDOB: 04-27-1952 | Age: 51\nMRN: 89865944\nRoom: 427\nHospital Day: #1\n\nSUBJECTIVE:\nPatient reports feeling better today. He slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nC. Adams, PA-C\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "12/27/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 63,
@@ -5817,18 +6376,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12/27/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 632,
           "end": 646,
           "text": "C. Adams, PA-C",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 87,
+          "end": 89,
+          "text": "51",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 110,
+          "end": 113,
+          "text": "427",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -5871,6 +6435,13 @@
           "category": "date"
         },
         {
+          "start": 136,
+          "end": 148,
+          "text": "L. Adams, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 983,
           "end": 993,
           "text": "12/25/2025",
@@ -5878,11 +6449,10 @@
           "category": "date"
         },
         {
-          "start": 136,
-          "end": 148,
-          "text": "L. Adams, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 65,
+          "end": 67,
+          "text": "37",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -5923,6 +6493,13 @@
           "category": "date"
         },
         {
+          "start": 132,
+          "end": 141,
+          "text": "Dr. Lopez",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 976,
           "end": 984,
           "text": "12/26/25",
@@ -5930,11 +6507,10 @@
           "category": "date"
         },
         {
-          "start": 132,
-          "end": 141,
-          "text": "Dr. Lopez",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 63,
+          "end": 65,
+          "text": "44",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -5947,15 +6523,15 @@
       "text": "CONSULTATION NOTE\n\nDATE: 2025-12-29\nPATIENT: Amara White\nDOB: 11-03-1965 | AGE: 46\nMRN: 57685330\n\nREQUESTING PHYSICIAN: Olivia Nelson, RN\nCONSULTANT: Dr. Lucia Thomas\nSPECIALTY: GI\nNPI: 1999173812\n\nREASON FOR CONSULTATION:\nEvaluation Of Chest Pain\n\nHISTORY OF PRESENT ILLNESS:\nAmara White is a 46-year-old female referred for evaluation of chest pain.\nShe has a history of Atrial Fibrillation.\nHer symptoms began approximately 2 weeks ago.\n\nREVIEW OF SYSTEMS:\nConstitutional: No fever, chills, or weight loss\nCardiovascular: As per HPI\nRespiratory: No cough or shortness of breath at rest\nGI: No nausea, vomiting, or abdominal pain\n\nPHYSICAL EXAMINATION:\nGeneral: Well-appearing, no acute distress\nVital Signs: Stable\n\nASSESSMENT AND RECOMMENDATIONS:\n1. Evaluation Of Chest Pain - will obtain additional workup\n2. Recommend cardiac monitoring\n3. Will follow with patient during hospitalization\n\nThank you for this interesting consultation.\n\nDr. Lucia Thomas\nGI\nNPI: 1999173812\n",
       "entities": [
         {
-          "start": 45,
-          "end": 56,
-          "text": "Amara White",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
+          "start": 25,
+          "end": 35,
+          "text": "2025-12-29",
+          "entity_type": "DATE",
+          "category": "date"
         },
         {
-          "start": 277,
-          "end": 288,
+          "start": 45,
+          "end": 56,
           "text": "Amara White",
           "entity_type": "NAME_PATIENT",
           "category": "name"
@@ -5975,13 +6551,6 @@
           "category": "identifier"
         },
         {
-          "start": 25,
-          "end": 35,
-          "text": "2025-12-29",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 120,
           "end": 137,
           "text": "Olivia Nelson, RN",
@@ -5996,13 +6565,6 @@
           "category": "name"
         },
         {
-          "start": 941,
-          "end": 957,
-          "text": "Dr. Lucia Thomas",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 186,
           "end": 196,
           "text": "1999173812",
@@ -6010,11 +6572,44 @@
           "category": "identifier"
         },
         {
+          "start": 277,
+          "end": 288,
+          "text": "Amara White",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 294,
+          "end": 296,
+          "text": "46",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 941,
+          "end": 957,
+          "text": "Dr. Lucia Thomas",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 966,
           "end": 976,
           "text": "1999173812",
           "entity_type": "NPI",
           "category": "identifier"
+        },
+        {
+          "start": 80,
+          "end": 82,
+          "text": "46",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 294,
+          "end": 296,
+          "text": "46",
+          "entity_type": "AGE"
         }
       ],
       "template": "consultation",
@@ -6092,20 +6687,6 @@
           "category": "name"
         },
         {
-          "start": 861,
-          "end": 870,
-          "text": "Dr. Perez",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 908,
-          "end": 917,
-          "text": "Dr. Perez",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 255,
           "end": 265,
           "text": "1287280808",
@@ -6118,6 +6699,20 @@
           "text": "University Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 861,
+          "end": 870,
+          "text": "Dr. Perez",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 908,
+          "end": 917,
+          "text": "Dr. Perez",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -6137,13 +6732,6 @@
           "category": "name"
         },
         {
-          "start": 106,
-          "end": 123,
-          "text": "Kyle Van Der Berg",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 32,
           "end": 42,
           "text": "05/22/1949",
@@ -6156,6 +6744,34 @@
           "text": "72445234",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 65,
+          "end": 75,
+          "text": "2025-12-25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 89,
+          "end": 91,
+          "text": "50",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 106,
+          "end": 123,
+          "text": "Kyle Van Der Berg",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 240,
+          "end": 273,
+          "text": "5662 Hickory Ln, Boston, MA 02101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 284,
@@ -6172,17 +6788,10 @@
           "category": "contact"
         },
         {
-          "start": 240,
-          "end": 273,
-          "text": "5662 Hickory Ln, Boston, MA 02101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 357,
           "end": 372,
           "text": "Jennifer M\u00fcller",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -6207,11 +6816,10 @@
           "category": "identifier"
         },
         {
-          "start": 65,
-          "end": 75,
-          "text": "2025-12-25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 89,
+          "end": 91,
+          "text": "50",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -6235,13 +6843,6 @@
           "category": "name"
         },
         {
-          "start": 105,
-          "end": 121,
-          "text": "Dorothy Mitchell",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 31,
           "end": 41,
           "text": "10/20/1966",
@@ -6254,6 +6855,34 @@
           "text": "17061037",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 64,
+          "end": 72,
+          "text": "12/23/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 86,
+          "end": 88,
+          "text": "57",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 105,
+          "end": 121,
+          "text": "Dorothy Mitchell",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 259,
+          "end": 294,
+          "text": "7260 Cherry Ct, Nashville, TN 37201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 305,
@@ -6270,17 +6899,10 @@
           "category": "contact"
         },
         {
-          "start": 259,
-          "end": 294,
-          "text": "7260 Cherry Ct, Nashville, TN 37201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 377,
           "end": 387,
           "text": "Tyler Khan",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -6305,11 +6927,10 @@
           "category": "identifier"
         },
         {
-          "start": 64,
-          "end": 72,
-          "text": "12/23/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 86,
+          "end": 88,
+          "text": "57",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -6354,13 +6975,6 @@
           "category": "date"
         },
         {
-          "start": 587,
-          "end": 595,
-          "text": "12/18/25",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 133,
           "end": 145,
           "text": "Dr. Thompson",
@@ -6373,6 +6987,13 @@
           "text": "Dr. Flores",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 587,
+          "end": 595,
+          "text": "12/18/25",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -6415,13 +7036,6 @@
           "category": "date"
         },
         {
-          "start": 579,
-          "end": 587,
-          "text": "12/19/25",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 134,
           "end": 149,
           "text": "Dr. Pamela Hill",
@@ -6434,6 +7048,13 @@
           "text": "Dr. Singh",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 579,
+          "end": 587,
+          "text": "12/19/25",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -6455,13 +7076,6 @@
           "category": "name"
         },
         {
-          "start": 100,
-          "end": 111,
-          "text": "Donna Rossi",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 36,
           "text": "10/23/2003",
@@ -6474,6 +7088,34 @@
           "text": "35606639",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 59,
+          "end": 67,
+          "text": "12/10/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 81,
+          "end": 83,
+          "text": "49",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 100,
+          "end": 111,
+          "text": "Donna Rossi",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 228,
+          "end": 265,
+          "text": "3341 First Circle, Portland, OR 97201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 276,
@@ -6490,17 +7132,10 @@
           "category": "contact"
         },
         {
-          "start": 228,
-          "end": 265,
-          "text": "3341 First Circle, Portland, OR 97201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 342,
           "end": 358,
           "text": "Shirley O'Connor",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -6525,11 +7160,10 @@
           "category": "identifier"
         },
         {
-          "start": 59,
-          "end": 67,
-          "text": "12/10/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 81,
+          "end": 83,
+          "text": "49",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -6553,13 +7187,6 @@
           "category": "name"
         },
         {
-          "start": 106,
-          "end": 114,
-          "text": "Mei Chen",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 23,
           "end": 40,
           "text": "November 23, 1947",
@@ -6572,6 +7199,34 @@
           "text": "70152969",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 63,
+          "end": 73,
+          "text": "2025-12-07",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 87,
+          "end": 89,
+          "text": "48",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 106,
+          "end": 114,
+          "text": "Mei Chen",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 245,
+          "end": 284,
+          "text": "3987 Bridge Parkway, Portland, OR 97201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 295,
@@ -6588,17 +7243,10 @@
           "category": "contact"
         },
         {
-          "start": 245,
-          "end": 284,
-          "text": "3987 Bridge Parkway, Portland, OR 97201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 355,
           "end": 367,
           "text": "Raj Yamamoto",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -6623,11 +7271,10 @@
           "category": "identifier"
         },
         {
-          "start": 63,
-          "end": 73,
-          "text": "2025-12-07",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 87,
+          "end": 89,
+          "text": "48",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -6672,13 +7319,6 @@
           "category": "date"
         },
         {
-          "start": 597,
-          "end": 607,
-          "text": "2025-12-23",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 141,
           "end": 149,
           "text": "Dr. Wong",
@@ -6691,6 +7331,13 @@
           "text": "C. Schmidt, RN",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 597,
+          "end": 607,
+          "text": "2025-12-23",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -6712,13 +7359,6 @@
           "category": "name"
         },
         {
-          "start": 99,
-          "end": 109,
-          "text": "Thomas Kim",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 25,
           "end": 35,
           "text": "04-27-1932",
@@ -6731,6 +7371,34 @@
           "text": "54098516",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 58,
+          "end": 68,
+          "text": "2025-12-16",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 82,
+          "end": 84,
+          "text": "44",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 99,
+          "end": 109,
+          "text": "Thomas Kim",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 231,
+          "end": 262,
+          "text": "2371 Hill Way, Dallas, TX 75201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 273,
@@ -6747,17 +7415,10 @@
           "category": "contact"
         },
         {
-          "start": 231,
-          "end": 262,
-          "text": "2371 Hill Way, Dallas, TX 75201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 336,
           "end": 352,
           "text": "Natasha Anderson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -6782,11 +7443,10 @@
           "category": "identifier"
         },
         {
-          "start": 58,
-          "end": 68,
-          "text": "2025-12-16",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 82,
+          "end": 84,
+          "text": "44",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -6831,6 +7491,13 @@
           "category": "date"
         },
         {
+          "start": 133,
+          "end": 149,
+          "text": "Dr. Joyce Tanaka",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 984,
           "end": 994,
           "text": "2025-12-29",
@@ -6838,11 +7505,10 @@
           "category": "date"
         },
         {
-          "start": 133,
-          "end": 149,
-          "text": "Dr. Joyce Tanaka",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 62,
+          "end": 64,
+          "text": "25",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -6862,13 +7528,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 117,
-          "text": "Michael Jackson",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 30,
           "end": 40,
           "text": "01/05/1951",
@@ -6881,6 +7540,34 @@
           "text": "41674763",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 63,
+          "end": 71,
+          "text": "12/05/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "95",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 117,
+          "text": "Michael Jackson",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 253,
+          "end": 286,
+          "text": "531 Birch Road, Seattle, WA 98101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 297,
@@ -6897,17 +7584,10 @@
           "category": "contact"
         },
         {
-          "start": 253,
-          "end": 286,
-          "text": "531 Birch Road, Seattle, WA 98101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 367,
           "end": 379,
           "text": "Amara Thomas",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -6932,11 +7612,10 @@
           "category": "identifier"
         },
         {
-          "start": 63,
-          "end": 71,
-          "text": "12/05/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "95",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -6960,13 +7639,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 115,
-          "text": "Michael Scott",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 28,
           "end": 38,
           "text": "03/24/1979",
@@ -6979,6 +7651,34 @@
           "text": "83197857",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 61,
+          "end": 71,
+          "text": "2025-12-09",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "49",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 115,
+          "text": "Michael Scott",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 256,
+          "end": 291,
+          "text": "3583 Mill Circle, Detroit, MI 48201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 302,
@@ -6995,17 +7695,10 @@
           "category": "contact"
         },
         {
-          "start": 256,
-          "end": 291,
-          "text": "3583 Mill Circle, Detroit, MI 48201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 369,
           "end": 383,
           "text": "Gregory Wilson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -7030,11 +7723,10 @@
           "category": "identifier"
         },
         {
-          "start": 61,
-          "end": 71,
-          "text": "2025-12-09",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "49",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -7114,20 +7806,6 @@
           "category": "name"
         },
         {
-          "start": 940,
-          "end": 956,
-          "text": "Sophie Perez, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 994,
-          "end": 1010,
-          "text": "Sophie Perez, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 267,
           "end": 277,
           "text": "1494812609",
@@ -7140,6 +7818,20 @@
           "text": "St. Joseph's Medical Center",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 940,
+          "end": 956,
+          "text": "Sophie Perez, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 994,
+          "end": 1010,
+          "text": "Sophie Perez, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -7159,13 +7851,6 @@
           "category": "name"
         },
         {
-          "start": 99,
-          "end": 111,
-          "text": "Brandon Cruz",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 37,
           "text": "06-24-1933",
@@ -7178,6 +7863,34 @@
           "text": "22097496",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 60,
+          "end": 68,
+          "text": "12/07/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 82,
+          "end": 84,
+          "text": "22",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 99,
+          "end": 111,
+          "text": "Brandon Cruz",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 241,
+          "end": 282,
+          "text": "8838 South Circle, Jacksonville, FL 32201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 293,
@@ -7194,17 +7907,10 @@
           "category": "contact"
         },
         {
-          "start": 241,
-          "end": 282,
-          "text": "8838 South Circle, Jacksonville, FL 32201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 358,
           "end": 371,
           "text": "Tyler Johnson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -7229,11 +7935,10 @@
           "category": "identifier"
         },
         {
-          "start": 60,
-          "end": 68,
-          "text": "12/07/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 82,
+          "end": 84,
+          "text": "22",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -7313,20 +8018,6 @@
           "category": "name"
         },
         {
-          "start": 896,
-          "end": 911,
-          "text": "L. O'Connor, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 949,
-          "end": 964,
-          "text": "L. O'Connor, NP",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 264,
           "end": 274,
           "text": "1966033411",
@@ -7339,6 +8030,20 @@
           "text": "Children's Hospital",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 896,
+          "end": 911,
+          "text": "L. O'Connor, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 949,
+          "end": 964,
+          "text": "L. O'Connor, NP",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -7358,13 +8063,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 115,
-          "text": "Chioma Scott",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 27,
           "end": 37,
           "text": "1991-02-13",
@@ -7377,6 +8075,34 @@
           "text": "55511258",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 60,
+          "end": 70,
+          "text": "12/09/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "33",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 115,
+          "text": "Chioma Scott",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 245,
+          "end": 292,
+          "text": "6577 Seventh St, Suite 731, Charlotte, NC 28201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 303,
@@ -7393,17 +8119,10 @@
           "category": "contact"
         },
         {
-          "start": 245,
-          "end": 292,
-          "text": "6577 Seventh St, Suite 731, Charlotte, NC 28201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 366,
           "end": 378,
           "text": "Priya Rogers",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -7428,11 +8147,10 @@
           "category": "identifier"
         },
         {
-          "start": 60,
-          "end": 70,
-          "text": "12/09/2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 84,
+          "end": 86,
+          "text": "33",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -7449,15 +8167,15 @@
       "text": "CONSULTATION NOTE\n\nDATE: 12/30/25\nPATIENT: Julie Wong\nDOB: 03-11-1949 | AGE: 80\nMRN: 20846331\n\nREQUESTING PHYSICIAN: Dr. Amanda Green\nCONSULTANT: Dr. Clark\nSPECIALTY: Cardiology\nNPI: 1712966666\n\nREASON FOR CONSULTATION:\nEvaluation Of Chest Pain\n\nHISTORY OF PRESENT ILLNESS:\nJulie Wong is a 80-year-old female referred for evaluation of chest pain.\nShe has a history of Migraine.\nHer symptoms began approximately 2 weeks ago.\n\nREVIEW OF SYSTEMS:\nConstitutional: No fever, chills, or weight loss\nCardiovascular: As per HPI\nRespiratory: No cough or shortness of breath at rest\nGI: No nausea, vomiting, or abdominal pain\n\nPHYSICAL EXAMINATION:\nGeneral: Well-appearing, no acute distress\nVital Signs: Stable\n\nASSESSMENT AND RECOMMENDATIONS:\n1. Evaluation Of Chest Pain - will obtain additional workup\n2. Recommend cardiac monitoring\n3. Will follow with patient during hospitalization\n\nThank you for this interesting consultation.\n\nDr. Clark\nCardiology\nNPI: 1712966666\n",
       "entities": [
         {
-          "start": 43,
-          "end": 53,
-          "text": "Julie Wong",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
+          "start": 25,
+          "end": 33,
+          "text": "12/30/25",
+          "entity_type": "DATE",
+          "category": "date"
         },
         {
-          "start": 274,
-          "end": 284,
+          "start": 43,
+          "end": 53,
           "text": "Julie Wong",
           "entity_type": "NAME_PATIENT",
           "category": "name"
@@ -7477,13 +8195,6 @@
           "category": "identifier"
         },
         {
-          "start": 25,
-          "end": 33,
-          "text": "12/30/25",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 117,
           "end": 133,
           "text": "Dr. Amanda Green",
@@ -7498,13 +8209,6 @@
           "category": "name"
         },
         {
-          "start": 926,
-          "end": 935,
-          "text": "Dr. Clark",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 183,
           "end": 193,
           "text": "1712966666",
@@ -7512,11 +8216,44 @@
           "category": "identifier"
         },
         {
+          "start": 274,
+          "end": 284,
+          "text": "Julie Wong",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 290,
+          "end": 292,
+          "text": "80",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 926,
+          "end": 935,
+          "text": "Dr. Clark",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 952,
           "end": 962,
           "text": "1712966666",
           "entity_type": "NPI",
           "category": "identifier"
+        },
+        {
+          "start": 77,
+          "end": 79,
+          "text": "80",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 290,
+          "end": 292,
+          "text": "80",
+          "entity_type": "AGE"
         }
       ],
       "template": "consultation",
@@ -7594,20 +8331,6 @@
           "category": "name"
         },
         {
-          "start": 930,
-          "end": 948,
-          "text": "Dr. Natasha Taylor",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
-          "start": 986,
-          "end": 1004,
-          "text": "Dr. Natasha Taylor",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 274,
           "end": 284,
           "text": "1047868637",
@@ -7620,6 +8343,20 @@
           "text": "County Medical Center",
           "entity_type": "FACILITY",
           "category": "geographic"
+        },
+        {
+          "start": 930,
+          "end": 948,
+          "text": "Dr. Natasha Taylor",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
+          "start": 986,
+          "end": 1004,
+          "text": "Dr. Natasha Taylor",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
         }
       ],
       "template": "discharge_summary",
@@ -7660,13 +8397,6 @@
           "category": "date"
         },
         {
-          "start": 595,
-          "end": 605,
-          "text": "12-19-2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 139,
           "end": 155,
           "text": "Lisa Stewart, DO",
@@ -7679,6 +8409,13 @@
           "text": "Dr. Fatima Morales",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 595,
+          "end": 605,
+          "text": "12-19-2025",
+          "entity_type": "DATE",
+          "category": "date"
         }
       ],
       "template": "radiology_report",
@@ -7700,13 +8437,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 117,
-          "text": "Brian Campbell",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 29,
           "end": 39,
           "text": "02-07-1979",
@@ -7719,6 +8449,34 @@
           "text": "41774192",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 62,
+          "end": 72,
+          "text": "2025-12-07",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 86,
+          "end": 88,
+          "text": "83",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 117,
+          "text": "Brian Campbell",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 252,
+          "end": 296,
+          "text": "7658 Creek Way, Apt 68, Fort Worth, TX 76101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 307,
@@ -7735,17 +8493,10 @@
           "category": "contact"
         },
         {
-          "start": 252,
-          "end": 296,
-          "text": "7658 Creek Way, Apt 68, Fort Worth, TX 76101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 370,
           "end": 382,
           "text": "Kimberly Kim",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -7770,11 +8521,10 @@
           "category": "identifier"
         },
         {
-          "start": 62,
-          "end": 72,
-          "text": "2025-12-07",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 86,
+          "end": 88,
+          "text": "83",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -7819,6 +8569,13 @@
           "category": "date"
         },
         {
+          "start": 136,
+          "end": 148,
+          "text": "A. Reyes, RN",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 983,
           "end": 993,
           "text": "12-28-2025",
@@ -7826,11 +8583,10 @@
           "category": "date"
         },
         {
-          "start": 136,
-          "end": 148,
-          "text": "A. Reyes, RN",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
+          "start": 65,
+          "end": 67,
+          "text": "19",
+          "entity_type": "AGE"
         }
       ],
       "template": "lab_result",
@@ -7843,15 +8599,15 @@
       "text": "CONSULTATION NOTE\n\nDATE: 12/27/25\nPATIENT: Aaron Williams\nDOB: 04-24-1978 | AGE: 20\nMRN: 38345472\n\nREQUESTING PHYSICIAN: D. Campbell, MD\nCONSULTANT: Dr. Sophie McDonald\nSPECIALTY: Pulmonology\nNPI: 1100167612\n\nREASON FOR CONSULTATION:\nManagement Of Arrhythmia\n\nHISTORY OF PRESENT ILLNESS:\nAaron Williams is a 20-year-old male referred for management of arrhythmia.\nHe has a history of Fibromyalgia.\nHis symptoms began approximately 1 weeks ago.\n\nREVIEW OF SYSTEMS:\nConstitutional: No fever, chills, or weight loss\nCardiovascular: As per HPI\nRespiratory: No cough or shortness of breath at rest\nGI: No nausea, vomiting, or abdominal pain\n\nPHYSICAL EXAMINATION:\nGeneral: Well-appearing, no acute distress\nVital Signs: Stable\n\nASSESSMENT AND RECOMMENDATIONS:\n1. Management Of Arrhythmia - will obtain additional workup\n2. Recommend cardiac monitoring\n3. Will follow with patient during hospitalization\n\nThank you for this interesting consultation.\n\nDr. Sophie McDonald\nPulmonology\nNPI: 1100167612\n",
       "entities": [
         {
-          "start": 43,
-          "end": 57,
-          "text": "Aaron Williams",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
+          "start": 25,
+          "end": 33,
+          "text": "12/27/25",
+          "entity_type": "DATE",
+          "category": "date"
         },
         {
-          "start": 288,
-          "end": 302,
+          "start": 43,
+          "end": 57,
           "text": "Aaron Williams",
           "entity_type": "NAME_PATIENT",
           "category": "name"
@@ -7871,13 +8627,6 @@
           "category": "identifier"
         },
         {
-          "start": 25,
-          "end": 33,
-          "text": "12/27/25",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 121,
           "end": 136,
           "text": "D. Campbell, MD",
@@ -7892,13 +8641,6 @@
           "category": "name"
         },
         {
-          "start": 945,
-          "end": 964,
-          "text": "Dr. Sophie McDonald",
-          "entity_type": "NAME_PROVIDER",
-          "category": "name"
-        },
-        {
           "start": 197,
           "end": 207,
           "text": "1100167612",
@@ -7906,11 +8648,44 @@
           "category": "identifier"
         },
         {
+          "start": 288,
+          "end": 302,
+          "text": "Aaron Williams",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 308,
+          "end": 310,
+          "text": "20",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 945,
+          "end": 964,
+          "text": "Dr. Sophie McDonald",
+          "entity_type": "NAME_PROVIDER",
+          "category": "name"
+        },
+        {
           "start": 982,
           "end": 992,
           "text": "1100167612",
           "entity_type": "NPI",
           "category": "identifier"
+        },
+        {
+          "start": 81,
+          "end": 83,
+          "text": "20",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 308,
+          "end": 310,
+          "text": "20",
+          "entity_type": "AGE"
         }
       ],
       "template": "consultation",
@@ -7932,13 +8707,6 @@
           "category": "name"
         },
         {
-          "start": 102,
-          "end": 113,
-          "text": "Juan Wilson",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 26,
           "end": 38,
           "text": "May 16, 1934",
@@ -7951,6 +8719,34 @@
           "text": "69118721",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 61,
+          "end": 71,
+          "text": "12-05-2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 85,
+          "end": 87,
+          "text": "19",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 102,
+          "end": 113,
+          "text": "Juan Wilson",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 210,
+          "end": 252,
+          "text": "1071 West Pl, Apt 156, San Diego, CA 92101",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 263,
@@ -7967,17 +8763,10 @@
           "category": "contact"
         },
         {
-          "start": 210,
-          "end": 252,
-          "text": "1071 West Pl, Apt 156, San Diego, CA 92101",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 328,
           "end": 342,
           "text": "Guadalupe Diaz",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -8002,11 +8791,10 @@
           "category": "identifier"
         },
         {
-          "start": 61,
-          "end": 71,
-          "text": "12-05-2025",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 85,
+          "end": 87,
+          "text": "19",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",
@@ -8022,6 +8810,13 @@
       "id": "prog_73142",
       "text": "PROGRESS NOTE\n\nDate: 12/30/2025 06:32\nPatient: Joyce Carter\nDOB: 08-09-1963 | Age: 56\nMRN: 72639147\nRoom: 793\nHospital Day: #2\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nAmara Johansson, PA-C\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "12/30/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 59,
@@ -8044,18 +8839,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12/30/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 629,
           "end": 650,
           "text": "Amara Johansson, PA-C",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 83,
+          "end": 85,
+          "text": "56",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 106,
+          "end": 109,
+          "text": "793",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -8069,6 +8869,13 @@
       "id": "prog_46745",
       "text": "PROGRESS NOTE\n\nDate: 12/28/2025 21:58\nPatient: Donna McDonald\nDOB: November 23, 1930 | Age: 68\nMRN: 15205303\nRoom: 439\nHospital Day: #5\n\nSUBJECTIVE:\nPatient reports feeling better today. She slept well overnight.\nPain controlled. Ambulating in hallway without difficulty.\nTolerating diet. No new complaints.\n\nOBJECTIVE:\nVitals: Stable, afebrile\nGeneral: Alert, pleasant, NAD\nCardiovascular: RRR, no murmurs\nRespiratory: CTAB, no distress\nAbdomen: Soft, non-tender\nExtremities: No edema\n\nASSESSMENT/PLAN:\nImproving. Continue current management.\nAnticipate discharge tomorrow if continued improvement.\nWill arrange follow-up appointments.\n\nCatherine Williams, RN\n",
       "entities": [
+        {
+          "start": 21,
+          "end": 31,
+          "text": "12/28/2025",
+          "entity_type": "DATE",
+          "category": "date"
+        },
         {
           "start": 47,
           "end": 61,
@@ -8091,18 +8898,23 @@
           "category": "identifier"
         },
         {
-          "start": 21,
-          "end": 31,
-          "text": "12/28/2025",
-          "entity_type": "DATE",
-          "category": "date"
-        },
-        {
           "start": 638,
           "end": 660,
           "text": "Catherine Williams, RN",
           "entity_type": "NAME_PROVIDER",
           "category": "name"
+        },
+        {
+          "start": 92,
+          "end": 94,
+          "text": "68",
+          "entity_type": "AGE"
+        },
+        {
+          "start": 115,
+          "end": 118,
+          "text": "439",
+          "entity_type": "ROOM"
         }
       ],
       "template": "progress_note",
@@ -8124,13 +8936,6 @@
           "category": "name"
         },
         {
-          "start": 103,
-          "end": 117,
-          "text": "Brenda Collins",
-          "entity_type": "NAME_PATIENT",
-          "category": "name"
-        },
-        {
           "start": 29,
           "end": 39,
           "text": "06-12-1987",
@@ -8143,6 +8948,34 @@
           "text": "99949389",
           "entity_type": "MRN",
           "category": "identifier"
+        },
+        {
+          "start": 62,
+          "end": 70,
+          "text": "12/04/25",
+          "entity_type": "DATE",
+          "category": "date"
+        },
+        {
+          "start": 84,
+          "end": 86,
+          "text": "64",
+          "entity_type": "AGE",
+          "category": "demographic"
+        },
+        {
+          "start": 103,
+          "end": 117,
+          "text": "Brenda Collins",
+          "entity_type": "NAME_PATIENT",
+          "category": "name"
+        },
+        {
+          "start": 248,
+          "end": 284,
+          "text": "4011 Forest Place, Detroit, MI 48201",
+          "entity_type": "ADDRESS",
+          "category": "geographic"
         },
         {
           "start": 295,
@@ -8159,17 +8992,10 @@
           "category": "contact"
         },
         {
-          "start": 248,
-          "end": 284,
-          "text": "4011 Forest Place, Detroit, MI 48201",
-          "entity_type": "ADDRESS",
-          "category": "geographic"
-        },
-        {
           "start": 363,
           "end": 378,
           "text": "Diane Johansson",
-          "entity_type": "NAME_FAMILY",
+          "entity_type": "NAME_RELATIVE",
           "category": "name"
         },
         {
@@ -8194,11 +9020,10 @@
           "category": "identifier"
         },
         {
-          "start": 62,
-          "end": 70,
-          "text": "12/04/25",
-          "entity_type": "DATE",
-          "category": "date"
+          "start": 84,
+          "end": 86,
+          "text": "64",
+          "entity_type": "AGE"
         }
       ],
       "template": "soap_note",

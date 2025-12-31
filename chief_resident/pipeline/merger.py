@@ -1,8 +1,250 @@
 """Authority-based span merging."""
 
-from typing import List, Dict
+import re
+from typing import List, Dict, Set
 
 from ..types import Span
+
+
+# =============================================================================
+# TYPE COMPATIBILITY
+# =============================================================================
+
+# Groups of entity types that are semantically equivalent for dedup purposes
+COMPATIBLE_TYPE_GROUPS: List[Set[str]] = [
+    {"NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE", "NAME_FAMILY"},
+    {"ADDRESS", "STREET", "STREET_ADDRESS", "CITY", "STATE", "ZIP", "LOCATION"},
+    {"DATE", "DOB", "DATE_DOB", "DATE_ADMISSION", "DATE_DISCHARGE"},
+    {"PHONE", "FAX", "PHONE_MOBILE", "PHONE_HOME", "PHONE_WORK"},
+    {"SSN", "SSN_PARTIAL"},
+    {"MRN", "PATIENT_ID", "MEDICAL_RECORD"},
+    {"HEALTH_PLAN_ID", "MEMBER_ID", "INSURANCE_ID"},
+]
+
+
+def types_compatible(t1: str, t2: str) -> bool:
+    """Check if two entity types are semantically compatible for dedup."""
+    if t1 == t2:
+        return True
+    # Check prefix match (NAME matches NAME_PATIENT)
+    if t1.startswith(t2) or t2.startswith(t1):
+        return True
+    # Check compatibility groups
+    for group in COMPATIBLE_TYPE_GROUPS:
+        if t1 in group and t2 in group:
+            return True
+    return False
+
+
+# =============================================================================
+# SPAN CLEANUP
+# =============================================================================
+
+# Email pattern for reclassification
+_EMAIL_PATTERN = re.compile(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+
+
+def fix_misclassified_emails(spans: List[Span]) -> List[Span]:
+    """
+    Reclassify NAME spans that are actually email addresses.
+    
+    ML models sometimes tag emails as NAME. If the text matches email format,
+    reclassify to EMAIL.
+    """
+    result = []
+    for span in spans:
+        if span.entity_type == "NAME" or span.entity_type.startswith("NAME_"):
+            # Strip trailing punctuation for the check
+            text = span.text.rstrip('.,;:!?')
+            if _EMAIL_PATTERN.match(text):
+                # Reclassify as EMAIL and fix the text
+                result.append(Span(
+                    start=span.start,
+                    end=span.start + len(text),  # Exclude trailing punctuation
+                    text=text,
+                    entity_type="EMAIL",
+                    confidence=span.confidence,
+                    detector=span.detector,
+                    tier=span.tier,
+                ))
+                continue
+        result.append(span)
+    return result
+
+
+def trim_trailing_punctuation(spans: List[Span], text: str) -> List[Span]:
+    """
+    Trim trailing punctuation from spans where it doesn't belong.
+    
+    Applies to: EMAIL, PHONE, SSN, MRN, and ID-type spans.
+    Does NOT apply to: NAME (could end in Jr., Sr., etc.), ADDRESS, DATE.
+    """
+    TRIM_TYPES = {
+        "EMAIL", "PHONE", "FAX", "SSN", "MRN", "NPI", "DEA",
+        "HEALTH_PLAN_ID", "MEMBER_ID", "ACCOUNT_NUMBER", "ID_NUMBER",
+        "CREDIT_CARD", "DRIVER_LICENSE", "PASSPORT"
+    }
+    
+    result = []
+    for span in spans:
+        if span.entity_type in TRIM_TYPES:
+            # Trim trailing punctuation
+            new_text = span.text.rstrip('.,;:!?')
+            if new_text != span.text:
+                result.append(Span(
+                    start=span.start,
+                    end=span.start + len(new_text),
+                    text=new_text,
+                    entity_type=span.entity_type,
+                    confidence=span.confidence,
+                    detector=span.detector,
+                    tier=span.tier,
+                ))
+                continue
+        result.append(span)
+    return result
+
+
+# =============================================================================
+# CONTAINMENT DEDUPLICATION
+# =============================================================================
+
+def remove_contained_spans(spans: List[Span]) -> List[Span]:
+    """
+    Remove spans that are fully contained within larger compatible spans.
+    
+    Fixes issues like:
+    - pii_bert detects "K." while pattern detects "K. Edwards, DNP"
+    - Both survive exact dedup (different positions), but "K." should be dropped
+    
+    Args:
+        spans: Deduplicated spans (after exact dedup, before greedy selection)
+        
+    Returns:
+        Spans with contained duplicates removed
+    """
+    if len(spans) < 2:
+        return spans
+    
+    # Sort by span length descending (larger spans first)
+    sorted_spans = sorted(spans, key=lambda s: (s.end - s.start), reverse=True)
+    
+    result = []
+    for span in sorted_spans:
+        # Check if this span is fully contained within any already-accepted span
+        is_contained = False
+        for accepted in result:
+            # Containment: span is fully inside accepted
+            if (span.start >= accepted.start and 
+                span.end <= accepted.end and
+                types_compatible(span.entity_type, accepted.entity_type)):
+                is_contained = True
+                break
+        
+        if not is_contained:
+            result.append(span)
+    
+    return result
+
+
+def filter_short_names(spans: List[Span]) -> List[Span]:
+    """
+    Filter out very short NAME spans that are likely false positives.
+    
+    Single initials like "K.", "R.", "G." are almost never standalone PHI.
+    They're usually part of a larger name that should be detected separately.
+    
+    Args:
+        spans: Spans to filter
+        
+    Returns:
+        Spans with short names removed
+    """
+    MIN_NAME_LENGTH = 3  # "Al" is a valid short name, "K." is not
+    
+    result = []
+    for span in spans:
+        # Only filter NAME-type spans
+        if span.entity_type == "NAME" or span.entity_type.startswith("NAME_"):
+            # Get text without trailing punctuation
+            text = span.text.rstrip('.')
+            if len(text) < MIN_NAME_LENGTH:
+                continue  # Skip this span
+        result.append(span)
+    
+    return result
+
+
+# =============================================================================
+# ADDRESS MERGING
+# =============================================================================
+
+def merge_adjacent_addresses(spans: List[Span], text: str) -> List[Span]:
+    """
+    Merge adjacent ADDRESS spans into single spans.
+    
+    Clinical documents often have addresses split across detectors:
+    - "5734 Mill Highway" (street)
+    - "Apt 773" (unit)  
+    - "Springfield, IL 62701" (city/state/zip)
+    
+    These should be merged into one ADDRESS span.
+    
+    Args:
+        spans: All spans (will separate ADDRESS from others)
+        text: Original text for gap content checking
+        
+    Returns:
+        Spans with adjacent ADDRESS spans merged
+    """
+    # Separate ADDRESS spans from others
+    address_spans = [s for s in spans if s.entity_type == "ADDRESS"]
+    other_spans = [s for s in spans if s.entity_type != "ADDRESS"]
+    
+    if len(address_spans) < 2:
+        return spans
+    
+    # Sort addresses by position
+    address_spans.sort(key=lambda s: s.start)
+    
+    merged = []
+    current = address_spans[0]
+    
+    for next_span in address_spans[1:]:
+        # Calculate gap between current and next
+        gap = next_span.start - current.end
+        
+        # Check if should merge:
+        # - Gap is small (≤ 20 chars to allow ", Apt 123, ")
+        # - Gap contains only whitespace, commas, hyphens, or "Apt/Unit/Suite"
+        should_merge = False
+        if 0 <= gap <= 20:
+            gap_text = text[current.end:next_span.start]
+            # Allow: whitespace, commas, newlines, and address connectors
+            if re.match(r'^[\s,\-\n]*(?:Apt\.?|Unit|Suite|Ste\.?|#)?[\s,\-\n]*$', gap_text, re.I):
+                should_merge = True
+        
+        if should_merge:
+            # Merge: extend current to include next
+            merged_text = text[current.start:next_span.end]
+            current = Span(
+                start=current.start,
+                end=next_span.end,
+                text=merged_text,
+                entity_type="ADDRESS",
+                confidence=min(current.confidence, next_span.confidence),
+                detector=current.detector,  # Keep first detector
+                tier=max(current.tier, next_span.tier),  # Keep highest tier
+            )
+        else:
+            # Not adjacent, save current and start new
+            merged.append(current)
+            current = next_span
+    
+    # Don't forget the last one
+    merged.append(current)
+    
+    return other_spans + merged
 
 
 def trim_names_at_newlines(spans: List[Span], text: str) -> List[Span]:
@@ -540,11 +782,14 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
     1. Normalize entity types (MUTATES INPUT)
     2. Filter low confidence
     3. Filter context-only types
-    4. Snap to word boundaries (if text provided)
-    5. Exact dedup (same position + type → keep highest tier)
-    6. Sort by authority (tier desc, confidence desc, length desc)
-    7. Greedy select non-overlapping (O(n log n) using sorted endpoints)
-    8. Sort output by position
+    4. Snap to word boundaries, trim names at newlines (if text provided)
+    5. Merge adjacent ADDRESS spans (street + city/state/zip → full address)
+    6. Exact dedup (same position + type → keep highest tier)
+    7. Remove contained spans ("K." inside "K. Edwards, DNP")
+    8. Filter short NAME spans ("K.", "R." are almost never valid standalone)
+    9. Sort by authority (tier desc, confidence desc, length desc)
+    10. Greedy select non-overlapping
+    11. Sort output by position
     
     Args:
         spans: Raw spans from detectors (will be mutated)
@@ -580,8 +825,15 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
         spans = snap_to_word_boundaries(spans, text)
         # Step 4b: Trim NAME spans at newlines (prevents over-extension into headers)
         spans = trim_names_at_newlines(spans, text)
+        # Step 4c: Merge adjacent ADDRESS spans (street + city/state/zip → full address)
+        spans = merge_adjacent_addresses(spans, text)
+        # Step 4d: Trim trailing punctuation from ID-type spans
+        spans = trim_trailing_punctuation(spans, text)
+    
+    # Step 4e: Fix misclassified emails (NAME that looks like email → EMAIL)
+    spans = fix_misclassified_emails(spans)
 
-    # Step 4: Exact dedup - group by (start, end, type)
+    # Step 5: Exact dedup - group by (start, end, type)
     groups: Dict[tuple, List[Span]] = {}
     for span in spans:
         key = (span.start, span.end, span.entity_type)
@@ -595,11 +847,17 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
         best = max(group, key=lambda s: (s.tier, s.confidence))
         deduped.append(best)
 
-    # Step 5: Sort by authority
+    # Step 6: Remove contained spans (e.g., "K." inside "K. Edwards, DNP")
+    deduped = remove_contained_spans(deduped)
+
+    # Step 7: Filter short NAME spans (e.g., "K.", "R." without larger context)
+    deduped = filter_short_names(deduped)
+
+    # Step 9: Sort by authority
     # Higher tier wins, then higher confidence, then longer span
     deduped.sort(key=lambda s: (s.tier, s.confidence, len(s)), reverse=True)
 
-    # Step 6: Greedy select non-overlapping
+    # Step 10: Greedy select non-overlapping
     # NOTE: This is O(n²) in worst case. For very large span counts (>1000),
     # consider implementing interval tree for O(n log n). Current approach
     # is sufficient for typical document sizes.
@@ -609,7 +867,7 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
         if not any(span.overlaps(s) for s in selected):
             selected.append(span)
 
-    # Step 7: Sort by position
+    # Step 11: Sort by position
     selected.sort(key=lambda s: s.start)
 
     return selected

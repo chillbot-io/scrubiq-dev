@@ -1,13 +1,10 @@
 # Chief Resident - Requirements
 # 
 # BEFORE running pip install:
-#   sudo apt install -y libsqlcipher-dev   (for encrypted database)
+# sudo apt install -y libsqlcipher-dev   (for encrypted database)
 #
-# Then:
-#   
-#pip install -r requirements.txt
-# IMPORTANT: ML dependencies are pinned to specific versions.
-# Do not upgrade torch/transformers without testing on target hardware.
+# For GPU support (Lambda/CUDA):
+#   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121
 
 # === Core Framework ===
 fastapi>=0.100.0,<1.0.0
@@ -15,36 +12,38 @@ pydantic>=2.0.0,<3.0.0
 uvicorn[standard]>=0.23.0,<1.0.0
 python-multipart>=0.0.6
 httpx>=0.24.0,<1.0.0
-rapidocr-onnxruntime>=1.3.0
+pytest
 
 # === Security & Crypto ===
 cryptography>=41.0.0,<45.0.0
 sqlcipher3-binary>=0.5.0
 
 # === File Processing ===
-pymupdf>=1.23.0            # PDF extraction
-python-docx>=1.1.0         # DOCX extraction
-openpyxl>=3.1.0            # XLSX extraction
-xlrd>=2.0.0                # Legacy XLS extraction
-striprtf>=0.0.26           # RTF extraction
-Pillow>=10.0.0             # Image processing for OCR
-# pillow-heif>=0.13.0      # Optional: HEIC image support
+pymupdf>=1.23.0
+python-docx>=1.1.0
+openpyxl>=3.1.0
+xlrd>=2.0.0
+striprtf>=0.0.26
+Pillow>=10.0.0
 
-# === ML Detection (PyTorch CPU-only) ===
-# PINNED: torch 2.9+ uses AVX512 which breaks on older Intel CPUs
-# CPU-only build: ~200MB instead of 2GB
-# --extra-index-url https://download.pytorch.org/whl/cpu
-#torch==2.1.0
-numpy==1.24.0
+# === OCR ===
+rapidocr-onnxruntime>=1.3.0
 
-# === ML Detection (ONNX - fast inference) ===
+# === Image/Face Detection ===
+opencv-python-headless>=4.8.0
+
+# === ML Core ===
+numpy>=1.24.0,<2.0.0
+torch>=2.1.0
+transformers>=4.36.0,<5.0.0
+tokenizers>=0.15.0
+
+# === ONNX Inference ===
+# Use onnxruntime-gpu on CUDA machines, onnxruntime on CPU
 onnxruntime>=1.16.0,<2.0.0
 
-# === NLP (transformers + coreference) ===
-# PINNED: transformers 4.37+ has API changes incompatible with torch 2.1
-#fastcoref>=0.2.0
+# === Coreference Resolution ===
+fastcoref>=2.0.0
 
 # === LLM Client ===
 anthropic>=0.18.0,<1.0.0
-tokenizers>=0.15.0
-opencv-python-headless

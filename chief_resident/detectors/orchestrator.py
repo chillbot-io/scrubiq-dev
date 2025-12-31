@@ -85,6 +85,8 @@ class DetectorOrchestrator:
     def _add_ml_detectors(self):
         """Add ML detectors, preferring ONNX over PyTorch."""
         models_dir = self.config.models_dir
+        device = self.config.device
+        cuda_device_id = self.config.cuda_device_id
         
         # PHI-BERT: Try ONNX first, then PyTorch
         phi_bert_added = False
@@ -96,10 +98,14 @@ class DetectorOrchestrator:
                 logger.info("PHI-BERT: Using ONNX model (fast)")
         
         if not phi_bert_added and self.config.phi_bert_path.exists():
-            detector = PHIBertDetector(self.config.phi_bert_path)
+            detector = PHIBertDetector(
+                self.config.phi_bert_path,
+                device=device,
+                cuda_device_id=cuda_device_id,
+            )
             if detector.is_available():
                 self._detectors.append(detector)
-                logger.info("PHI-BERT: Using PyTorch model (slow - run convert_to_onnx.py)")
+                logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
         
         # PII-BERT: Try ONNX first, then PyTorch
         pii_bert_added = False
@@ -111,10 +117,14 @@ class DetectorOrchestrator:
                 logger.info("PII-BERT: Using ONNX model (fast)")
         
         if not pii_bert_added and self.config.pii_bert_path.exists():
-            detector = PIIBertDetector(self.config.pii_bert_path)
+            detector = PIIBertDetector(
+                self.config.pii_bert_path,
+                device=device,
+                cuda_device_id=cuda_device_id,
+            )
             if detector.is_available():
                 self._detectors.append(detector)
-                logger.info("PII-BERT: Using PyTorch model (slow - run convert_to_onnx.py)")
+                logger.info(f"PII-BERT: Using PyTorch model on {detector.get_device_used()}")
 
     def detect(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> List[Span]:
         """

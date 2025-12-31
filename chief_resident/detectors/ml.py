@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import List, Optional, Dict
 import logging
+import os
 
 from ..types import Span, Tier
 from .base import BaseDetector
@@ -12,6 +13,109 @@ from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 logger = logging.getLogger(__name__)
 
 
+# =============================================================================
+# DEVICE DETECTION
+# =============================================================================
+
+def get_device(device_config: str = "auto", cuda_device_id: int = 0) -> int:
+    """
+    Determine the device to use for ML inference.
+    
+    Args:
+        device_config: "auto", "cuda", or "cpu"
+        cuda_device_id: GPU index for multi-GPU systems
+    
+    Returns:
+        Device ID for HuggingFace pipeline:
+        - -1 = CPU
+        - 0, 1, 2... = CUDA device index
+    
+    Environment variables:
+        CHIEF_RESIDENT_DEVICE: Override device ("auto", "cuda", "cpu")
+        CUDA_VISIBLE_DEVICES: Standard CUDA device selection
+    """
+    # Environment override takes priority
+    env_device = os.environ.get("CHIEF_RESIDENT_DEVICE", "").lower()
+    if env_device in ("cpu", "cuda", "auto"):
+        device_config = env_device
+    
+    # Force CPU
+    if device_config == "cpu":
+        logger.info("Device: CPU (forced by config)")
+        return -1
+    
+    # Check CUDA availability
+    try:
+        import torch
+        cuda_available = torch.cuda.is_available()
+        
+        if cuda_available:
+            device_name = torch.cuda.get_device_name(cuda_device_id)
+            gpu_memory = torch.cuda.get_device_properties(cuda_device_id).total_memory / (1024**3)
+            
+            # Check for Intel iGPU (not suitable for ML)
+            if "intel" in device_name.lower():
+                logger.warning(f"Device: Intel GPU detected ({device_name}) - using CPU instead")
+                return -1
+            
+            # Check for very low memory (< 2GB)
+            if gpu_memory < 2.0:
+                logger.warning(f"Device: GPU has only {gpu_memory:.1f}GB memory - using CPU instead")
+                return -1
+            
+            logger.info(f"Device: CUDA ({device_name}, {gpu_memory:.1f}GB)")
+            return cuda_device_id
+        else:
+            if device_config == "cuda":
+                logger.warning("Device: CUDA requested but not available - falling back to CPU")
+            else:
+                logger.info("Device: CPU (CUDA not available)")
+            return -1
+            
+    except ImportError:
+        logger.warning("Device: PyTorch not installed - using CPU")
+        return -1
+    except Exception as e:
+        logger.warning(f"Device: Error detecting GPU ({e}) - using CPU")
+        return -1
+
+
+def get_device_info() -> Dict[str, any]:
+    """
+    Get detailed device information for diagnostics.
+    
+    Returns:
+        Dict with device info for logging/UI display.
+    """
+    info = {
+        "device": "cpu",
+        "cuda_available": False,
+        "gpu_name": None,
+        "gpu_memory_gb": None,
+        "torch_version": None,
+        "cuda_version": None,
+    }
+    
+    try:
+        import torch
+        info["torch_version"] = torch.__version__
+        info["cuda_available"] = torch.cuda.is_available()
+        
+        if info["cuda_available"]:
+            info["cuda_version"] = torch.version.cuda
+            info["gpu_name"] = torch.cuda.get_device_name(0)
+            info["gpu_memory_gb"] = round(
+                torch.cuda.get_device_properties(0).total_memory / (1024**3), 1
+            )
+            info["device"] = "cuda"
+    except ImportError:
+        pass
+    except Exception as e:
+        info["error"] = str(e)
+    
+    return info
+
+
 class MLDetector(BaseDetector):
     """Base class for ML-based detectors."""
 
@@ -19,16 +123,33 @@ class MLDetector(BaseDetector):
     tier = Tier.ML
     label_map: Dict[str, str] = {}
 
-    def __init__(self, model_path: Optional[Path] = None):
+    def __init__(
+        self, 
+        model_path: Optional[Path] = None,
+        device: str = "auto",
+        cuda_device_id: int = 0,
+    ):
         self.model_path = model_path
+        self.device_config = device
+        self.cuda_device_id = cuda_device_id
         self._model = None
         self._tokenizer = None
         self._pipeline = None
         self._loaded = False
+        self._device_id = None  # Actual device used (-1=CPU, 0+=CUDA)
 
     def is_available(self) -> bool:
         """Check if model is loaded and ready."""
         return self._loaded
+    
+    def get_device_used(self) -> str:
+        """Return the device being used ('cpu' or 'cuda:N')."""
+        if self._device_id is None:
+            return "not loaded"
+        elif self._device_id == -1:
+            return "cpu"
+        else:
+            return f"cuda:{self._device_id}"
 
     def load(self) -> bool:
         """
@@ -67,8 +188,8 @@ class MLDetector(BaseDetector):
             self._tokenizer = AutoTokenizer.from_pretrained(str(self.model_path))
             self._model = AutoModelForTokenClassification.from_pretrained(str(self.model_path))
             
-            # Use GPU if available
-            device = 0 if torch.cuda.is_available() else -1
+            # Get device using configurable detection
+            self._device_id = get_device(self.device_config, self.cuda_device_id)
             
             # Create NER pipeline
             self._pipeline = pipeline(
@@ -76,10 +197,11 @@ class MLDetector(BaseDetector):
                 model=self._model,
                 tokenizer=self._tokenizer,
                 aggregation_strategy="simple",
-                device=device,
+                device=self._device_id,
             )
 
-            logger.info(f"{self.name}: Model loaded from {self.model_path}")
+            device_str = "CPU" if self._device_id == -1 else f"CUDA:{self._device_id}"
+            logger.info(f"{self.name}: Model loaded from {self.model_path} on {device_str}")
             self._loaded = True
             return True
 
@@ -155,8 +277,13 @@ class PHIBertDetector(MLDetector):
     name = "phi_bert"
     label_map = PHI_BERT_LABELS
 
-    def __init__(self, model_path: Optional[Path] = None):
-        super().__init__(model_path)
+    def __init__(
+        self, 
+        model_path: Optional[Path] = None,
+        device: str = "auto",
+        cuda_device_id: int = 0,
+    ):
+        super().__init__(model_path, device, cuda_device_id)
         if model_path:
             self.load()
 
@@ -167,7 +294,12 @@ class PIIBertDetector(MLDetector):
     name = "pii_bert"
     label_map = PII_BERT_LABELS
 
-    def __init__(self, model_path: Optional[Path] = None):
-        super().__init__(model_path)
+    def __init__(
+        self, 
+        model_path: Optional[Path] = None,
+        device: str = "auto",
+        cuda_device_id: int = 0,
+    ):
+        super().__init__(model_path, device, cuda_device_id)
         if model_path:
             self.load()

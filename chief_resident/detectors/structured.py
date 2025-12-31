@@ -24,6 +24,122 @@ logger = logging.getLogger(__name__)
 
 
 # =============================================================================
+# PROSE DETECTION
+# =============================================================================
+# Reject extracted "values" that are actually prose sentences, not field values.
+
+def looks_like_prose(value: str) -> bool:
+    """
+    Detect if extracted 'value' is actually prose, not a field value.
+    
+    Field values (names, IDs, dates) are short and structured.
+    Prose has sentences, pronouns, verbs, and flows naturally.
+    
+    Returns True if this looks like prose (should be rejected).
+    """
+    # Empty or very short - let other validation handle
+    if len(value) < 3:
+        return False
+    
+    # Too long for a typical field value
+    # Names: ~30 chars max, IDs: ~20, Dates: ~20, Addresses: ~60
+    if len(value) > 60:
+        return True
+    
+    # Contains sentence structure: period + space + capital (new sentence)
+    if re.search(r'\.\s+[A-Z]', value):
+        return True
+    
+    # Contains pipe delimiter (structured doc field separator, not part of value)
+    # e.g., "1979-11-07 | Age: 70" - the value should stop at the pipe
+    if '|' in value:
+        return True
+    
+    # Contains prose pronouns (in the middle of text, not as the value itself)
+    # Allows "He" as a standalone name but catches "He slept well"
+    if re.search(r'\s(he|she|they|his|her|their|him|them|it|its)\s', value, re.I):
+        return True
+    
+    # Contains auxiliary/linking verbs (strong prose indicator)
+    if re.search(r'\b(was|were|is|are|has|have|had|will|would|could|should|been|being)\b', value, re.I):
+        return True
+    
+    # Contains clinical prose verbs
+    if re.search(r'\b(reports?|presents?|denies?|admits?|states?|feels?|feeling|appears?|describes?|sleeps?|slept|lives?|lived)\b', value, re.I):
+        return True
+    
+    # Contains common prose transitions and time references
+    if re.search(r'\b(today|yesterday|tonight|tomorrow|however|therefore|because|although|after|before|during|while|since|until|also|then|now)\b', value, re.I):
+        return True
+    
+    # Contains prepositions that indicate prose (not addresses)
+    # "at" is okay in addresses, but "at the" is prose
+    if re.search(r'\b(at the|in the|on the|to the|for the|with the|from the)\b', value, re.I):
+        return True
+    
+    # Contains question words mid-value
+    if re.search(r'\b(what|when|where|why|how|which|who)\b', value, re.I):
+        return True
+    
+    # Multiple words starting lowercase after first word (prose flow)
+    # "John Smith" is fine, "John went to" is prose
+    words = value.split()
+    if len(words) >= 3:
+        lowercase_count = sum(1 for w in words[1:] if w[0].islower() and w not in ('and', 'or', 'of', 'the', 'de', 'van', 'von', 'la', 'le'))
+        if lowercase_count >= 2:
+            return True
+    
+    # Ends with common prose patterns
+    if re.search(r'\b(well|better|worse|good|bad|okay|fine|much|very|really|still|already|just|even|only)\s*$', value, re.I):
+        return True
+    
+    # Contains numbers in prose context ("in 1-2 weeks", "for 3 days")
+    if re.search(r'\b(in|for|about|approximately|around)\s+\d', value, re.I):
+        return True
+    
+    # Starts with preposition (can't be a name or field value)
+    if re.match(r'^(with|without|for|from|about|after|before|during|through|into|onto|upon)\s+', value, re.I):
+        return True
+    
+    # Contains clinical symptom words (these are descriptions, not field values)
+    if re.search(r'\b(weakness|palpitations?|dizziness|fatigue|nausea|vomiting|pain|swelling|fever|cough|dyspnea|chest\s+pain|shortness|headache|symptoms?)\b', value, re.I):
+        return True
+    
+    return False
+
+
+def clean_field_value(value: str, phi_type: str) -> str:
+    """
+    Clean extracted value by removing trailing delimiters and junk.
+    
+    Handles common structured document patterns where field separators
+    bleed into the value.
+    """
+    # Remove trailing pipe and everything after (field delimiter)
+    if '|' in value:
+        value = value.split('|')[0].strip()
+    
+    # Remove trailing colons (next label starting)
+    value = re.sub(r'\s*:\s*$', '', value)
+    
+    # For dates: stop at common suffixes that aren't part of the date
+    if phi_type in ('DATE', 'DATE_DOB'):
+        # Remove trailing "Age: XX" or "| Age:" patterns
+        value = re.sub(r'\s*\|?\s*Age\s*:?\s*\d*\s*$', '', value, flags=re.I)
+        # Remove trailing field labels
+        value = re.sub(r'\s+(MRN|SSN|Sex|Gender|Room|Bed)\s*:?\s*$', '', value, flags=re.I)
+    
+    # For names: stop at common suffixes
+    if phi_type in ('NAME', 'NAME_PATIENT', 'NAME_PROVIDER'):
+        # Remove trailing DOB/MRN indicators
+        value = re.sub(r'\s+(DOB|MRN|SSN|ID)\s*:?\s*$', '', value, flags=re.I)
+        # Remove trailing parenthetical info
+        value = re.sub(r'\s*\([^)]*$', '', value)
+    
+    return value.strip()
+
+
+# =============================================================================
 # LABEL TAXONOMY
 # =============================================================================
 # Maps field labels found in documents to PHI entity types.
@@ -605,7 +721,9 @@ def detect_labels(text: str) -> List[DetectedLabel]:
     # But only for longer, unambiguous labels to avoid false positives
     COLON_REQUIRED_LABELS = {
         "DL", "ID", "NO", "SS", "DD", "PH", "FN", "LN", "HT", "WT", 
-        "GRP", "BIN", "PCN", "NPI", "DEA", "DOC", "REF", "MRN", "RX"
+        "GRP", "BIN", "PCN", "NPI", "DEA", "DOC", "REF", "MRN", "RX",
+        # These are typically part of names, not labels:
+        "HOSPITAL", "CLINIC", "MEDICAL", "CENTER", "HEALTH",
     }
     
     for known_label in _SORTED_LABELS:
@@ -733,8 +851,8 @@ VALUE_PATTERNS: Dict[str, re.Pattern] = {
     # Address: more complex, multiple words/numbers
     "ADDRESS": re.compile(r'(\d+[^:\n]{5,50}?)(?=\s+\d{0,2}[a-z]?\s*[A-Z]{2,}:|\s{2,}|\n|$)'),
     
-    # Facility names
-    "FACILITY": re.compile(r'([A-Z][A-Za-z\s\'\-&]+(?:Hospital|Medical|Clinic|Center|Health)?)', re.I),
+    # Facility names (allow periods for "St. Mary's")
+    "FACILITY": re.compile(r'([A-Z][A-Za-z.\s\'\-&]+(?:Hospital|Medical|Clinic|Center|Health)?)', re.I),
 }
 
 # Generic terminator pattern - stops at next labeled field
@@ -819,11 +937,39 @@ def extract_value(text: str, label: DetectedLabel, next_label: Optional[Detected
     if not value:
         return None
     
+    # Clean the value (remove trailing delimiters, field separators)
+    value = clean_field_value(value, label.phi_type)
+    
+    if not value:
+        return None
+    
+    # Reject prose-like values (sentences, not field values)
+    if looks_like_prose(value):
+        logger.debug(f"Rejected prose-like value for {label.phi_type}: '{value[:50]}...'")
+        return None
+    
     # Calculate exact positions in original text
     # Find where the stripped value actually starts and ends
     value_start_in_candidate = raw_value.find(value) if raw_value else 0
     actual_start = start + value_start_in_candidate
     actual_end = actual_start + len(value)
+    
+    # Special handling for ADDRESS: extend to include city/state/zip on next line
+    # Handles multi-line addresses like:
+    #   ADDRESS: 123 Main St
+    #            Springfield, IL 62701
+    if label.phi_type == "ADDRESS":
+        # Look for city, state zip pattern on the continuation
+        remaining = text[actual_end:]
+        # Match: newline + optional whitespace + City, ST 12345
+        multiline_continuation = re.match(
+            r'(\s*\n\s*[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)*,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?)',
+            remaining
+        )
+        if multiline_continuation:
+            continuation = multiline_continuation.group(1)
+            value = value + continuation
+            actual_end = actual_end + len(continuation)
     
     # Validate value makes sense for the PHI type
     if not validate_value(value, label.phi_type):
@@ -877,6 +1023,16 @@ def validate_value(value: str, phi_type: str) -> bool:
         # Should have some alphanumeric content
         if not re.search(r'[A-Za-z0-9]', value):
             return False
+        # IDs should contain at least some digits (pure alpha is likely a word)
+        if phi_type == "ID_NUMBER" and not re.search(r'\d', value):
+            return False
+        # Reject common false positive words
+        fp_words = {'range', 'result', 'value', 'normal', 'test', 'level', 'type', 'class', 'code'}
+        if value.lower() in fp_words:
+            return False
+        # Minimum length for IDs
+        if len(value) < 3:
+            return False
     
     elif phi_type == "NAME" or phi_type.startswith("NAME_"):
         # Should have letters
@@ -885,10 +1041,39 @@ def validate_value(value: str, phi_type: str) -> bool:
         # Shouldn't be all digits
         if re.match(r'^[\d\s\-]+$', value):
             return False
+        # Minimum length for a name (single letters are FPs)
+        if len(value) < 2:
+            return False
+        # Single word names must start with capital (proper nouns)
+        words = value.split()
+        if len(words) == 1 and not value[0].isupper():
+            return False
+        # Reject common false positive words (document terms, not names)
+        fp_words = {
+            'range', 'result', 'results', 'test', 'tests', 'value', 'values',
+            'normal', 'abnormal', 'positive', 'negative', 'pending', 'final',
+            'report', 'chart', 'note', 'notes', 'history', 'physical',
+            'loss', 'gain', 'change', 'changes', 'level', 'levels',
+            'high', 'low', 'moderate', 'severe', 'mild', 'acute', 'chronic',
+            'male', 'female', 'unknown', 'other', 'none', 'yes', 'no',
+            'call', 'return', 'follow', 'see', 'refer', 'consult',
+        }
+        if value.lower() in fp_words:
+            return False
     
     elif phi_type == "ADDRESS":
         # Should have some substance
         if len(value) < 5:
+            return False
+    
+    elif phi_type == "PHYSICAL_DESC":
+        # Physical descriptors should be actual descriptions (height, weight, eye color)
+        # Not generic words
+        if len(value) < 2:
+            return False
+        # Reject common false positive words
+        fp_words = {'loss', 'gain', 'change', 'normal', 'abnormal', 'stable', 'unchanged'}
+        if value.lower() in fp_words:
             return False
     
     elif phi_type == "DRIVER_LICENSE":
