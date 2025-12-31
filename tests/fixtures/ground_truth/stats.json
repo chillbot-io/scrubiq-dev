@@ -38,10 +38,7 @@
     "NAME_PROVIDER": 160,
     "PHONE": 100,
     "EMAIL": 40,
-    "ADDRESS": 80,
-    "CITY": 40,
-    "STATE": 40,
-    "ZIP": 40,
+    "ADDRESS": 60,
     "NAME_FAMILY": 40,
     "NPI": 70,
     "SSN": 20,
@@ -52,8 +49,8 @@
     "date": 245,
     "identifier": 190,
     "contact": 140,
-    "geographic": 220
+    "geographic": 80
   },
-  "total_entities": 1140,
-  "avg_entities_per_sample": 11.4
+  "total_entities": 1000,
+  "avg_entities_per_sample": 10.0
 }

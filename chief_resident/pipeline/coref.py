@@ -131,9 +131,10 @@ def _get_tokenizer():
         from tokenizers import Tokenizer
         _TOKENIZER = Tokenizer.from_file(str(TOKENIZER_JSON_PATH))
         _TOKENIZER.enable_truncation(max_length=512)
-        _TOKENIZER.enable_padding(length=512, pad_id=0, pad_token="[PAD]")
+        # NO PADDING - dynamic length for fast inference
+        _TOKENIZER.no_padding()
         _USE_FAST_TOKENIZER = True
-        logger.info("FastCoref tokenizer loaded (standalone)")
+        logger.info("FastCoref tokenizer loaded (standalone, dynamic length)")
         return _TOKENIZER, _USE_FAST_TOKENIZER
     
     # Fallback to HuggingFace tokenizer
@@ -158,17 +159,17 @@ def _tokenize_for_coref(text: str) -> Tuple[np.ndarray, np.ndarray, List[Tuple[i
     tokenizer, is_fast = _get_tokenizer()
     
     if is_fast:
-        # tokenizers library
+        # tokenizers library - no padding, dynamic length
         encoded = tokenizer.encode(text)
         input_ids = np.array([encoded.ids], dtype=np.int64)
         attention_mask = np.array([encoded.attention_mask], dtype=np.int64)
         offset_mapping = encoded.offsets
     else:
-        # transformers library
+        # transformers library - no padding
         inputs = tokenizer(
             text,
             return_tensors="np",
-            padding="max_length",
+            padding=False,  # No padding - dynamic length
             truncation=True,
             max_length=512,
             return_offsets_mapping=True,

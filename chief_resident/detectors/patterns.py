@@ -512,6 +512,18 @@ add_pattern(
     'ADDRESS', 0.96, 1, re.I
 )
 
+# === Multi-line Address WITHOUT label (common in forms/documents) ===
+# Matches:
+#   2199 Seventh Place
+#            San Antonio, TX 78201
+# Captures the FULL address as a single span
+add_pattern(
+    rf'(\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?'
+    rf'\s*[\n\r]+\s*'  # Newline with leading whitespace on next line
+    rf'{_CITY_NAME}\s*,\s*{_STATE_ABBREV}\s+\d{{5}}(?:-\d{{4}})?)',
+    'ADDRESS', 0.94, 1, re.I
+)
+
 # === Full Address Patterns (industry standard - single span) ===
 # Full address: street, optional apt, city, state, zip
 # "5734 Mill Highway, Apt 773, Springfield, IL 62701"

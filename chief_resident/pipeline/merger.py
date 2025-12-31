@@ -5,6 +5,57 @@ from typing import List, Dict
 from ..types import Span
 
 
+def trim_names_at_newlines(spans: List[Span], text: str) -> List[Span]:
+    """
+    Trim NAME spans at newlines to prevent over-extension.
+    
+    ML models sometimes extend NAME spans past line breaks into headers/labels.
+    Example: "Dr. Luis Collins\nCOMPREHENSIVE METABOLIC PANEL" should be just 
+    "Dr. Luis Collins".
+    
+    Args:
+        spans: Spans to adjust (will create new spans, not mutate)
+        text: Original text for boundary detection
+        
+    Returns:
+        Adjusted spans
+    """
+    adjusted = []
+    for span in spans:
+        # Only trim NAME-type spans
+        if not (span.entity_type == "NAME" or span.entity_type.startswith("NAME_")):
+            adjusted.append(span)
+            continue
+        
+        # Check for newline within span
+        span_text = text[span.start:span.end]
+        newline_pos = span_text.find('\n')
+        
+        if newline_pos == -1:
+            # No newline, keep as-is
+            adjusted.append(span)
+            continue
+        
+        # Trim at newline
+        new_end = span.start + newline_pos
+        new_text = text[span.start:new_end].rstrip()
+        
+        # Only keep if we have meaningful content left (at least 2 chars)
+        if len(new_text) >= 2:
+            adjusted.append(Span(
+                start=span.start,
+                end=span.start + len(new_text),
+                text=new_text,
+                entity_type=span.entity_type,
+                confidence=span.confidence,
+                detector=span.detector,
+                tier=span.tier,
+            ))
+        # else: discard span entirely (nothing left after trim)
+    
+    return adjusted
+
+
 def snap_to_word_boundaries(spans: List[Span], text: str) -> List[Span]:
     """
     Snap span boundaries to word edges to prevent partial word tokenization.
@@ -527,6 +578,8 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
     # Step 4: Snap to word boundaries (prevents partial word tokenization)
     if text:
         spans = snap_to_word_boundaries(spans, text)
+        # Step 4b: Trim NAME spans at newlines (prevents over-extension into headers)
+        spans = trim_names_at_newlines(spans, text)
 
     # Step 4: Exact dedup - group by (start, end, type)
     groups: Dict[tuple, List[Span]] = {}

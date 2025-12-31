@@ -695,10 +695,20 @@ Dictated by: {attending}
         add_entity(dob_str, "DOB", "date")
         add_entity(mrn, "MRN", "identifier")
         add_entity(ssn, "SSN", "identifier")
-        # Combine street address with city/state/zip for single ADDRESS entity
-        full_address = f"{street}, {city}, {state} {zip_code}"
-        add_entity(street, "ADDRESS", "geographic")  # Just street line
-        add_entity(f"{city}, {state} {zip_code}", "ADDRESS", "geographic")  # City/state/zip line
+        # Create single ADDRESS entity spanning the full multi-line address
+        # The address in template is formatted as:
+        #   ADDRESS: {street}
+        #            {city}, {state} {zip_code}
+        # We need to find this span and create ONE entity covering both lines
+        full_address_pattern = f"{street}\n         {city}, {state} {zip_code}"
+        for match in re.finditer(re.escape(full_address_pattern), text):
+            entities.append(Entity(
+                start=match.start(),
+                end=match.end(),
+                text=full_address_pattern,
+                entity_type="ADDRESS",
+                category="geographic",
+            ))
         add_entity(phone, "PHONE", "contact")
         add_entity(admit_date, "DATE", "date")
         add_entity(discharge_date, "DATE", "date")

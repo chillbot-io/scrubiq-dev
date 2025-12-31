@@ -40,7 +40,7 @@ class ONNXDetector(BaseDetector):
         self._use_fast_tokenizer = False  # True if using tokenizers lib directly
         self._id2label: Dict[int, str] = {}
         self._loaded = False
-        self._max_length = 512
+        self._max_length = 512  # Max length for truncation only
 
     def is_available(self) -> bool:
         return self._loaded
@@ -127,13 +127,10 @@ class ONNXDetector(BaseDetector):
         
         self._tokenizer = Tokenizer.from_file(str(tokenizer_path))
         
-        # Configure truncation and padding
+        # Configure truncation (for long texts) but NO padding
+        # Dynamic length = much faster inference on short texts
         self._tokenizer.enable_truncation(max_length=self._max_length)
-        self._tokenizer.enable_padding(
-            length=self._max_length,
-            pad_id=0,
-            pad_token="[PAD]"
-        )
+        self._tokenizer.no_padding()
         
         self._use_fast_tokenizer = True
         logger.info(f"{self.name}: Loaded fast tokenizer from {tokenizer_path}")
@@ -159,7 +156,7 @@ class ONNXDetector(BaseDetector):
             (input_ids, attention_mask, offset_mapping)
         """
         if self._use_fast_tokenizer:
-            # Fast tokenizer path (tokenizers library)
+            # Fast tokenizer path (tokenizers library) - no padding, dynamic length
             encoded = self._tokenizer.encode(text)
             
             input_ids = np.array([encoded.ids], dtype=np.int64)
@@ -168,11 +165,11 @@ class ONNXDetector(BaseDetector):
             
             return input_ids, attention_mask, offset_mapping
         else:
-            # HuggingFace tokenizer path (transformers)
+            # HuggingFace tokenizer path (transformers) - no padding
             inputs = self._tokenizer(
                 text,
                 return_tensors="np",
-                padding="max_length",
+                padding=False,  # No padding - dynamic length
                 truncation=True,
                 max_length=self._max_length,
                 return_offsets_mapping=True,

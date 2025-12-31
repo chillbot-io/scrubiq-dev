@@ -389,6 +389,8 @@ class OCRFix:
 
 
 # OCR fixes applied in order - ORDER MATTERS
+# NOTE: "Collapse multiple spaces" was REMOVED because it changes text length
+# and breaks position mapping when other detectors run on the processed text.
 OCR_FIXES: List[OCRFix] = [
     # -------------------------------------------------------------------------
     # PRIORITY FIXES - Run these first to preserve specific patterns
@@ -466,14 +468,9 @@ OCR_FIXES: List[OCRFix] = [
         "Split document discriminator (5DD:123 → 5 DD: 123)"
     ),
     
-    # -------------------------------------------------------------------------
-    # Normalize multiple spaces to single
-    # -------------------------------------------------------------------------
-    OCRFix(
-        re.compile(r'  +'),
-        ' ',
-        "Collapse multiple spaces"
-    ),
+    # NOTE: "Collapse multiple spaces" rule was REMOVED
+    # It was causing position mapping bugs when other detectors run on
+    # processed_text but return positions that get applied to original text.
 ]
 
 
