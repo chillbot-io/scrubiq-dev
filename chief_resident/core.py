@@ -27,7 +27,7 @@ from .pipeline.tokenizer import tokenize
 from .pipeline.restorer import restore
 # LAZY IMPORT: from .detectors.orchestrator import DetectorOrchestrator  # Loaded in background thread
 from .gateway import GatewayClient, GatewayResponse
-from .llm_client import AnthropicClient, LLMResponse
+from .llm_client import AnthropicClient, OpenAIClient, LLMResponse
 from .review import ReviewQueue
 # LAZY IMPORT: from .files import FileProcessor, OCREngine  # Loaded in background thread
 
@@ -191,6 +191,7 @@ class ChiefResident:
         self._detectors: Optional[DetectorOrchestrator] = None
         self._gateway: Optional[GatewayClient] = None
         self._llm_client: Optional[AnthropicClient] = None
+        self._openai_client: Optional[OpenAIClient] = None
         self._conversations: Optional[ConversationStore] = None
         self._file_processor: Optional[FileProcessor] = None
         self._ocr_engine: Optional[OCREngine] = None
@@ -266,15 +267,50 @@ class ChiefResident:
 
     def list_llm_providers(self) -> List[str]:
         """List available LLM providers."""
-        if self._llm_client is None or not self._llm_client.is_available():
-            return []
-        return ["anthropic"]
+        providers = []
+        if self._llm_client is not None and self._llm_client.is_available():
+            providers.append("anthropic")
+        if self._openai_client is not None and self._openai_client.is_available():
+            providers.append("openai")
+        return providers
 
     def list_llm_models(self, provider: Optional[str] = None) -> Dict[str, List[str]]:
-        """List available models."""
-        if self._llm_client is None:
-            return {}
-        return {"anthropic": self._llm_client.list_models()}
+        """List available models by provider."""
+        models = {}
+        if self._llm_client is not None and self._llm_client.is_available():
+            models["anthropic"] = self._llm_client.list_models()
+        if self._openai_client is not None and self._openai_client.is_available():
+            models["openai"] = self._openai_client.list_models()
+        return models
+    
+    def get_llm_client(self, provider: Optional[str] = None, model: Optional[str] = None):
+        """Get the appropriate LLM client for a provider/model.
+        
+        Args:
+            provider: Provider name (anthropic, openai). Auto-detected from model if not specified.
+            model: Model name, used for auto-detection if provider not specified.
+            
+        Returns:
+            The appropriate LLM client, or None if not available.
+        """
+        # Auto-detect provider from model name if not specified
+        if provider is None and model:
+            model_lower = model.lower()
+            if model_lower.startswith(("claude", "anthropic")):
+                provider = "anthropic"
+            elif model_lower.startswith(("gpt", "o1", "davinci", "curie")):
+                provider = "openai"
+            else:
+                provider = "anthropic"  # Default
+        
+        provider = (provider or "anthropic").lower()
+        
+        if provider == "anthropic":
+            return self._llm_client
+        elif provider == "openai":
+            return self._openai_client
+        else:
+            return self._llm_client  # Default fallback
 
     def get_timeout_remaining(self) -> Optional[int]:
         """Get seconds until session timeout, or None if expired/not started."""
@@ -403,6 +439,7 @@ class ChiefResident:
             # Create LLM client shell (NO SDK import yet - that's ~6s)
             # The SDK import happens in background thread
             self._llm_client = AnthropicClient()
+            self._openai_client = OpenAIClient()
 
             # OCR engine and file processor are initialized in background thread
             self._ocr_engine = None
@@ -455,20 +492,30 @@ class ChiefResident:
             return True
     
     def _load_llm_background(self):
-        """Load LLM client (Anthropic SDK) in background thread.
+        """Load LLM clients (Anthropic and OpenAI SDKs) in background thread.
         
-        This imports the anthropic SDK (~6s) and initializes the client.
+        This imports the SDKs and initializes the clients.
         """
         logger.debug("LLM loader thread started")
         try:
-            logger.debug("Loading Anthropic SDK...")
-            if self._llm_client:
+            # Initialize Anthropic
+            if self._llm_client and self._llm_client.is_available():
+                logger.debug("Loading Anthropic SDK...")
                 self._llm_client.initialize()
                 logger.info("Anthropic client ready")
             else:
-                logger.debug("No LLM client configured")
+                logger.debug("Anthropic client not configured (no API key)")
+            
+            # Initialize OpenAI
+            if self._openai_client and self._openai_client.is_available():
+                logger.debug("Loading OpenAI SDK...")
+                self._openai_client.initialize()
+                logger.info("OpenAI client ready")
+            else:
+                logger.debug("OpenAI client not configured (no API key)")
+                
         except Exception as e:
-            logger.error(f"Anthropic client failed: {e}", exc_info=True)
+            logger.error(f"LLM client initialization failed: {e}", exc_info=True)
         finally:
             self._llm_loading = False
             logger.debug("LLM loader thread finished")
@@ -691,6 +738,57 @@ class ChiefResident:
             input_hash=input_hash,
             normalized_input=normalized,
         )
+
+    def detect_for_visual_redaction(self, text: str) -> List[Span]:
+        """
+        Detect PHI for visual redaction (image black boxes).
+        
+        Runs detection + merge only. Does NOT run:
+        - Coreference (runs at chat time on combined text)
+        - Safe Harbor (runs at chat time)
+        - Allowlist (runs at chat time)
+        - Tokenization (runs at chat time)
+        
+        This ensures the full pipeline runs once at chat time with
+        proper coref linking across file content and user query.
+        
+        Args:
+            text: Raw OCR text from image
+            
+        Returns:
+            List of spans for drawing black boxes on image
+        """
+        self._require_unlock()
+        
+        if self._models_loading:
+            raise RuntimeError("MODELS_LOADING")
+        
+        if self._detectors is None:
+            raise RuntimeError("Detectors not initialized")
+        
+        # 1. Normalize
+        normalized = normalize_text(text)
+        
+        # 2. Detect
+        raw_spans = self._detectors.detect(normalized)
+        
+        # 3. Merge (with word boundary snapping)
+        merged = merge_spans(raw_spans, self.config.min_confidence, text=normalized)
+        
+        # 3b. Normalize name types based on context
+        merged = normalize_name_types(merged, normalized)
+        
+        # 3c. Expand repeated values
+        merged = expand_repeated_values(
+            normalized,
+            merged,
+            min_confidence=self.config.min_confidence,
+        )
+        
+        # Filter zero-confidence
+        merged = [s for s in merged if s.confidence > 0]
+        
+        return merged
 
     def restore(
         self,

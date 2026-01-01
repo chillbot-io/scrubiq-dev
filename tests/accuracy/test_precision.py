@@ -238,13 +238,13 @@ class TestFalsePositiveTraps:
 class TestFullCorpusPrecision:
     """Precision tests on the full corpus using IoU-based matching."""
     
-    def test_overall_precision_threshold(self, ground_truth_corpus, chief_resident_unlocked, accuracy_thresholds):
+    def test_overall_precision_threshold(self, ground_truth_corpus, chief_resident_module, accuracy_thresholds):
         """Overall precision must meet minimum threshold (using IoU matching)."""
         total_tp = 0
         total_fp = 0
         
         for sample in ground_truth_corpus:
-            result = chief_resident_unlocked.redact(sample.text)
+            result = chief_resident_module.redact(sample.text)
             detected = result.spans
             expected = sample.entities
             
@@ -267,12 +267,12 @@ class TestFullCorpusPrecision:
             f"TP={total_tp}, FP={total_fp}"
         )
     
-    def test_precision_by_entity_type(self, ground_truth_corpus, chief_resident_unlocked):
+    def test_precision_by_entity_type(self, ground_truth_corpus, chief_resident_module):
         """Track precision by entity type using IoU matching (informational)."""
         type_stats = defaultdict(lambda: {"tp": 0, "fp": 0})
         
         for sample in ground_truth_corpus:
-            result = chief_resident_unlocked.redact(sample.text)
+            result = chief_resident_module.redact(sample.text)
             detected = result.spans
             expected = sample.entities
             

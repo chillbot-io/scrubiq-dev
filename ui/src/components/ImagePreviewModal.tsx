@@ -1,4 +1,5 @@
 import { useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { getRedactedImageUrl } from '../api';
 
 // Close icon
@@ -67,7 +68,9 @@ export function ImagePreviewModal({ jobId, filename, phiCount, onClose }: ImageP
     document.body.removeChild(link);
   };
   
-  return (
+  // Use portal to render at document root, avoiding any transform/filter ancestors
+  // that would break position: fixed
+  return createPortal(
     <div className="image-preview-backdrop" onClick={handleBackdropClick}>
       <div className="image-preview-modal">
         <div className="image-preview-header">
@@ -110,6 +113,7 @@ export function ImagePreviewModal({ jobId, filename, phiCount, onClose }: ImageP
           </span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

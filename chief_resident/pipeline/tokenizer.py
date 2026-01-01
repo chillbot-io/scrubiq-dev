@@ -138,6 +138,7 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
     Assign tokens to unique (value, entity_type) pairs in text order.
     
     Includes:
+    - Pre-loading existing NAME tokens from store for cross-message partial matching
     - Validation to prevent the same token being assigned to different values
     - Partial name matching (e.g., "Smith" gets same token as "John Smith")
     - Coref anchor value support (pronouns get same token as their anchor)
@@ -169,12 +170,26 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
     # Track token -> original value to detect collisions and enable partial matching
     token_to_value: Dict[str, str] = {}
     
+    # Pre-load existing NAME tokens from store for cross-message partial matching
+    # This allows "Smith" in message 2 to match "John Smith" from message 1
+    try:
+        existing_name_tokens = store.get_name_token_mappings()
+        for token, (value, entity_type) in existing_name_tokens.items():
+            norm_value = _normalize_name(value)
+            # Add to token_map so _find_matching_token can find partial matches
+            token_map[(norm_value, entity_type)] = token
+            token_to_value[token] = value
+            logger.debug(f"Pre-loaded token {token} for '{value}' from store")
+    except Exception as e:
+        logger.warning(f"Failed to pre-load NAME tokens from store: {e}")
+    
     for lookup_key in ordered_keys:
         norm_value, entity_type = lookup_key
         span = span_for_value[lookup_key]
         lookup_value = span.coref_anchor_value if span.coref_anchor_value else span.text
         
         # Check for existing token (exact or partial match)
+        # This now includes tokens from previous messages via pre-loading
         existing_token = _find_matching_token(
             lookup_value, entity_type, token_map, token_to_value
         )

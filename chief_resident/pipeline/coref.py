@@ -642,6 +642,155 @@ def _resolve_with_rules(
 
 
 # =============================================================================
+# PARTIAL NAME LINKING
+# =============================================================================
+
+def _normalize_name_for_matching(text: str) -> str:
+    """Normalize name for word-based matching."""
+    return text.lower().strip()
+
+
+def _get_name_words(text: str) -> Set[str]:
+    """Extract words from a name, excluding common titles."""
+    titles = {"dr", "mr", "mrs", "ms", "prof", "rev", "jr", "sr", "ii", "iii", "iv"}
+    words = set(_normalize_name_for_matching(text).replace(".", "").split())
+    return words - titles
+
+
+def _link_partial_names(spans: List[Span], min_confidence: float = 0.70) -> List[Span]:
+    """
+    Link partial names to their full name anchors.
+    
+    When "Smith" appears after "John Smith" was detected, set
+    coref_anchor_value="John Smith" so tokenizer assigns same token.
+    
+    Rules:
+    - Only NAME-family types (NAME, NAME_PATIENT, NAME_PROVIDER, NAME_RELATIVE)
+    - Longer name becomes anchor, shorter names link to it
+    - Names are grouped by word overlap (e.g., "Smith" overlaps with "John Smith")
+    - Don't overwrite existing coref_anchor_value (from pronoun resolution)
+    - No position/window constraints (partial names can link across entire document)
+    
+    Args:
+        spans: Spans with NAME-type detections
+        min_confidence: Minimum confidence to consider as anchor
+    
+    Returns:
+        Spans with coref_anchor_value set for partial name matches
+    """
+    if not spans:
+        return []
+    
+    # Collect NAME-type spans eligible for linking
+    name_spans: List[Tuple[int, Span]] = []  # (index, span)
+    for i, span in enumerate(spans):
+        if span.entity_type in NAME_TYPES and span.confidence >= min_confidence:
+            name_spans.append((i, span))
+    
+    if len(name_spans) < 2:
+        # Need at least 2 names to link
+        return list(spans)
+    
+    # Build word-to-spans index for grouping
+    # Maps each word to list of (span_index, span) that contain it
+    word_to_spans: Dict[str, List[Tuple[int, Span]]] = {}
+    span_words: Dict[int, Set[str]] = {}  # span_index -> words
+    
+    for idx, span in name_spans:
+        words = _get_name_words(span.text)
+        span_words[idx] = words
+        for word in words:
+            if len(word) >= 2:  # Skip single-char "words"
+                if word not in word_to_spans:
+                    word_to_spans[word] = []
+                word_to_spans[word].append((idx, span))
+    
+    # Group spans that share words using union-find approach
+    # Two spans are in same group if they share any word
+    span_to_group: Dict[int, int] = {}
+    groups: Dict[int, Set[int]] = {}
+    next_group = 0
+    
+    for idx, span in name_spans:
+        # Find all spans that share words with this one
+        connected = {idx}
+        for word in span_words.get(idx, set()):
+            for other_idx, other_span in word_to_spans.get(word, []):
+                connected.add(other_idx)
+        
+        # Find existing groups for connected spans
+        existing_groups = set()
+        for connected_idx in connected:
+            if connected_idx in span_to_group:
+                existing_groups.add(span_to_group[connected_idx])
+        
+        if existing_groups:
+            # Merge into first existing group
+            target_group = min(existing_groups)
+            for connected_idx in connected:
+                span_to_group[connected_idx] = target_group
+                groups[target_group].add(connected_idx)
+            # Merge other groups into target
+            for other_group in existing_groups:
+                if other_group != target_group:
+                    for member_idx in groups.get(other_group, set()):
+                        span_to_group[member_idx] = target_group
+                        groups[target_group].add(member_idx)
+                    groups.pop(other_group, None)
+        else:
+            # Create new group
+            span_to_group[idx] = next_group
+            groups[next_group] = connected
+            for connected_idx in connected:
+                span_to_group[connected_idx] = next_group
+            next_group += 1
+    
+    # For each group, find anchor (longest name) and link others to it
+    result = list(spans)
+    
+    for group_id, member_indices in groups.items():
+        if len(member_indices) < 2:
+            continue
+        
+        # Find anchor: longest text, then earliest position as tiebreaker
+        members = [(idx, spans[idx]) for idx in member_indices]
+        anchor_idx, anchor_span = max(
+            members,
+            key=lambda x: (len(x[1].text), -x[1].start)
+        )
+        
+        # Link other spans to anchor
+        for idx, span in members:
+            if idx == anchor_idx:
+                continue
+            
+            # Don't overwrite existing coref_anchor_value (from pronoun resolution)
+            if span.coref_anchor_value:
+                continue
+            
+            # Create new span with coref_anchor_value set
+            logger.debug(
+                f"Partial name link: '{span.text}' -> '{anchor_span.text}'"
+            )
+            result[idx] = Span(
+                start=span.start,
+                end=span.end,
+                text=span.text,
+                entity_type=span.entity_type,
+                confidence=span.confidence,
+                detector=span.detector,
+                tier=span.tier,
+                safe_harbor_value=span.safe_harbor_value,
+                needs_review=span.needs_review,
+                review_reason=span.review_reason,
+                coref_anchor_value=anchor_span.text,
+                token=span.token,
+            )
+    
+    return result
+
+
+# =============================================================================
 # PUBLIC API
 # =============================================================================
 
@@ -655,10 +804,11 @@ def resolve_coreferences(
     use_onnx: Optional[bool] = None,
 ) -> List[Span]:
     """
-    Expand NAME-family detections to include coreferent pronouns.
+    Expand NAME-family detections to include coreferent pronouns and partial names.
     
     Per Reference Architecture v2.3:
     - Pronouns (he/she/they/etc.) linked to NAME anchors become spans
+    - Partial names (e.g., "Smith" after "John Smith") linked to full names
     - New spans inherit entity_type from anchor
     - New span confidence = anchor.confidence × 0.90
     
@@ -672,7 +822,7 @@ def resolve_coreferences(
         use_onnx: Force ONNX (True), rules (False), or auto (None)
     
     Returns:
-        Original spans + expanded pronoun spans
+        Original spans + expanded pronoun spans, with partial names linked
     """
     if not text or not spans:
         return list(spans) if spans else []
@@ -684,19 +834,30 @@ def resolve_coreferences(
         logger.warning("ONNX FastCoref requested but unavailable, using rules")
         use_onnx = False
     
+    # Step 1: Pronoun resolution (adds new spans for he/she/they/etc.)
     if use_onnx:
         try:
-            return _resolve_with_onnx(
+            result = _resolve_with_onnx(
                 text, spans, window_sentences, max_expansions_per_anchor,
                 min_anchor_confidence, confidence_decay
             )
         except Exception as e:
             logger.error(f"ONNX FastCoref failed: {e}, falling back to rules")
+            result = _resolve_with_rules(
+                text, spans, window_sentences, max_expansions_per_anchor,
+                min_anchor_confidence, confidence_decay
+            )
+    else:
+        result = _resolve_with_rules(
+            text, spans, window_sentences, max_expansions_per_anchor,
+            min_anchor_confidence, confidence_decay
+        )
     
-    return _resolve_with_rules(
-        text, spans, window_sentences, max_expansions_per_anchor,
-        min_anchor_confidence, confidence_decay
-    )
+    # Step 2: Partial name linking (links "Smith" to "John Smith", etc.)
+    # This sets coref_anchor_value so tokenizer assigns same token
+    result = _link_partial_names(result, min_confidence=min_anchor_confidence)
+    
+    return result
 
 
 def is_onnx_available() -> bool:

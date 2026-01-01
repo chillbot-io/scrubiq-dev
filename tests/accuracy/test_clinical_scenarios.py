@@ -22,7 +22,7 @@ import pytest
 class TestSOAPNoteScenarios:
     """Tests for common SOAP note patterns."""
     
-    def test_full_soap_note(self, chief_resident_unlocked):
+    def test_full_soap_note(self, chief_resident_module):
         """Full SOAP note should have all PHI detected."""
         text = """
 SUBJECTIVE:
@@ -54,7 +54,7 @@ NPI: 1234567893
 Date: 12/27/2025
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Patient identifiers MUST be redacted
         assert "John Smith" not in result.redacted, "Patient name not redacted"
@@ -76,7 +76,7 @@ Date: 12/27/2025
         assert "Lisinopril" in result.redacted, "Medication name lost"
         assert "142/88" in result.redacted, "Blood pressure lost"
     
-    def test_discharge_summary(self, chief_resident_unlocked):
+    def test_discharge_summary(self, chief_resident_module):
         """Discharge summary PHI should be detected."""
         text = """
 DISCHARGE SUMMARY
@@ -106,7 +106,7 @@ FOLLOW UP:
 PCP Dr. Smith at Springfield Medical (555-867-5309) in 1 week.
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # All patient identifiers
         assert "Jane Doe" not in result.redacted
@@ -136,11 +136,11 @@ class TestMedicationFalsePositives:
         "Amoxicillin 500mg TID x 10 days",
         "Prednisone taper: 40mg x 3d, 30mg x 3d, 20mg x 3d",
     ])
-    def test_medication_not_flagged_as_phi(self, chief_resident_unlocked, medication_text):
+    def test_medication_not_flagged_as_phi(self, chief_resident_module, medication_text):
         """Medication names and dosages should not be redacted."""
         text = f"Prescribed: {medication_text}"
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Medication info should remain in output
         # (may have some tokenization but the drug name should be readable)
@@ -149,7 +149,7 @@ class TestMedicationFalsePositives:
             f"Medication '{drug_name}' incorrectly redacted"
         )
     
-    def test_medication_list_preserved(self, chief_resident_unlocked):
+    def test_medication_list_preserved(self, chief_resident_module):
         """Full medication list should be preserved."""
         text = """
 Current Medications:
@@ -160,7 +160,7 @@ Current Medications:
 5. Omeprazole 20mg daily before breakfast
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # All drug names should remain
         for drug in ["Metformin", "Lisinopril", "Atorvastatin", "Aspirin", "Omeprazole"]:
@@ -182,11 +182,11 @@ class TestLabValueFalsePositives:
         "INR 2.3",
         "Potassium 4.2 mEq/L",
     ])
-    def test_lab_value_not_flagged_as_phi(self, chief_resident_unlocked, lab_text):
+    def test_lab_value_not_flagged_as_phi(self, chief_resident_module, lab_text):
         """Lab values should not be redacted."""
         text = f"Lab result: {lab_text}"
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Numeric lab values should remain
         assert any(c.isdigit() for c in result.redacted), (
@@ -208,11 +208,11 @@ class TestVitalSignsFalsePositives:
         "BMI 24.5",
         "Height 5'10\"",
     ])
-    def test_vital_signs_not_flagged_as_phi(self, chief_resident_unlocked, vital_text):
+    def test_vital_signs_not_flagged_as_phi(self, chief_resident_module, vital_text):
         """Vital signs should not be redacted."""
         text = f"Vitals: {vital_text}"
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Vital sign numbers should remain
         assert any(c.isdigit() for c in result.redacted), (
@@ -223,7 +223,7 @@ class TestVitalSignsFalsePositives:
 class TestMultiplePatientContext:
     """Tests for documents mentioning multiple patients."""
     
-    def test_family_members_detected(self, chief_resident_unlocked):
+    def test_family_members_detected(self, chief_resident_module):
         """Family member names should be detected as PHI."""
         text = """
 Patient: John Smith
@@ -235,7 +235,7 @@ Mother (Margaret Smith) - alive, has Type 2 DM
 Brother (William Smith) - history of colon cancer
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Patient name
         assert "John Smith" not in result.redacted
@@ -255,7 +255,7 @@ Brother (William Smith) - history of colon cancer
 class TestProviderPHI:
     """Tests for provider/staff PHI handling."""
     
-    def test_provider_signature(self, chief_resident_unlocked):
+    def test_provider_signature(self, chief_resident_module):
         """Provider signature should be detected."""
         text = """
 Signed electronically by:
@@ -268,7 +268,7 @@ Dr. Michael Chen, MD, PhD
 NPI: 0987654321
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Provider names
         assert "Sarah Johnson" not in result.redacted
@@ -280,7 +280,7 @@ NPI: 0987654321
         # DEA numbers should be detected
         assert "BJ1234567" not in result.redacted
     
-    def test_nurse_notes(self, chief_resident_unlocked):
+    def test_nurse_notes(self, chief_resident_module):
         """Nurse names in notes should be detected."""
         text = """
 Nursing Notes - 0800:
@@ -292,7 +292,7 @@ Assisted with ambulation. No distress.
 - Nurse: Mark Thompson, RN
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Nurse names should be redacted
         assert "Jennifer Williams" not in result.redacted
@@ -302,25 +302,25 @@ Assisted with ambulation. No distress.
 class TestFacilityInformation:
     """Tests for facility/location PHI handling."""
     
-    def test_facility_with_location(self, chief_resident_unlocked):
+    def test_facility_with_location(self, chief_resident_module):
         """Facilities that reveal location should be handled appropriately."""
         text = """
 Patient transferred from Springfield General Hospital to 
 St. Mary's Medical Center in Chicago for cardiac catheterization.
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Springfield and Chicago are geographic identifiers
         # Whether they're redacted depends on configuration
         # At minimum, the system should not crash
         assert len(result.redacted) > 0
     
-    def test_room_numbers_handled(self, chief_resident_unlocked):
+    def test_room_numbers_handled(self, chief_resident_module):
         """Room numbers should be handled appropriately."""
         text = "Patient in Room 312, Bed A, Tower 2 North"
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Room numbers typically are not PHI unless they identify a facility
         # This should not crash
@@ -330,18 +330,18 @@ St. Mary's Medical Center in Chicago for cardiac catheterization.
 class TestRealWorldEdgeCases:
     """Edge cases from real clinical documentation."""
     
-    def test_ssn_in_narrative(self, chief_resident_unlocked):
+    def test_ssn_in_narrative(self, chief_resident_module):
         """SSN mentioned in narrative should be detected."""
         text = """
 Patient presented documentation including his social security number 
 (123-45-6789) for verification purposes.
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         assert "123-45-6789" not in result.redacted
     
-    def test_email_in_contact_info(self, chief_resident_unlocked):
+    def test_email_in_contact_info(self, chief_resident_module):
         """Email addresses should be detected."""
         text = """
 Patient requests records be sent to:
@@ -350,30 +350,30 @@ john.patient@email.com
 Phone: 555-123-4567
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         assert "john.patient@email.com" not in result.redacted
         assert "555-123-4567" not in result.redacted
     
-    def test_hyphenated_names(self, chief_resident_unlocked):
+    def test_hyphenated_names(self, chief_resident_module):
         """Hyphenated names should be detected as single entity."""
         text = "Patient Mary Smith-Johnson presented for follow-up."
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Hyphenated name should be detected
         assert "Smith-Johnson" not in result.redacted or "Mary" not in result.redacted
     
-    def test_names_with_suffixes(self, chief_resident_unlocked):
+    def test_names_with_suffixes(self, chief_resident_module):
         """Names with suffixes should be handled."""
         text = "Patient John Smith Jr. and his father John Smith Sr."
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Both names should be detected
         assert result.redacted.count("John Smith") == 0, "Name not fully redacted"
     
-    def test_dates_various_formats(self, chief_resident_unlocked):
+    def test_dates_various_formats(self, chief_resident_module):
         """Various date formats should be detected."""
         text = """
 DOB: 01/15/1980
@@ -382,13 +382,13 @@ Follow-up: 2025-01-22
 Admitted: 15 Jan 2025
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # DOB must be redacted
         assert "01/15/1980" not in result.redacted
         # Other dates depend on context/configuration
     
-    def test_medical_record_numbers(self, chief_resident_unlocked):
+    def test_medical_record_numbers(self, chief_resident_module):
         """Various MRN formats should be detected."""
         text = """
 MRN: 12345678
@@ -397,13 +397,13 @@ Patient ID: P-2025-00123
 Account: ACC123456789
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # MRN should definitely be redacted
         assert "12345678" not in result.redacted
         assert "87654321" not in result.redacted
     
-    def test_insurance_information(self, chief_resident_unlocked):
+    def test_insurance_information(self, chief_resident_module):
         """Insurance information should be detected."""
         text = """
 Insurance: Blue Cross Blue Shield
@@ -412,13 +412,13 @@ Group: G-12345
 Member ID: 1234567890A
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Member ID and policy numbers should be redacted
         # These are identifiers that could identify the patient
         assert len(result.spans) >= 1, "Should detect some identifiers"
     
-    def test_physician_orders(self, chief_resident_unlocked):
+    def test_physician_orders(self, chief_resident_module):
         """Physician orders should preserve clinical content."""
         text = """
 PHYSICIAN ORDERS - Patient: John Smith, MRN: 12345678
@@ -436,7 +436,7 @@ PHYSICIAN ORDERS - Patient: John Smith, MRN: 12345678
 Signed: Dr. Emily Wilson, MD
 """
         
-        result = chief_resident_unlocked.redact(text)
+        result = chief_resident_module.redact(text)
         
         # Patient and provider identifiers should be redacted
         assert "John Smith" not in result.redacted

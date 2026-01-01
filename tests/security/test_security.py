@@ -341,6 +341,7 @@ class TestAPIResponseSecurity:
         This tests the critical security boundary: once locked, PHI should
         not leak through API responses, errors, or new sessions.
         """
+        import time
         from fastapi.testclient import TestClient
         from chief_resident.api.app import create_app
         from chief_resident.api.dependencies import set_chief_resident
@@ -352,8 +353,17 @@ class TestAPIResponseSecurity:
         app = create_app(chief_resident_config)
         
         with TestClient(app) as client:
-            # Unlock and store PHI
+            # Unlock and wait for models to load
             client.post("/unlock", json={"pin": "642864"})
+            
+            # Wait for models to be ready (up to 120 seconds)
+            start_time = time.time()
+            while time.time() - start_time < 120:
+                status = client.get("/status").json()
+                if status.get("models_ready", False):
+                    break
+                time.sleep(0.5)
+            
             response = client.post("/redact", json={
                 "text": "Patient John Smith, SSN 123-45-6789"
             })

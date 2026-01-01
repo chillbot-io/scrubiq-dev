@@ -130,6 +130,7 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
             src={getRedactedImageUrl(jobId!)} 
             alt="Redacted preview"
             className="file-chip-thumbnail"
+            style={{ width: '48px', height: '48px', maxWidth: '48px', maxHeight: '48px', objectFit: 'cover', flexShrink: 0 }}
             onClick={() => setShowPreview(true)}
             title="Click to preview redacted image"
           />

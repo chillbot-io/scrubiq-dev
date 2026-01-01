@@ -711,7 +711,7 @@ def calculate_metrics(detected: list, expected: list, text: str, iou_threshold: 
     matched_expected = set()
     matched_detected = set()
     
-    # Match detected spans to expected spans
+    # First pass: IoU-based matching (standard)
     for d_idx, detected_span in enumerate(detected):
         best_match_idx = None
         best_iou = 0
@@ -734,16 +734,6 @@ def calculate_metrics(detected: list, expected: list, text: str, iou_threshold: 
                     detected_span.entity_type, 
                     expected_span.entity_type
                 )
-            
-            # Containment matching for geographic types
-            # If detected span fully contains expected span and types compatible
-            elif (iou > 0 and best_match_idx is None and
-                  expected_span.entity_type in CONTAINMENT_MATCH_TYPES and
-                  types_compatible(detected_span.entity_type, expected_span.entity_type) and
-                  span_contains(detected_span.start, detected_span.end,
-                               expected_span.start, expected_span.end)):
-                best_match_idx = e_idx
-                best_type_match = True
         
         if best_match_idx is not None:
             matched_expected.add(best_match_idx)
@@ -752,12 +742,31 @@ def calculate_metrics(detected: list, expected: list, text: str, iou_threshold: 
             if best_type_match:
                 tp += 1
             else:
-                # Span matched but type didn't - count as partial
                 partial_tp += 1
-                # Still count as TP for recall purposes (we found the PHI)
                 tp += 1
-        else:
-            fp += 1
+    
+    # Second pass: Containment matching for geographic types
+    # A single detected span can match MULTIPLE expected spans it contains
+    for d_idx, detected_span in enumerate(detected):
+        if detected_span.entity_type not in CONTAINMENT_MATCH_TYPES:
+            continue
+            
+        for e_idx, expected_span in enumerate(expected):
+            if e_idx in matched_expected:
+                continue
+            
+            # Check if detected span fully contains expected span
+            if (expected_span.entity_type in CONTAINMENT_MATCH_TYPES and
+                types_compatible(detected_span.entity_type, expected_span.entity_type) and
+                span_contains(detected_span.start, detected_span.end,
+                             expected_span.start, expected_span.end)):
+                
+                matched_expected.add(e_idx)
+                matched_detected.add(d_idx)
+                tp += 1
+    
+    # Count unmatched detected as false positives
+    fp = len(detected) - len(matched_detected)
     
     # Count unmatched expected as false negatives
     fn = len(expected) - len(matched_expected)

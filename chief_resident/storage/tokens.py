@@ -255,6 +255,35 @@ class TokenStore:
         """, (self._session_id,))
         return [row["token"] for row in rows]
 
+    def get_name_token_mappings(self) -> Dict[str, tuple]:
+        """
+        Get all NAME-type token mappings for partial name matching.
+        
+        Returns:
+            Dict mapping token -> (decrypted_value, entity_type)
+            Only includes NAME, NAME_PATIENT, NAME_PROVIDER, NAME_RELATIVE types.
+        """
+        name_types = ("NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE")
+        placeholders = ",".join("?" * len(name_types))
+        
+        rows = self._db.fetchall(f"""
+            SELECT token, entity_type, encrypted_value 
+            FROM tokens 
+            WHERE session_id = ? AND entity_type IN ({placeholders})
+            ORDER BY id
+        """, (self._session_id,) + name_types)
+        
+        result = {}
+        for row in rows:
+            try:
+                decrypted = self._keys.decrypt(row["encrypted_value"]).decode("utf-8")
+                result[row["token"]] = (decrypted, row["entity_type"])
+            except Exception as e:
+                logger.warning(f"Failed to decrypt token {row['token']}: {e}")
+                continue
+        
+        return result
+
     def delete(self, token: str) -> bool:
         """Delete a token mapping. Returns True if deleted."""
         cursor = self._db.execute("""

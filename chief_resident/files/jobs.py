@@ -139,7 +139,8 @@ class FileJob:
         return {
             "job_id": self.id,
             "filename": self.filename,
-            "redacted_text": self.redacted_text,
+            "extracted_text": self.extracted_text,  # Raw OCR text for pipeline
+            "redacted_text": self.redacted_text,    # Tokenized (for display only)
             "spans": [
                 {
                     "start": s.start,

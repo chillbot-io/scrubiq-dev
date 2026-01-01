@@ -410,6 +410,11 @@ add_pattern(rf'(?:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)
 add_pattern(rf'(?:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1, re.I)
 add_pattern(rf'(?:Provider\s+Signature)[:\s]*({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
 
+# Handwritten/cursive signature detection (common on IDs)
+# Matches names that appear with mixed case in signature style (e.g., "Andrew Sample")
+# This catches signatures that OCR extracts from ID cards
+add_pattern(rf'\b([A-Z][a-z]+\s+[A-Z][a-z]+)\s*$', 'NAME', 0.75, 1)  # First Last at end of line
+
 # === PATIENT NAME PATTERNS ===
 
 # Patient labeled patterns - REQUIRE COLON to avoid matching "Patient reports..."
@@ -611,6 +616,19 @@ add_pattern(
     rf'\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?\b'
     rf'(?:\s*,?\s*(?:Apt|Suite|Ste|Unit|#|Bldg|Building|Floor|Fl)\.?\s*#?\s*[A-Za-z0-9]+)?',
     'ADDRESS', 0.82, 0, re.I
+)
+
+# ID card field-labeled address: "8 123 MAIN STREET" where 8 is field number
+# Matches: single digit + space + normal street address
+add_pattern(
+    rf'\b\d\s+(\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES}))\.?\b',
+    'ADDRESS', 0.90, 1, re.I
+)
+
+# All-caps street address (common in OCR from IDs): "123 MAIN STREET"
+add_pattern(
+    rf'\b(\d+[A-Z]?\s+[A-Z]+(?:\s+[A-Z]+)*\s+(?:STREET|ST|AVENUE|AVE|ROAD|RD|BOULEVARD|BLVD|LANE|LN|DRIVE|DR|COURT|CT|WAY|PLACE|PL|TERRACE|TER|CIRCLE|CIR|TRAIL|TRL|PARKWAY|PKWY|HIGHWAY|HWY))\b',
+    'ADDRESS', 0.88, 1
 )
 
 # PO Box

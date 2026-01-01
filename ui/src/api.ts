@@ -215,6 +215,7 @@ export interface StreamDoneEvent {
   type: 'done';
   assistant_redacted: string;
   assistant_restored: string;
+  assistant_spans?: SpanInfo[];
 }
 
 export type StreamEvent = StreamRedactionEvent | StreamTokenEvent | StreamDoneEvent;

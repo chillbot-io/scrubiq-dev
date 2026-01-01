@@ -641,7 +641,8 @@ class FileProcessor:
                 job.set_error(f"Extraction failed: {extraction.warnings[0]}")
                 return
             
-            # 5. Run PHI detection
+            # 5. Run PHI detection (for visual redaction only)
+            # Full pipeline (coref, tokenization) runs at chat time
             self.job_manager.update_job(
                 job.id,
                 status=JobStatus.DETECTING,
@@ -650,7 +651,7 @@ class FileProcessor:
             )
             
             logger.info(f"Running PHI detection on {job.filename}")
-            redaction_result = self.cr.redact(extraction.text)
+            detection_spans = self.cr.detect_for_visual_redaction(extraction.text)
             
             # 6. Visual redaction (face blur + PHI redaction for images/scanned PDFs)
             has_redacted_image = False
@@ -659,7 +660,7 @@ class FileProcessor:
             logger.info(
                 f"Visual redaction check: enable={self.enable_image_redaction}, "
                 f"image_store={self.image_store is not None}, "
-                f"spans={len(redaction_result.spans) if redaction_result.spans else 0}, "
+                f"spans={len(detection_spans)}, "
                 f"page_infos={len(extraction.page_infos) if extraction.page_infos else 0}, "
                 f"is_image={is_image}, has_scanned={extraction.has_scanned_pages if hasattr(extraction, 'has_scanned_pages') else 'N/A'}"
             )
@@ -670,7 +671,7 @@ class FileProcessor:
             needs_visual_redaction = (
                 self.enable_image_redaction and 
                 self.image_store and 
-                redaction_result.spans and
+                detection_spans and
                 extraction.page_infos and
                 (is_image or extraction.has_scanned_pages)
             )
@@ -733,7 +734,7 @@ class FileProcessor:
                         if page_info.ocr_result:
                             page_text_len = len(page_info.ocr_result.full_text)
                             page_spans = [
-                                s for s in redaction_result.spans
+                                s for s in detection_spans
                                 if page_text_offset <= s.start < page_text_offset + page_text_len
                             ]
                             
@@ -803,7 +804,7 @@ class FileProcessor:
                         regions = []
                         for page_info in scanned_pages:
                             if page_info.ocr_result:
-                                for span in redaction_result.spans:
+                                for span in detection_spans:
                                     blocks = page_info.ocr_result.get_blocks_for_span(
                                         span.start, span.end
                                     )
@@ -811,7 +812,6 @@ class FileProcessor:
                                         regions.append({
                                             "page": page_info.page_num,
                                             "bbox": list(block.bounding_rect),
-                                            "token": span.token,
                                             "entity_type": span.entity_type,
                                         })
                         
@@ -824,7 +824,7 @@ class FileProcessor:
                         })
                         
                         logger.info(
-                            f"Redacted {len(redaction_result.spans)} PHI regions "
+                            f"Redacted {len(detection_spans)} PHI regions "
                             f"across {len(scanned_pages)} page(s) in {job.filename}"
                         )
                         
@@ -833,13 +833,14 @@ class FileProcessor:
                     # Continue without visual redaction - text redaction still works
             
             # 7. Complete job
+            # Store raw extracted_text - tokenization happens at chat time
             processing_time = (time.perf_counter() - start_time) * 1000
             
             self.job_manager.complete_job(
                 job.id,
                 extracted_text=extraction.text,
-                redacted_text=redaction_result.redacted,
-                spans=redaction_result.spans,
+                redacted_text=extraction.text,  # Raw text, not tokenized
+                spans=detection_spans,           # Detection spans (no tokens)
                 processing_time_ms=processing_time,
                 ocr_confidence=extraction.confidence if extraction.needs_ocr else None,
                 has_redacted_image=has_redacted_image,
@@ -847,7 +848,7 @@ class FileProcessor:
             
             logger.info(
                 f"Processed {job.filename}: "
-                f"{len(redaction_result.spans)} PHI entities, "
+                f"{len(detection_spans)} PHI entities detected, "
                 f"{processing_time:.0f}ms"
                 f"{', redacted image available' if has_redacted_image else ''}"
             )

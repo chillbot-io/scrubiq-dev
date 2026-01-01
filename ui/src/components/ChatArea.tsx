@@ -301,7 +301,8 @@ export default function ChatArea({
               onUpdateMessage(assistantMessageId, {
                 content: event.assistant_restored,
                 redacted_content: event.assistant_redacted,
-              }, []);
+                spans: event.assistant_spans,
+              }, event.assistant_spans || []);
             }
           }
           break;

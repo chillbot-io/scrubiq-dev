@@ -396,86 +396,35 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         
         # Build message with file context if provided
         message = req.text
-        all_file_spans = []  # Collect spans from all files
         
         logger.debug(f"Stream: file_ids received: {req.file_ids}")
         
         if req.file_ids:
             file_contents = []
-            current_offset = len("Attached document(s):\n\n")  # Track position in combined message
             
             for job_id in req.file_ids:
                 logger.debug(f"Stream: Fetching result for job_id: {job_id}")
                 result = cr.get_upload_result(job_id)
-                has_text = result.get('redacted_text') is not None if result else False
-                logger.debug(f"Stream: Result exists: {result is not None}, has redacted_text: {has_text}")
                 
-                if result and result.get("redacted_text"):
+                if result and result.get("extracted_text"):
                     filename = result.get("filename", "document")
-                    redacted_text = result['redacted_text']
-                    file_spans = result.get('spans', [])
+                    # Use raw extracted_text - full pipeline runs at redact() time
+                    raw_text = result['extracted_text']
                     
-                    # DEBUG: Print what's in the spans
-                    print(f"[DEBUG] File '{filename}' has {len(file_spans)} spans", flush=True)
-                    for i, span in enumerate(file_spans[:5]):  # Print first 5 spans
-                        print(f"  Span[{i}]: token={span.get('token')}, type={span.get('entity_type')}, text='{span.get('text', '')[:20]}...'", flush=True)
+                    logger.debug(f"Stream: File '{filename}' has {len(raw_text)} chars of raw text")
                     
-                    # Calculate where this file's content starts in the combined message
-                    file_header = f"[{filename}]\n"
-                    file_start_offset = current_offset + len(file_header)
-                    
-                    # Find all tokens in the redacted text and create spans for them
-                    # Token format: [TYPE_N] e.g. [PATIENT_1], [SSN_1]
-                    token_pattern = re.compile(r'\[([A-Z][A-Z0-9_]*_\d+)\]')
-                    
-                    # Build a lookup from token name to span metadata
-                    token_metadata = {}
-                    for span in file_spans:
-                        token = span.get('token')
-                        if token:
-                            token_metadata[token] = span
-                    
-                    # DEBUG: Print token metadata
-                    print(f"[DEBUG] token_metadata has {len(token_metadata)} entries: {list(token_metadata.keys())[:10]}", flush=True)
-                    
-                    # Find tokens in redacted text and create spans with adjusted offsets
-                    tokens_found = []
-                    for match in token_pattern.finditer(redacted_text):
-                        token_name = f"[{match.group(1)}]"
-                        tokens_found.append(token_name)
-                        token_start = file_start_offset + match.start()
-                        token_end = file_start_offset + match.end()
-                        
-                        # Get metadata from original span
-                        meta = token_metadata.get(token_name, {})
-                        
-                        all_file_spans.append({
-                            "start": token_start,
-                            "end": token_end,
-                            "text": meta.get('text', token_name),  # Original PHI value
-                            "entity_type": meta.get('entity_type', 'UNKNOWN'),
-                            "confidence": meta.get('confidence', 1.0),
-                            "detector": meta.get('detector', 'file_upload'),
-                            "token": token_name,
-                            "source": "file",  # Mark as from file
-                        })
-                    
-                    # DEBUG: Print tokens found in redacted text
-                    print(f"[DEBUG] Found {len(tokens_found)} tokens in redacted_text: {tokens_found[:10]}", flush=True)
-                    
-                    # Build file section
-                    file_section = f"{file_header}{redacted_text}"
+                    # Build file section with raw text
+                    file_section = f"[{filename}]\n{raw_text}"
                     file_contents.append(file_section)
                     
-                    # Update offset for next file (include separator)
-                    current_offset += len(file_section) + len("\n\n---\n")
-                    
-                    logger.debug(f"Stream: Added file content from {filename}, {len(all_file_spans)} total file spans")
+                    logger.debug(f"Stream: Added raw file content from {filename}")
+                else:
+                    logger.warning(f"Stream: No extracted_text for job_id {job_id}")
             
             if file_contents:
                 files_section = "\n\n---\n".join(file_contents)
                 message = f"Attached document(s):\n\n{files_section}\n\n---\n\nQuery: {req.text}"
-                logger.debug(f"Stream: Final message length: {len(message)}, file spans: {len(all_file_spans)}")
+                logger.debug(f"Stream: Final message length: {len(message)}")
             else:
                 logger.warning("Stream: No file contents retrieved from provided file_ids")
         else:
@@ -485,13 +434,21 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         if req.conversation_id:
             cr.set_current_conversation(req.conversation_id)
         elif cr._current_conversation_id is None:
-            cr.create_conversation("New conversation")
+            # Generate title from first message (truncate at ~50 chars on word boundary)
+            title_source = req.text.strip()
+            if len(title_source) > 50:
+                # Truncate at word boundary
+                title = title_source[:50].rsplit(' ', 1)[0] + '...'
+            else:
+                title = title_source if title_source else "New conversation"
+            cr.create_conversation(title)
         
-        # Redact user message (finds PHI in user's typed text only - file content is already tokenized)
+        # Run full pipeline on combined message (file content + user query)
+        # This ensures coref links names across file content and user text
         redaction = cr.redact(message)
         
-        # Build spans from user's text redaction
-        user_spans_data = [
+        # Build spans data for frontend
+        all_spans = [
             {
                 "start": s.start,
                 "end": s.end,
@@ -500,21 +457,11 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
                 "confidence": s.confidence,
                 "detector": s.detector,
                 "token": getattr(s, 'token', None),
-                "source": "user",
             }
             for s in redaction.spans
         ]
         
-        # Combine file spans + user spans
-        all_spans = all_file_spans + user_spans_data
-        
-        print(f"[DEBUG] Sending {len(all_spans)} total spans ({len(all_file_spans)} file + {len(user_spans_data)} user)", flush=True)
-        if all_file_spans:
-            # Check if offsets are correct
-            first = all_file_spans[0]
-            print(f"[DEBUG] First file span: start={first['start']}, end={first['end']}, token={first['token']}", flush=True)
-            print(f"[DEBUG] Text at that position in normalized: '{redaction.normalized_input[first['start']:first['end']]}'", flush=True)
-            print(f"[DEBUG] Text at that position in redacted: '{redaction.redacted[first['start']:first['end']]}'", flush=True)
+        logger.debug(f"[Pipeline] Detected {len(all_spans)} spans in combined message")
         
         redaction_event = {
             "type": "redaction",
@@ -535,12 +482,18 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         # Check if LLM is ready
         if cr._llm_loading:
             raise RuntimeError("MODELS_LOADING")
-        if not cr._llm_client:
+        
+        # Get the appropriate client for this provider/model
+        llm_client = cr.get_llm_client(provider=req.provider, model=req.model)
+        if not llm_client:
             raise RuntimeError("LLM client not initialized")
+        if not llm_client.is_available():
+            provider_name = req.provider or "inferred"
+            raise RuntimeError(f"LLM provider '{provider_name}' not available - check API key")
         
         # Stream from LLM
         full_response = ""
-        for chunk in cr._llm_client.chat_stream(
+        for chunk in llm_client.chat_stream(
             messages=messages,
             model=req.model,
         ):
@@ -553,15 +506,33 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         # Restore the full response
         restored = cr.restore(full_response)
         
+        # Build spans for tokens in assistant response
+        # Scan for [TOKEN_N] patterns and create span objects
+        token_pattern = re.compile(r'\[([A-Z][A-Z0-9_]*_\d+)\]')
+        assistant_spans = []
+        for match in token_pattern.finditer(full_response):
+            token_name = f"[{match.group(1)}]"
+            # Extract entity type from token (e.g., NAME_1 -> NAME)
+            entity_type = match.group(1).rsplit('_', 1)[0]
+            assistant_spans.append({
+                "start": match.start(),
+                "end": match.end(),
+                "text": token_name,  # The token itself
+                "entity_type": entity_type,
+                "confidence": 1.0,
+                "detector": "token_reference",
+                "token": token_name,
+            })
+        
         # Save messages to conversation with spans for persistence
-        # Include ALL spans (file + user) for proper highlighting when reloaded
+        # all_spans contains spans from full pipeline run (file content + user query)
         cr.add_message(
             conv_id=cr._current_conversation_id,
             role="user",
             content=message,
             redacted_content=redaction.redacted,
             normalized_content=redaction.normalized_input,
-            spans=all_spans,  # All spans (file + user) with correct offsets
+            spans=all_spans,
         )
         
         cr.add_message(
@@ -570,7 +541,8 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             content=restored.restored,
             redacted_content=full_response,
             model=req.model,
-            provider="anthropic",
+            provider=llm_client.provider,  # Use actual provider from client
+            spans=assistant_spans,  # Token spans in assistant response
         )
         
         # Send done event with final info
@@ -578,6 +550,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             "type": "done",
             "assistant_redacted": full_response,
             "assistant_restored": restored.restored,
+            "assistant_spans": assistant_spans,
         }
         yield f"data: {json.dumps(done_event)}\n\n"
     
