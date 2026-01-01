@@ -1,14 +1,14 @@
-"""Anthropic Claude LLM client.
+"""LLM client abstraction layer.
 
-LAZY LOADING: The anthropic SDK (~6s import time) is deferred until first use.
-This allows unlock() to return immediately while the SDK loads in background.
+Supports multiple providers with a unified interface.
+LAZY LOADING: Heavy SDKs are deferred until first use.
 """
 
 import time
 import os
 import logging
-from dataclasses import dataclass
-from typing import Optional, List, Dict
+from dataclasses import dataclass, field
+from typing import Optional, List, Dict, Any
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +23,53 @@ class LLMResponse:
     tokens_used: int
     latency_ms: float
     error: Optional[str] = None
+    usage: Optional[Dict[str, int]] = None  # {"input_tokens": N, "output_tokens": N}
+
+
+def create_client(
+    provider: Optional[str] = None,
+    api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    **kwargs,
+) -> "AnthropicClient":
+    """
+    Create an LLM client for the specified provider.
+    
+    Args:
+        provider: Provider name (anthropic, openai, etc.). Auto-detected from model if not specified.
+        api_key: API key. Falls back to environment variable.
+        model: Model name (used to auto-detect provider)
+        **kwargs: Additional provider-specific options
+    
+    Returns:
+        LLM client instance
+    
+    Example:
+        client = create_client(api_key="sk-...")
+        response = client.chat([{"role": "user", "content": "Hello"}])
+    """
+    # Auto-detect provider from model name if not specified
+    if provider is None and model:
+        model_lower = model.lower()
+        if model_lower.startswith(("claude", "anthropic")):
+            provider = "anthropic"
+        elif model_lower.startswith(("gpt", "o1", "davinci", "curie")):
+            provider = "openai"
+        elif model_lower.startswith("gemini"):
+            provider = "google"
+        else:
+            provider = "anthropic"  # Default
+    
+    provider = (provider or "anthropic").lower()
+    
+    if provider == "anthropic":
+        return AnthropicClient(api_key=api_key, **kwargs)
+    elif provider == "openai":
+        return OpenAIClient(api_key=api_key, **kwargs)
+    elif provider in ("google", "gemini", "azure", "azure_openai"):
+        raise NotImplementedError(f"Provider '{provider}' not yet implemented")
+    else:
+        raise ValueError(f"Unknown provider: {provider}")
 
 
 class AnthropicClient:
@@ -106,7 +153,8 @@ class AnthropicClient:
     def chat(
         self,
         messages: List[Dict[str, str]],
-        model: str = "claude-3.5-sonnet"
+        model: str = "claude-3.5-sonnet",
+        system: Optional[str] = None,
     ) -> LLMResponse:
         start = time.time()
         
@@ -125,12 +173,14 @@ class AnthropicClient:
         # Map friendly name to API model ID
         api_model = self.MODEL_MAP.get(model, model)
         
-        # Extract system message (Anthropic API uses separate system param)
-        system_content = None
+        # Extract system message from messages if not provided directly
+        system_content = system
         chat_messages = []
         for msg in messages:
             if msg.get("role") == "system":
-                system_content = msg.get("content", "")
+                # Only use from messages if not provided directly
+                if system_content is None:
+                    system_content = msg.get("content", "")
             else:
                 chat_messages.append(msg)
         
@@ -148,7 +198,9 @@ class AnthropicClient:
             
             latency = (time.time() - start) * 1000
             text = response.content[0].text if response.content else ""
-            tokens_used = (response.usage.input_tokens + response.usage.output_tokens)
+            input_tokens = response.usage.input_tokens
+            output_tokens = response.usage.output_tokens
+            tokens_used = input_tokens + output_tokens
             
             return LLMResponse(
                 success=True,
@@ -157,6 +209,11 @@ class AnthropicClient:
                 provider=self.provider,
                 tokens_used=tokens_used,
                 latency_ms=latency,
+                usage={
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "total_tokens": tokens_used,
+                },
             )
             
         except Exception as e:
@@ -220,4 +277,192 @@ class AnthropicClient:
             
         except Exception as e:
             logger.error(f"Anthropic streaming error: {e}")
+            yield None
+
+
+class OpenAIClient:
+    """OpenAI API client.
+    
+    LAZY LOADING: SDK is imported on first _ensure_client() call.
+    Supports GPT-4, GPT-4o, o1, and other OpenAI models.
+    """
+    
+    provider = "openai"
+    
+    MODEL_MAP = {
+        "gpt-4": "gpt-4",
+        "gpt-4-turbo": "gpt-4-turbo",
+        "gpt-4o": "gpt-4o",
+        "gpt-4o-mini": "gpt-4o-mini",
+        "o1": "o1",
+        "o1-mini": "o1-mini",
+        "o1-preview": "o1-preview",
+        "gpt-3.5-turbo": "gpt-3.5-turbo",
+    }
+    
+    def __init__(self, api_key: Optional[str] = None, timeout: int = 120):
+        self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
+        self.timeout = timeout
+        self._client = None
+        self._initialized = False
+        self._init_error: Optional[str] = None
+    
+    def initialize(self) -> bool:
+        """Explicitly initialize the client."""
+        return self._ensure_client()
+    
+    def _ensure_client(self) -> bool:
+        """Lazy-initialize the client."""
+        if self._initialized:
+            return self._client is not None
+        
+        self._initialized = True
+        
+        if not self.api_key:
+            self._init_error = "OPENAI_API_KEY not set"
+            logger.warning(self._init_error)
+            return False
+        
+        try:
+            logger.info("Importing openai SDK...")
+            import openai
+            logger.info("Creating OpenAI client...")
+            self._client = openai.OpenAI(
+                api_key=self.api_key,
+                timeout=self.timeout,
+            )
+            logger.info("OpenAI client ready")
+            return True
+        except ImportError:
+            self._init_error = "openai package not installed: pip install openai"
+            logger.warning(self._init_error)
+            return False
+        except Exception as e:
+            self._init_error = str(e)
+            logger.error(f"OpenAI client init failed: {e}")
+            return False
+    
+    def is_available(self) -> bool:
+        return bool(self.api_key)
+    
+    def is_ready(self) -> bool:
+        return self._client is not None
+    
+    def list_models(self) -> List[str]:
+        return list(self.MODEL_MAP.keys())
+    
+    def chat(
+        self,
+        messages: List[Dict[str, str]],
+        model: str = "gpt-4o",
+        system: Optional[str] = None,
+    ) -> LLMResponse:
+        start = time.time()
+        
+        if not self._ensure_client():
+            return LLMResponse(
+                success=False,
+                text="",
+                model=model,
+                provider=self.provider,
+                tokens_used=0,
+                latency_ms=(time.time() - start) * 1000,
+                error=self._init_error or "OpenAI client not available",
+            )
+        
+        api_model = self.MODEL_MAP.get(model, model)
+        
+        # Build messages with system
+        chat_messages = []
+        if system:
+            chat_messages.append({"role": "system", "content": system})
+        
+        for msg in messages:
+            if msg.get("role") == "system" and system:
+                continue
+            chat_messages.append(msg)
+        
+        try:
+            response = self._client.chat.completions.create(
+                model=api_model,
+                messages=chat_messages,
+                max_tokens=4096,
+            )
+            
+            latency = (time.time() - start) * 1000
+            text = response.choices[0].message.content if response.choices else ""
+            input_tokens = response.usage.prompt_tokens if response.usage else 0
+            output_tokens = response.usage.completion_tokens if response.usage else 0
+            tokens_used = input_tokens + output_tokens
+            
+            return LLMResponse(
+                success=True,
+                text=text or "",
+                model=model,
+                provider=self.provider,
+                tokens_used=tokens_used,
+                latency_ms=latency,
+                usage={
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                    "total_tokens": tokens_used,
+                },
+            )
+            
+        except Exception as e:
+            latency = (time.time() - start) * 1000
+            logger.error(f"OpenAI API error: {e}")
+            return LLMResponse(
+                success=False,
+                text="",
+                model=model,
+                provider=self.provider,
+                tokens_used=0,
+                latency_ms=latency,
+                error=str(e),
+            )
+    
+    def chat_stream(
+        self,
+        messages: List[Dict[str, str]],
+        model: str = "gpt-4o",
+        system: Optional[str] = None,
+    ):
+        """
+        Stream chat response from OpenAI.
+        
+        Yields text chunks as they arrive.
+        Final chunk will be None to signal completion.
+        """
+        if not self._ensure_client():
+            yield None
+            return
+        
+        api_model = self.MODEL_MAP.get(model, model)
+        
+        chat_messages = []
+        if system:
+            chat_messages.append({"role": "system", "content": system})
+        
+        for msg in messages:
+            if msg.get("role") == "system" and system:
+                continue
+            chat_messages.append(msg)
+        
+        try:
+            stream = self._client.chat.completions.create(
+                model=api_model,
+                messages=chat_messages,
+                max_tokens=4096,
+                stream=True,
+            )
+            
+            for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+            
+            yield None
+            
+        except Exception as e:
+            logger.error(f"OpenAI streaming error: {e}")
             yield None

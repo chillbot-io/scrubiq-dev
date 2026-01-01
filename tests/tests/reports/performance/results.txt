@@ -1,0 +1,72 @@
+/mnt/d/chief_resident/tests/conftest.py:118: UserWarning: ChiefResident missing optional methods: ['list_tokens']. Some tests may be skipped.
+  warnings.warn(
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.0.2, pluggy-1.6.0 -- /mnt/d/chief_resident/venv/bin/python3
+cachedir: .pytest_cache
+hypothesis profile 'default'
+metadata: {'Python': '3.10.12', 'Platform': 'Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35', 'Packages': {'pytest': '9.0.2', 'pluggy': '1.6.0'}, 'Plugins': {'anyio': '4.12.0', 'hypothesis': '6.148.8', 'asyncio': '1.3.0', 'base-url': '2.1.0', 'cov': '7.0.0', 'html': '4.1.1', 'metadata': '3.1.1', 'mock': '3.15.1', 'playwright': '0.7.2', 'timeout': '2.4.0', 'xdist': '3.8.0'}, 'Base URL': ''}
+rootdir: /mnt/d/chief_resident/tests
+configfile: pytest.ini
+plugins: anyio-4.12.0, hypothesis-6.148.8, asyncio-1.3.0, base-url-2.1.0, cov-7.0.0, html-4.1.1, metadata-3.1.1, mock-3.15.1, playwright-0.7.2, timeout-2.4.0, xdist-3.8.0
+asyncio: mode=strict, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+timeout: 120.0s
+timeout method: signal
+timeout func_only: False
+collecting ... collected 10 items
+
+tests/performance/test_performance.py::TestRedactionLatency::test_small_text_latency 
+
+Small text latency (100B):
+  p50: 957.32ms
+  p95: 1029.76ms
+  p99: 1446.46ms
+FAILED
+tests/performance/test_performance.py::TestRedactionLatency::test_medium_text_latency 
+
+1KB text latency:
+  p50: 1005.59ms (target: <50ms)
+  p95: 1042.45ms (target: <150ms)
+  p99: 1213.64ms (target: <300ms)
+FAILED
+tests/performance/test_performance.py::TestRedactionLatency::test_large_text_latency 
+
+10KB text latency:
+  p50: 1078.80ms
+  p99: 1193.80ms (target: <1000ms)
+FAILED
+tests/performance/test_performance.py::TestThroughput::test_redaction_throughput 
+
+Throughput:
+  1 texts/sec
+  6 texts in 5.7s
+  Target: >100 texts/sec
+FAILED
+tests/performance/test_performance.py::TestThroughput::test_batch_processing 
+
+Batch processing (100 texts):
+  Total time: 98.76s
+  Throughput: 1 texts/sec
+  Avg latency: 987.64ms
+PASSED
+tests/performance/test_performance.py::TestMemoryUsage::test_memory_during_processing +++++++++++++++++++++++++++++++++++ Timeout ++++++++++++++++++++++++++++++++++++
+~~~~~~~~~~~~~~~~~~~~ Stack of detector__1 (126745642088000) ~~~~~~~~~~~~~~~~~~~~
+  File "/usr/lib/python3.10/threading.py", line 973, in _bootstrap
+    self._bootstrap_inner()
+  File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/lib/python3.10/concurrent/futures/thread.py", line 81, in _worker
+    work_item = work_queue.get(block=True)
+~~~~~~~~~~~~~~~~~~~~ Stack of detector__0 (126746059523648) ~~~~~~~~~~~~~~~~~~~~
+  File "/usr/lib/python3.10/threading.py", line 973, in _bootstrap
+    self._bootstrap_inner()
+  File "/usr/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "/usr/lib/python3.10/threading.py", line 953, in run
+    self._target(*self._args, **self._kwargs)
+  File "/usr/lib/python3.10/concurrent/futures/thread.py", line 81, in _worker
+    work_item = work_queue.get(block=True)
++++++++++++++++++++++++++++++++++++ Timeout ++++++++++++++++++++++++++++++++++++
+FAILED
+tests/performance/test_performance.py::TestMemoryUsage::test_no_memory_leak 

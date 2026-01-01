@@ -1,0 +1,304 @@
+import { useState, useEffect } from 'react';
+import { Save } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Slider } from '@/components/ui/slider';
+import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  getSettings,
+  updateSettings,
+  getEntityTypes,
+  getAllowlist,
+  updateAllowlist,
+  SettingsResponse,
+  EntityTypesResponse,
+} from '@/api';
+
+export default function SettingsPage() {
+  const [settings, setSettings] = useState<SettingsResponse | null>(null);
+  const [entityTypes, setEntityTypes] = useState<EntityTypesResponse | null>(null);
+  const [allowlist, setAllowlist] = useState<string[]>([]);
+  const [newAllowlistItem, setNewAllowlistItem] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  async function loadSettings() {
+    try {
+      const [settingsData, typesData, allowlistData] = await Promise.all([
+        getSettings(),
+        getEntityTypes(),
+        getAllowlist(),
+      ]);
+      setSettings(settingsData);
+      setEntityTypes(typesData);
+      setAllowlist(allowlistData);
+    } catch (err) {
+      console.error('Failed to load settings:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSave() {
+    if (!settings) return;
+    setSaving(true);
+    try {
+      await updateSettings(settings);
+      setDirty(false);
+    } catch (err) {
+      console.error('Failed to save settings:', err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleAddAllowlistItem() {
+    if (!newAllowlistItem.trim()) return;
+    try {
+      const result = await updateAllowlist('add', [newAllowlistItem.trim()]);
+      setAllowlist(result.allowlist);
+      setNewAllowlistItem('');
+    } catch (err) {
+      console.error('Failed to add to allowlist:', err);
+    }
+  }
+
+  async function handleRemoveAllowlistItem(item: string) {
+    try {
+      const result = await updateAllowlist('remove', [item]);
+      setAllowlist(result.allowlist);
+    } catch (err) {
+      console.error('Failed to remove from allowlist:', err);
+    }
+  }
+
+  function updateSetting<K extends keyof SettingsResponse>(key: K, value: SettingsResponse[K]) {
+    setSettings(prev => prev ? { ...prev, [key]: value } : null);
+    setDirty(true);
+  }
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-zinc-700 border-t-zinc-400 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <div className="flex-1 flex items-center justify-center text-zinc-500">
+        Failed to load settings
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col bg-zinc-950">
+      {/* Header */}
+      <div className="px-8 py-6 border-b border-zinc-800 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-zinc-100">Settings</h1>
+          <p className="text-sm text-zinc-500 mt-1">Configure detection and redaction behavior</p>
+        </div>
+        <Button
+          onClick={handleSave}
+          disabled={!dirty || saving}
+          className="bg-zinc-100 text-zinc-900 hover:bg-zinc-200 disabled:opacity-50"
+        >
+          <Save className="w-4 h-4 mr-2" />
+          {saving ? 'Saving...' : 'Save Changes'}
+        </Button>
+      </div>
+
+      <ScrollArea className="flex-1">
+        <div className="max-w-3xl mx-auto px-8 py-8 space-y-8">
+          {/* Detection Settings */}
+          <section>
+            <h2 className="text-lg font-medium text-zinc-200 mb-4">Detection</h2>
+            <div className="space-y-6 bg-zinc-900/50 rounded-lg p-6 border border-zinc-800">
+              {/* Confidence Threshold */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm text-zinc-300">Confidence Threshold</label>
+                  <span className="text-sm font-mono text-zinc-500">
+                    {Math.round(settings.confidence_threshold * 100)}%
+                  </span>
+                </div>
+                <Slider
+                  value={[settings.confidence_threshold * 100]}
+                  onValueChange={([v]) => updateSetting('confidence_threshold', v / 100)}
+                  min={50}
+                  max={100}
+                  step={1}
+                  className="w-full"
+                />
+                <p className="text-xs text-zinc-600 mt-2">
+                  Minimum confidence required to redact detected PHI
+                </p>
+              </div>
+
+              <Separator className="bg-zinc-800" />
+
+              {/* Review Threshold */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm text-zinc-300">Review Threshold</label>
+                  <span className="text-sm font-mono text-zinc-500">
+                    {Math.round(settings.review_threshold * 100)}%
+                  </span>
+                </div>
+                <Slider
+                  value={[settings.review_threshold * 100]}
+                  onValueChange={([v]) => updateSetting('review_threshold', v / 100)}
+                  min={30}
+                  max={90}
+                  step={1}
+                  className="w-full"
+                />
+                <p className="text-xs text-zinc-600 mt-2">
+                  Detections below this threshold require manual review
+                </p>
+              </div>
+
+              <Separator className="bg-zinc-800" />
+
+              {/* Toggles */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm text-zinc-300">Safe Harbor Mode</label>
+                  <p className="text-xs text-zinc-600">
+                    Apply HIPAA Safe Harbor de-identification rules
+                  </p>
+                </div>
+                <Switch
+                  checked={settings.safe_harbor}
+                  onCheckedChange={(v) => updateSetting('safe_harbor', v)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm text-zinc-300">Coreference Resolution</label>
+                  <p className="text-xs text-zinc-600">
+                    Track pronouns and references to detected entities
+                  </p>
+                </div>
+                <Switch
+                  checked={settings.coreference}
+                  onCheckedChange={(v) => updateSetting('coreference', v)}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Allowlist */}
+          <section>
+            <h2 className="text-lg font-medium text-zinc-200 mb-4">Allowlist</h2>
+            <div className="bg-zinc-900/50 rounded-lg p-6 border border-zinc-800">
+              <p className="text-sm text-zinc-500 mb-4">
+                Terms on the allowlist will not be redacted, even if detected as PHI
+              </p>
+
+              {/* Add new item */}
+              <div className="flex gap-2 mb-4">
+                <Input
+                  placeholder="Add term (e.g., Mayo Clinic, Tylenol)"
+                  value={newAllowlistItem}
+                  onChange={(e) => setNewAllowlistItem(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAddAllowlistItem()}
+                  className="bg-zinc-800 border-zinc-700 text-zinc-200 placeholder:text-zinc-600"
+                />
+                <Button
+                  variant="secondary"
+                  onClick={handleAddAllowlistItem}
+                  className="bg-zinc-800 hover:bg-zinc-700"
+                >
+                  Add
+                </Button>
+              </div>
+
+              {/* Current items */}
+              <div className="flex flex-wrap gap-2">
+                {allowlist.length === 0 ? (
+                  <p className="text-sm text-zinc-600">No items in allowlist</p>
+                ) : (
+                  allowlist.map((item) => (
+                    <Badge
+                      key={item}
+                      variant="secondary"
+                      className="bg-zinc-800 text-zinc-300 hover:bg-zinc-700 cursor-pointer"
+                      onClick={() => handleRemoveAllowlistItem(item)}
+                    >
+                      {item}
+                      <span className="ml-1 text-zinc-500">×</span>
+                    </Badge>
+                  ))
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Entity Types */}
+          <section>
+            <h2 className="text-lg font-medium text-zinc-200 mb-4">Entity Types</h2>
+            <div className="bg-zinc-900/50 rounded-lg p-6 border border-zinc-800">
+              <p className="text-sm text-zinc-500 mb-4">
+                PHI/PII types that will be detected and redacted
+              </p>
+
+              {entityTypes && (
+                <div className="space-y-4">
+                  {Object.entries(entityTypes.categories).map(([category, types]) => (
+                    <div key={category}>
+                      <h3 className="text-xs font-mono text-zinc-600 uppercase tracking-wider mb-2">
+                        {category}
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {types.map((type) => (
+                          <Badge
+                            key={type}
+                            variant="outline"
+                            className="border-zinc-700 text-zinc-400 text-xs font-mono"
+                          >
+                            {type}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Device */}
+          <section>
+            <h2 className="text-lg font-medium text-zinc-200 mb-4">Performance</h2>
+            <div className="bg-zinc-900/50 rounded-lg p-6 border border-zinc-800">
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-sm text-zinc-300">Device</label>
+                  <p className="text-xs text-zinc-600">
+                    Hardware for ML inference
+                  </p>
+                </div>
+                <span className="text-sm font-mono text-zinc-400 uppercase">
+                  {settings.device}
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}

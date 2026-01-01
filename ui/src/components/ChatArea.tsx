@@ -1,58 +1,20 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { chatStream, getConversation, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '../api';
+import { Shield, Copy, Check, ArrowDown, Paperclip, Send, Loader2, Eye } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { chatStream, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '@/api';
 import FileChip, { FileAttachment } from './FileChip';
 import { ImagePreviewModal } from './ImagePreviewModal';
+import { cn } from '@/lib/utils';
 
-// Claude only - hardcoded for demo
-const MODEL = 'claude-3-5-haiku-20241022';
-const PROVIDER = 'anthropic';
-const PROVIDER_NAME = 'Claude';
-
-// Shield icon component
-function ShieldIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-    </svg>
-  );
-}
-
-// Copy icon component
-function CopyIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-    </svg>
-  );
-}
-
-// Check icon for copy confirmation
-function CheckIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <polyline points="20,6 9,17 4,12"/>
-    </svg>
-  );
-}
-
-// Arrow down icon for scroll button
-function ArrowDownIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <line x1="12" y1="5" x2="12" y2="19"/>
-      <polyline points="19,12 12,19 5,12"/>
-    </svg>
-  );
-}
-
-// Paperclip icon for file attachment
-function PaperclipIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-    </svg>
-  );
+function getProviderName(provider: string): string {
+  switch (provider) {
+    case 'anthropic': return 'Claude';
+    case 'openai': return 'OpenAI';
+    default: return provider;
+  }
 }
 
 interface ChatAreaProps {
@@ -66,6 +28,8 @@ interface ChatAreaProps {
   conversationTitle: string;
   modelsReady: boolean;
   greeting: string;
+  selectedProvider: string;
+  selectedModel: string;
 }
 
 type LoadingStage = 'idle' | 'processing';
@@ -81,6 +45,8 @@ export default function ChatArea({
   conversationTitle,
   modelsReady,
   greeting,
+  selectedProvider,
+  selectedModel,
 }: ChatAreaProps) {
   const [input, setInput] = useState('');
   const [loadingStage, setLoadingStage] = useState<LoadingStage>('idle');
@@ -98,7 +64,7 @@ export default function ChatArea({
   const isProcessing = loadingStage !== 'idle';
   const canUpload = modelsReady && !isProcessing;
 
-  // Auto-scroll to bottom when messages change
+  // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -111,7 +77,7 @@ export default function ChatArea({
     }
   }, [input]);
 
-  // Track scroll position for scroll-to-bottom button
+  // Track scroll position
   useEffect(() => {
     const container = messagesContainerRef.current;
     if (!container) return;
@@ -126,7 +92,6 @@ export default function ChatArea({
     return () => container.removeEventListener('scroll', handleScroll);
   }, [messages.length]);
 
-  // Allowed file types
   const ALLOWED_EXTENSIONS = [
     '.pdf', '.docx', '.doc', '.xlsx', '.xls', '.csv', '.txt', '.rtf',
     '.jpg', '.jpeg', '.png', '.tiff', '.tif', '.heic', '.gif', '.bmp', '.webp'
@@ -137,25 +102,15 @@ export default function ChatArea({
     return ALLOWED_EXTENSIONS.includes(ext);
   };
 
-  // Handle file selection (from input or drop)
   const handleFiles = useCallback(async (files: FileList | File[]) => {
-    // Check if models are ready before attempting upload
-    if (!modelsReady) {
-      console.warn('File upload attempted before models ready');
-      return;
-    }
+    if (!modelsReady) return;
     
     const fileArray = Array.from(files);
     const validFiles = fileArray.filter(isAllowedFile);
-    
-    if (validFiles.length < fileArray.length) {
-      console.warn('Some files were rejected (unsupported type)');
-    }
 
     for (const file of validFiles) {
       const id = crypto.randomUUID();
       
-      // Add pending attachment
       const attachment: FileAttachment = {
         id,
         file,
@@ -164,7 +119,6 @@ export default function ChatArea({
       };
       setAttachments(prev => [...prev, attachment]);
 
-      // Start upload
       try {
         setAttachments(prev => 
           prev.map(a => a.id === id ? { ...a, status: 'uploading' } : a)
@@ -180,7 +134,6 @@ export default function ChatArea({
           } : a)
         );
       } catch (err) {
-        console.error('Upload failed:', err);
         setAttachments(prev => 
           prev.map(a => a.id === id ? { 
             ...a, 
@@ -192,7 +145,6 @@ export default function ChatArea({
     }
   }, [conversationId, modelsReady]);
 
-  // Handle file status update (called by FileChip during polling)
   const handleStatusUpdate = useCallback((
     id: string, 
     status: FileAttachment['status'], 
@@ -200,33 +152,20 @@ export default function ChatArea({
     error?: string
   ) => {
     setAttachments(prev => 
-      prev.map(a => a.id === id ? { 
-        ...a, 
-        status,
-        progress,
-        error,
-      } : a)
+      prev.map(a => a.id === id ? { ...a, status, progress, error } : a)
     );
   }, []);
 
-  // Handle file completion (called by FileChip when polling completes)
   const handleFileComplete = useCallback((id: string, result: UploadResultResponse) => {
     setAttachments(prev => 
-      prev.map(a => a.id === id ? { 
-        ...a, 
-        status: 'complete',
-        progress: 1,
-        result,
-      } : a)
+      prev.map(a => a.id === id ? { ...a, status: 'complete', progress: 1, result } : a)
     );
   }, []);
 
-  // Remove attachment
   const handleRemoveAttachment = useCallback((id: string) => {
     setAttachments(prev => prev.filter(a => a.id !== id));
   }, []);
 
-  // Drag and drop handlers
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -236,7 +175,6 @@ export default function ChatArea({
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    // Only set to false if leaving the drop zone entirely
     if (e.currentTarget === dropZoneRef.current && !e.currentTarget.contains(e.relatedTarget as Node)) {
       setIsDragging(false);
     }
@@ -257,11 +195,10 @@ export default function ChatArea({
     }
   }, [handleFiles]);
 
-  // File input change handler
   const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       handleFiles(e.target.files);
-      e.target.value = ''; // Reset input
+      e.target.value = '';
     }
   }, [handleFiles]);
 
@@ -269,23 +206,33 @@ export default function ChatArea({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }
 
+  function copyToClipboard(message: Message) {
+    const text = privacyMode ? message.redacted_content || message.content : message.content;
+    navigator.clipboard.writeText(text);
+    setCopiedId(message.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const form = e.currentTarget.form;
+      if (form) form.requestSubmit();
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     
-    // Get completed file attachments
     const completedFiles = attachments.filter(a => a.status === 'complete' && a.result && a.jobId);
     const hasFiles = completedFiles.length > 0;
     const hasText = input.trim().length > 0;
     
-    // Need either text or files
-    if ((!hasText && !hasFiles) || isProcessing) {
-      return;
-    }
+    if ((!hasText && !hasFiles) || isProcessing) return;
 
     const userText = input.trim();
     setInput('');
     
-    // Build file info for display (not sending content - backend will fetch via job IDs)
     const fileInfos: FileInfo[] = completedFiles.map(attachment => ({
       name: attachment.file.name,
       size: attachment.file.size,
@@ -295,13 +242,9 @@ export default function ChatArea({
       hasRedactedImage: attachment.result?.has_redacted_image,
     }));
     
-    // Get job IDs for backend to fetch file content
     const fileIds = completedFiles.map(a => a.jobId!);
-    
-    // Clear attachments
     setAttachments([]);
     
-    // Create user message IMMEDIATELY with pending state
     const userMessageId = crypto.randomUUID();
     const userMessage: Message = {
       id: userMessageId,
@@ -309,107 +252,75 @@ export default function ChatArea({
       content: hasText ? userText : `Uploaded ${fileInfos.length} file${fileInfos.length > 1 ? 's' : ''}`,
       timestamp: new Date(),
       files: fileInfos.length > 0 ? fileInfos : undefined,
-      isPending: true,  // Show pending indicator
+      isPending: true,
     };
     onNewMessage(userMessage, []);
     
-    // Show processing state (but user message is already visible)
     setLoadingStage('processing');
 
     const messageText = hasText ? userText : `Please analyze the attached file${fileInfos.length > 1 ? 's' : ''}.`;
     
-    // Create assistant message placeholder for streaming
     const assistantMessageId = crypto.randomUUID();
     let assistantContent = '';
     let conversationIdFromStream: string | undefined;
 
     try {
-      // Try streaming first
       let retries = 0;
       const maxRetries = 30;
       
       while (retries < maxRetries) {
         try {
-          // Use streaming API
           for await (const event of chatStream(
             messageText,
-            MODEL,
-            PROVIDER,
+            selectedModel,
+            selectedProvider,
             conversationId || undefined,
             fileIds.length > 0 ? fileIds : undefined
           )) {
             if (event.type === 'redaction') {
-              // Update user message with redaction info
               conversationIdFromStream = event.conversation_id;
-              console.log('[DEBUG] Received redaction event with', event.spans?.length, 'spans');
-              console.log('[DEBUG] First 3 spans:', event.spans?.slice(0, 3));
               onUpdateMessage(userMessageId, {
                 redacted_content: event.user_redacted,
                 normalized_content: event.user_normalized,
-                spans: event.spans || [],
+                spans: event.spans,
                 isPending: false,
-              }, event.spans || [], event.conversation_id);
-              
-              // Create empty assistant message for streaming
-              const assistantMessage: Message = {
-                id: assistantMessageId,
-                role: 'assistant',
-                content: '',
-                timestamp: new Date(),
-              };
-              onNewMessage(assistantMessage, []);
-              
+              }, event.spans, event.conversation_id);
             } else if (event.type === 'token') {
-              // Append token to assistant message
+              if (assistantContent === '') {
+                const assistantMessage: Message = {
+                  id: assistantMessageId,
+                  role: 'assistant',
+                  content: '',
+                  timestamp: new Date(),
+                };
+                onNewMessage(assistantMessage, [], conversationIdFromStream);
+              }
               assistantContent += event.text;
-              onUpdateMessage(assistantMessageId, {
-                content: assistantContent,
-              }, []);
-              
+              onUpdateMessage(assistantMessageId, { content: assistantContent }, []);
             } else if (event.type === 'done') {
-              // Finalize assistant message
               onUpdateMessage(assistantMessageId, {
-                content: event.assistant_restored || assistantContent,
+                content: event.assistant_restored,
                 redacted_content: event.assistant_redacted,
               }, []);
             }
           }
-          break; // Success, exit retry loop
-          
+          break;
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           if (errMsg.includes('MODELS_LOADING') && retries < maxRetries - 1) {
-            // Models still loading, wait and retry
-            await new Promise(r => setTimeout(r, 1000));
             retries++;
-          } else {
-            throw err; // Other error or max retries reached
+            await new Promise(r => setTimeout(r, 1000));
+            continue;
           }
+          throw err;
         }
       }
-
-      // Fetch updated conversation to get auto-generated title
-      const convId = conversationIdFromStream || conversationId;
-      if (convId && messages.length === 0) {
-        try {
-          const conv = await getConversation(convId);
-          if (conv.title && conv.title !== 'New conversation') {
-            onTitleUpdate(conv.title);
-          }
-        } catch (err) {
-          console.error('Failed to fetch updated title:', err);
-        }
-      }
-
     } catch (err) {
-      console.error('Chat failed:', err);
-      
-      // Update user message to clear pending state
+      console.error('Chat error:', err);
       onUpdateMessage(userMessageId, { isPending: false }, []);
       
-      // Show error as assistant message
       const errorMessage: Message = {
-        id: crypto.randomUUID(),
+        id: assistantMessageId,
         role: 'assistant',
         content: `Error: ${err instanceof Error ? err.message : 'Failed to get response'}`,
         timestamp: new Date(),
@@ -420,314 +331,230 @@ export default function ChatArea({
     }
   }
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
-  }
-
-  async function copyToClipboard(message: Message) {
-    const textToCopy = privacyMode 
+  function renderContent(message: Message) {
+    const content = privacyMode 
       ? (message.redacted_content || message.content)
       : message.content;
     
-    try {
-      await navigator.clipboard.writeText(textToCopy);
-      setCopiedId(message.id);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch (err) {
-      console.error('Failed to copy:', err);
-    }
-  }
-
-  // Render message content with redaction highlighting
-  function renderContent(message: Message) {
-    if (message.role === 'assistant') {
-      // For assistant messages, find tokens in the text and render them with redaction styling
-      const content = message.redacted_content || message.content;
-      
-      // Build a token -> original text map from all spans in the conversation
-      const tokenMap = new Map<string, { text: string; entityType: string }>();
-      messages.forEach(m => {
-        if (m.spans) {
-          m.spans.forEach(span => {
-            if (span.token && span.text) {
-              tokenMap.set(span.token, { text: span.text, entityType: span.entity_type });
-            }
-          });
-        }
-      });
-      
-      // If no tokens in map or content, just return as-is
-      if (tokenMap.size === 0 || !content.includes('[')) {
-        return content;
-      }
-      
-      // Find all [TOKEN] patterns and render them appropriately
-      const tokenPattern = /\[([A-Z_]+_\d+)\]/g;
-      const parts: React.ReactNode[] = [];
-      let lastIndex = 0;
-      let match;
-      let keyIndex = 0;
-      
-      while ((match = tokenPattern.exec(content)) !== null) {
-        // Add text before this token
-        if (match.index > lastIndex) {
-          parts.push(content.slice(lastIndex, match.index));
-        }
-        
-        const fullToken = match[0]; // e.g., "[DOB_1]"
-        const tokenInfo = tokenMap.get(fullToken);
-        
-        if (tokenInfo) {
-          // Render as redacted span (same styling as user messages)
-          parts.push(
-            <span
-              key={`assistant-token-${keyIndex++}`}
-              className="redacted"
-              data-original={tokenInfo.text}
-              data-token={fullToken}
-              title={privacyMode ? `${tokenInfo.entityType} (${fullToken})` : tokenInfo.entityType}
-            >
-              {privacyMode ? fullToken : tokenInfo.text}
-            </span>
-          );
-        } else {
-          // Token not found in map, show as-is
-          parts.push(fullToken);
-        }
-        
-        lastIndex = match.index + match[0].length;
-      }
-      
-      // Add remaining text
-      if (lastIndex < content.length) {
-        parts.push(content.slice(lastIndex));
-      }
-      
-      return parts.length > 0 ? parts : content;
+    if (!privacyMode || !message.spans || message.spans.length === 0) {
+      return <span className="whitespace-pre-wrap">{content}</span>;
     }
 
-    // User message - show with redactions
-    console.log('[DEBUG] renderContent for user message:', {
-      id: message.id,
-      hasSpans: !!message.spans,
-      spanCount: message.spans?.length,
-      hasNormalized: !!message.normalized_content,
-      normalizedLen: message.normalized_content?.length,
-      contentLen: message.content?.length,
-    });
+    const sourceContent = message.normalized_content || message.redacted_content || message.content;
+    const sortedSpans = [...message.spans].sort((a, b) => a.start - b.start);
     
-    if (!message.spans || message.spans.length === 0) {
-      // No spans - use redacted_content in privacy mode if available
-      if (privacyMode && message.redacted_content) {
-        return message.redacted_content;
-      }
-      return message.content;
-    }
-
-    // Use normalized_content for span slicing
-    const content = message.normalized_content || message.content;
-    const spans = [...message.spans].sort((a, b) => a.start - b.start);
-    const parts: React.ReactNode[] = [];
+    const parts: (string | JSX.Element)[] = [];
     let lastEnd = 0;
 
-    console.log('[DEBUG] Processing spans, content length:', content.length);
-    console.log('[DEBUG] First span:', spans[0]);
-    console.log('[DEBUG] Content at first span position:', content.slice(spans[0]?.start, spans[0]?.end));
-
-    let highlightedCount = 0;
-    spans.forEach((span, idx) => {
-      // Text before this span
+    sortedSpans.forEach((span, idx) => {
       if (span.start > lastEnd) {
-        parts.push(content.slice(lastEnd, span.start));
+        parts.push(sourceContent.slice(lastEnd, span.start));
       }
 
-      // The redacted span
-      const originalText = span.text || content.slice(span.start, span.end);
+      const originalText = span.text || sourceContent.slice(span.start, span.end);
       const tokenDisplay = span.token || `[${span.entity_type}]`;
 
       parts.push(
         <span
           key={idx}
-          className="redacted"
-          data-original={originalText}
-          data-token={tokenDisplay}
-          title={privacyMode ? `${span.entity_type} (${tokenDisplay})` : span.entity_type}
+          className="bg-emerald-500/20 text-emerald-400 px-1 rounded font-mono text-sm"
+          title={`${span.entity_type} (${(span.confidence * 100).toFixed(0)}%)`}
         >
           {privacyMode ? tokenDisplay : originalText}
         </span>
       );
-      highlightedCount++;
 
       lastEnd = span.end;
     });
 
-    // Remaining text
-    if (lastEnd < content.length) {
-      parts.push(content.slice(lastEnd));
+    if (lastEnd < sourceContent.length) {
+      parts.push(sourceContent.slice(lastEnd));
     }
 
-    console.log('[DEBUG] Built parts array with', parts.length, 'elements,', highlightedCount, 'highlighted spans');
-
-    return parts;
+    return <span className="whitespace-pre-wrap">{parts}</span>;
   }
 
   return (
-    <main 
-      className={`chat-area ${!privacyMode ? 'research-mode' : ''} ${isDragging ? 'dragging' : ''}`}
+    <div 
+      className="flex-1 flex flex-col bg-zinc-950 relative"
       ref={dropZoneRef}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      {/* Drop zone overlay */}
+      {/* Drop overlay */}
       {isDragging && (
-        <div className="drop-overlay">
-          <div className="drop-content">
-            <PaperclipIcon />
-            {modelsReady ? (
-              <>
-                <span>Drop files to attach</span>
-                <span className="drop-hint">PDF, DOCX, images, spreadsheets</span>
-              </>
-            ) : (
-              <>
-                <span>File processing initializing...</span>
-                <span className="drop-hint">Please wait a moment</span>
-              </>
-            )}
+        <div className="absolute inset-0 bg-zinc-900/90 z-50 flex items-center justify-center border-2 border-dashed border-emerald-500/50 rounded-lg m-4">
+          <div className="text-center">
+            <Paperclip className="w-12 h-12 text-emerald-500 mx-auto mb-4" />
+            <p className="text-zinc-200 text-lg">Drop files to attach</p>
+            <p className="text-zinc-500 text-sm mt-1">PDF, DOCX, images, spreadsheets</p>
           </div>
         </div>
       )}
 
       {/* Header */}
-      <header className="chat-header">
-        <div className="chat-title-section">
-          <h2 className="chat-title">{conversationTitle}</h2>
-        </div>
-
-        <div className="header-actions">
-          <div className="provider-badge">
-            <span>Claude</span>
+      <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <h2 className="text-lg font-medium text-zinc-200 truncate">{conversationTitle}</h2>
+        
+        <div className="flex items-center gap-4">
+          {/* Privacy toggle */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-zinc-500 font-mono uppercase">Privacy</span>
+            <Switch
+              checked={privacyMode}
+              onCheckedChange={onPrivacyToggle}
+              className="data-[state=checked]:bg-emerald-600"
+            />
           </div>
-
-          <div className="privacy-toggle">
-            <span className="toggle-label">Privacy</span>
-            <div
-              className={`toggle-switch ${privacyMode ? 'active' : ''}`}
-              onClick={onPrivacyToggle}
-            >
-              <div className="toggle-knob"></div>
-            </div>
-          </div>
-
-          <div className="status-badge">
-            <span className="status-dot"></span>
+          
+          {/* Status */}
+          <Badge variant="outline" className="border-emerald-600/50 text-emerald-500 gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             Protected
-          </div>
+          </Badge>
         </div>
-      </header>
+      </div>
 
       {/* Messages */}
-      <div className="chat-messages" ref={messagesContainerRef}>
+      <div 
+        className="flex-1 overflow-y-auto px-6 py-6"
+        ref={messagesContainerRef}
+      >
         {messages.length === 0 && !isProcessing && (
-          <div className="empty-state">
-            <div className="greeting-icon">
-              <ShieldIcon />
+          <div className="h-full flex flex-col items-center justify-center text-center">
+            <div className="w-24 h-24 rounded-2xl bg-zinc-800/50 flex items-center justify-center mb-6">
+              <Shield className="w-12 h-12 text-zinc-600" strokeWidth={1.5} />
             </div>
-            <div className="greeting-text">{greeting}</div>
-            <div className="greeting-subtext">
+            <p className="text-xl text-zinc-300 mb-2">{greeting}</p>
+            <p className="text-sm text-zinc-600 max-w-md">
               Your PHI is automatically detected and protected before leaving your device.
-            </div>
+            </p>
           </div>
         )}
 
-        {messages.map((message, messageIndex) => (
-          <div key={message.id} className={`message ${message.role} ${message.isPending ? 'pending' : ''}`}>
-            {/* File attachments badges */}
-            {message.files && message.files.length > 0 && (
-              <div className="message-files">
-                {message.files.map((file, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`message-file-badge ${file.hasRedactedImage ? 'has-image' : ''}`}
-                    onClick={() => {
-                      if (file.hasRedactedImage && file.jobId) {
-                        setPreviewFile({ 
-                          jobId: file.jobId, 
-                          filename: file.name, 
-                          phiCount: file.phiCount 
-                        });
-                      }
-                    }}
-                    title={file.hasRedactedImage ? 'Click to preview redacted image' : undefined}
-                  >
-                    <span className="file-icon">📄</span>
-                    <span className="file-name">{file.name}</span>
-                    {file.pages && file.pages > 1 && (
-                      <span className="file-pages">{file.pages} pages</span>
-                    )}
-                    {file.phiCount > 0 && (
-                      <span className="file-phi">🛡️ {file.phiCount}</span>
-                    )}
-                    {file.hasRedactedImage && (
-                      <span className="preview-hint">👁️</span>
-                    )}
+        <div className="max-w-4xl mx-auto space-y-6">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={cn(
+                'group',
+                message.role === 'user' ? 'flex justify-end' : ''
+              )}
+            >
+              <div
+                className={cn(
+                  'max-w-[85%] rounded-2xl px-4 py-3',
+                  message.role === 'user'
+                    ? 'bg-zinc-800 text-zinc-200'
+                    : 'bg-zinc-900/50 border border-zinc-800 text-zinc-300',
+                  message.isPending && 'opacity-70'
+                )}
+              >
+                {/* File badges */}
+                {message.files && message.files.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {message.files.map((file, idx) => (
+                      <div
+                        key={idx}
+                        className={cn(
+                          'flex items-center gap-2 px-2 py-1 rounded bg-zinc-700/50 text-xs',
+                          file.hasRedactedImage && 'cursor-pointer hover:bg-zinc-700'
+                        )}
+                        onClick={() => {
+                          if (file.hasRedactedImage && file.jobId) {
+                            setPreviewFile({ 
+                              jobId: file.jobId, 
+                              filename: file.name, 
+                              phiCount: file.phiCount 
+                            });
+                          }
+                        }}
+                      >
+                        <span>📄</span>
+                        <span className="text-zinc-300 truncate max-w-[150px]">{file.name}</span>
+                        {file.phiCount > 0 && (
+                          <Badge variant="secondary" className="bg-emerald-500/20 text-emerald-400 text-[10px] h-4">
+                            🛡️ {file.phiCount}
+                          </Badge>
+                        )}
+                        {file.hasRedactedImage && (
+                          <Eye className="w-3 h-3 text-zinc-500" />
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+
+                {/* Content */}
+                <div className="text-sm leading-relaxed">
+                  {renderContent(message)}
+                </div>
+
+                {/* Pending indicator */}
+                {message.isPending && (
+                  <div className="flex items-center gap-2 mt-2 text-xs text-zinc-500">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Processing...</span>
+                  </div>
+                )}
+
+                {/* Meta */}
+                {!message.isPending && (
+                  <div className="flex items-center gap-2 mt-2 text-xs text-zinc-600">
+                    <span>{message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    {message.role === 'user' && message.spans && message.spans.length > 0 && (
+                      <>
+                        <span>·</span>
+                        <span className="text-emerald-500">
+                          {message.spans.length} redacted
+                        </span>
+                      </>
+                    )}
+                    {message.role === 'assistant' && (
+                      <>
+                        <span>·</span>
+                        <span>{getProviderName(selectedProvider)}</span>
+                      </>
+                    )}
+                    <button
+                      onClick={() => copyToClipboard(message)}
+                      className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-zinc-700 rounded"
+                    >
+                      {copiedId === message.id ? (
+                        <Check className="w-3 h-3 text-emerald-500" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-zinc-500" />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-            <div className="message-content">
-              {renderContent(message)}
             </div>
-            {/* Pending indicator for user messages while processing */}
-            {message.isPending && (
-              <div className="message-pending">
-                <ShieldIcon className="pending-icon" />
-                {messageIndex === 0 && <span>Initializing secure conversation...</span>}
-              </div>
-            )}
-            {!message.isPending && (
-              <div className="message-meta">
-                {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                {message.role === 'user' && message.spans && message.spans.length > 0 && (
-                  <> · {message.spans.length} entit{message.spans.length === 1 ? 'y' : 'ies'} redacted</>
-                )}
-                {message.role === 'assistant' && (
-                  <> · {PROVIDER_NAME}</>
-                )}
-                <button 
-                  className={`copy-btn ${copiedId === message.id ? 'copied' : ''}`}
-                  onClick={() => copyToClipboard(message)}
-                  title="Copy to clipboard"
-                >
-                  {copiedId === message.id ? <CheckIcon /> : <CopyIcon />}
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+          ))}
+        </div>
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Scroll to bottom button */}
-      <button 
-        className={`scroll-to-bottom ${showScrollButton ? 'visible' : ''}`}
-        onClick={scrollToBottom}
-        title="Scroll to bottom"
-      >
-        <ArrowDownIcon />
-      </button>
+      {/* Scroll button */}
+      {showScrollButton && (
+        <Button
+          variant="secondary"
+          size="icon"
+          onClick={scrollToBottom}
+          className="absolute bottom-32 right-8 rounded-full bg-zinc-800 hover:bg-zinc-700 shadow-lg"
+        >
+          <ArrowDown className="w-4 h-4" />
+        </Button>
+      )}
 
-      {/* Input */}
-      <div className="chat-input-area">
-        {/* File attachments */}
+      {/* Input area */}
+      <div className="px-6 py-4 border-t border-zinc-800">
+        {/* Attachments */}
         {attachments.length > 0 && (
-          <div className="attachments-area">
+          <div className="flex flex-wrap gap-2 mb-3">
             {attachments.map(attachment => (
               <FileChip
                 key={attachment.id}
@@ -742,7 +569,7 @@ export default function ChatArea({
         )}
 
         <form onSubmit={handleSubmit}>
-          <div className="input-wrapper">
+          <div className="flex items-end gap-2 bg-zinc-900 rounded-xl border border-zinc-800 p-2">
             {/* Hidden file input */}
             <input
               ref={fileInputRef}
@@ -750,23 +577,25 @@ export default function ChatArea({
               multiple
               accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.rtf,.jpg,.jpeg,.png,.tiff,.tif,.heic,.gif,.bmp,.webp"
               onChange={handleFileInputChange}
-              style={{ display: 'none' }}
+              className="hidden"
             />
             
-            {/* Attachment button */}
-            <button
+            {/* Attach button */}
+            <Button
               type="button"
-              className="attach-btn"
+              variant="ghost"
+              size="icon"
               onClick={() => fileInputRef.current?.click()}
-              title={canUpload ? "Attach file (PDF, DOCX, images)" : "File processing initializing..."}
               disabled={!canUpload}
+              className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 shrink-0"
             >
-              <PaperclipIcon />
-            </button>
+              <Paperclip className="w-5 h-5" />
+            </Button>
 
+            {/* Textarea */}
             <textarea
               ref={textareaRef}
-              className="chat-input"
+              className="flex-1 bg-transparent text-zinc-200 placeholder:text-zinc-600 text-sm resize-none outline-none min-h-[24px] max-h-[200px] py-1"
               placeholder="Enter clinical notes or ask a question..."
               rows={1}
               value={input}
@@ -774,33 +603,37 @@ export default function ChatArea({
               onKeyDown={handleKeyDown}
               disabled={isProcessing}
             />
-            <button
+
+            {/* Send button */}
+            <Button
               type="submit"
-              className="send-btn"
+              size="icon"
               disabled={
-                // Disable if any attachments are still processing
                 attachments.some(a => !['complete', 'failed'].includes(a.status)) ||
-                // Disable if no content to send
                 (!input.trim() && attachments.filter(a => a.status === 'complete').length === 0) ||
-                // Disable if already processing a message
                 isProcessing
               }
+              className="bg-zinc-100 text-zinc-900 hover:bg-zinc-200 disabled:opacity-50 shrink-0"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-              </svg>
-            </button>
+              {isProcessing ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+            </Button>
           </div>
         </form>
-        <div className="input-footer">
-          <span className="provider">{PROVIDER_NAME}</span>
-          <span className="sep">·</span>
+
+        {/* Footer */}
+        <div className="flex items-center gap-2 mt-2 text-xs text-zinc-600">
+          <span>{getProviderName(selectedProvider)}</span>
+          <span>·</span>
           <span>PHI redacted locally</span>
-          <span className="sep">·</span>
+          <span>·</span>
           <span>HIPAA compliant</span>
           {attachments.length > 0 && (
             <>
-              <span className="sep">·</span>
+              <span>·</span>
               <span>{attachments.length} file{attachments.length > 1 ? 's' : ''}</span>
             </>
           )}
@@ -816,6 +649,6 @@ export default function ChatArea({
           onClose={() => setPreviewFile(null)}
         />
       )}
-    </main>
+    </div>
   );
 }

@@ -1,203 +1,208 @@
 import { useState, useEffect } from 'react';
-import { lock, getConversations, deleteConversation, Conversation } from '../api';
+import { Plus, MessageSquare, Settings, ChevronLeft, ChevronRight, Trash2, HelpCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import { getConversations, deleteConversation, Conversation } from '@/api';
+import { cn } from '@/lib/utils';
 
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
-  onLock: () => void;
   onNewChat: () => void;
   onSelectConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
   currentConversationId: string | null;
-  redactionCount?: number;
-}
-
-// Group conversations by time period
-interface ConversationGroup {
-  label: string;
-  conversations: Conversation[];
-}
-
-function groupConversations(conversations: Conversation[]): ConversationGroup[] {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-  const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-  const groups: ConversationGroup[] = [
-    { label: 'Today', conversations: [] },
-    { label: 'Yesterday', conversations: [] },
-    { label: 'Last 7 days', conversations: [] },
-    { label: 'Older', conversations: [] },
-  ];
-
-  for (const conv of conversations) {
-    const convDate = new Date(conv.updated_at);
-    
-    if (convDate >= today) {
-      groups[0].conversations.push(conv);
-    } else if (convDate >= yesterday) {
-      groups[1].conversations.push(conv);
-    } else if (convDate >= lastWeek) {
-      groups[2].conversations.push(conv);
-    } else {
-      groups[3].conversations.push(conv);
-    }
-  }
-
-  // Filter out empty groups
-  const result = groups.filter(g => g.conversations.length > 0);
-  return result;
-}
-
-// Trash icon component
-function TrashIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="3 6 5 6 21 6"/>
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-    </svg>
-  );
+  redactionCount: number;
+  currentPage: 'chat' | 'settings';
+  onNavigate: (page: 'chat' | 'settings') => void;
 }
 
 export default function Sidebar({
   collapsed,
   onToggle,
-  onLock,
   onNewChat,
   onSelectConversation,
   onDeleteConversation,
   currentConversationId,
+  redactionCount,
+  currentPage,
+  onNavigate,
 }: SidebarProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  // Fetch conversations on mount and when current changes
   useEffect(() => {
-    fetchConversations();
-  }, [currentConversationId]);
+    loadConversations();
+  }, []);
 
-  async function fetchConversations() {
+  async function loadConversations() {
     try {
-      const convs = await getConversations(50);
-      setConversations(convs);
+      const convos = await getConversations();
+      setConversations(convos);
     } catch (err) {
-      console.error('Failed to fetch conversations:', err);
-    } finally {
-      setLoading(false);
+      console.error('Failed to load conversations:', err);
     }
   }
 
-  async function handleLock() {
+  async function handleDelete(e: React.MouseEvent, id: string) {
+    e.stopPropagation();
     try {
-      await lock();
-      onLock();
-    } catch (err) {
-      console.error('Failed to lock:', err);
-    }
-  }
-
-  async function handleDelete(e: React.MouseEvent, convId: string) {
-    e.stopPropagation(); // Don't trigger conversation selection
-    
-    if (!confirm('Delete this conversation?')) return;
-    
-    setDeletingId(convId);
-    try {
-      await deleteConversation(convId);
-      setConversations(prev => prev.filter(c => c.id !== convId));
-      onDeleteConversation(convId);
+      await deleteConversation(id);
+      setConversations(prev => prev.filter(c => c.id !== id));
+      onDeleteConversation(id);
     } catch (err) {
       console.error('Failed to delete conversation:', err);
-    } finally {
-      setDeletingId(null);
     }
   }
 
-  const groupedConversations = groupConversations(conversations);
+  // Group conversations by date
+  function groupByDate(convos: Conversation[]) {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const lastWeek = new Date(today);
+    lastWeek.setDate(lastWeek.getDate() - 7);
+
+    const groups: { label: string; conversations: Conversation[] }[] = [
+      { label: 'Today', conversations: [] },
+      { label: 'Yesterday', conversations: [] },
+      { label: 'Last 7 days', conversations: [] },
+      { label: 'Older', conversations: [] },
+    ];
+
+    convos.forEach(conv => {
+      const date = new Date(conv.updated_at);
+      if (date.toDateString() === today.toDateString()) {
+        groups[0].conversations.push(conv);
+      } else if (date.toDateString() === yesterday.toDateString()) {
+        groups[1].conversations.push(conv);
+      } else if (date > lastWeek) {
+        groups[2].conversations.push(conv);
+      } else {
+        groups[3].conversations.push(conv);
+      }
+    });
+
+    return groups.filter(g => g.conversations.length > 0);
+  }
+
+  const groups = groupByDate(conversations);
+
+  if (collapsed) {
+    return (
+      <div className="w-12 border-r border-zinc-800 bg-zinc-900/30 flex flex-col items-center py-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          className="text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 mb-4"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onNewChat}
+          className="text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+        >
+          <Plus className="w-4 h-4" />
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
-      <button className="panel-toggle" onClick={onToggle} title="Toggle sidebar">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <path d="M8 1L3 6L8 11"/>
-        </svg>
-      </button>
-
-      <div className="sidebar-content">
-        <div className="sidebar-header">
-          {/* Brand */}
-          <div className="brand">
-            <div className="brand-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              </svg>
-            </div>
-            <span className="brand-name">Chief Resident</span>
-          </div>
-
-          {/* New Chat Button */}
-          <button className="new-chat-btn" onClick={onNewChat}>
-            <span className="icon">+</span>
-            New Chat
-          </button>
-        </div>
-
-        {/* Conversation List */}
-        <div className="conversation-list">
-          {loading ? (
-            <div className="conversation-item">
-              <div className="conversation-title">Loading...</div>
-            </div>
-          ) : conversations.length === 0 ? (
-            <div className="conversation-item">
-              <div className="conversation-title">No conversations yet</div>
-              <div className="conversation-meta">Start a new chat</div>
-            </div>
-          ) : (
-            groupedConversations.map((group) => (
-              <div key={group.label} className="conversation-group">
-                <div className="conversation-group-label">{group.label}</div>
-                {group.conversations.map((conv) => (
-                  <div
-                    key={conv.id}
-                    className={`conversation-item ${currentConversationId === conv.id ? 'active' : ''}`}
-                    onClick={() => onSelectConversation(conv.id)}
-                  >
-                    <div className="conversation-title">{conv.title}</div>
-                    <div className="conversation-meta">
-                      {conv.message_count} message{conv.message_count !== 1 ? 's' : ''}
-                      <button
-                        className={`delete-btn ${deletingId === conv.id ? 'deleting' : ''}`}
-                        onClick={(e) => handleDelete(e, conv.id)}
-                        title="Delete conversation"
-                        disabled={deletingId === conv.id}
-                      >
-                        <TrashIcon />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="sidebar-footer">
-          <div className="user-info">
-            <div className="user-avatar">CR</div>
-            <span className="user-name">Clinician</span>
-          </div>
-          <button className="lock-btn" onClick={handleLock} title="Lock session">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <rect x="3" y="11" width="18" height="11" rx="2"/>
-              <path d="M7 11V7a5 5 0 0110 0v4"/>
-            </svg>
-          </button>
-        </div>
+    <div className="w-64 border-r border-zinc-800 bg-zinc-900/30 flex flex-col">
+      {/* Header */}
+      <div className="p-3 flex items-center justify-between">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onNewChat}
+          className="text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800 gap-2 font-mono text-xs"
+        >
+          <Plus className="w-4 h-4" />
+          NEW CHAT
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </Button>
       </div>
-    </aside>
+
+      <Separator className="bg-zinc-800" />
+
+      {/* Chat list */}
+      <ScrollArea className="flex-1 px-2">
+        <div className="py-2">
+          {groups.map((group) => (
+            <div key={group.label} className="mb-4">
+              <p className="text-xs font-mono text-zinc-600 uppercase tracking-wider px-2 mb-2">
+                {group.label}
+              </p>
+              {group.conversations.map((conv) => (
+                <div
+                  key={conv.id}
+                  onMouseEnter={() => setHoveredId(conv.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onClick={() => onSelectConversation(conv.id)}
+                  className={cn(
+                    'group flex items-center gap-2 px-2 py-2 rounded-md cursor-pointer transition-colors',
+                    currentConversationId === conv.id
+                      ? 'bg-zinc-800 text-zinc-100'
+                      : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                  )}
+                >
+                  <MessageSquare className="w-4 h-4 flex-shrink-0" />
+                  <span className="flex-1 truncate text-sm">{conv.title}</span>
+                  {hoveredId === conv.id && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => handleDelete(e, conv.id)}
+                      className="w-6 h-6 text-zinc-500 hover:text-red-400 hover:bg-transparent"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </ScrollArea>
+
+      {/* Footer nav */}
+      <Separator className="bg-zinc-800" />
+      <div className="p-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(
+            'w-full justify-start gap-2 font-mono text-xs',
+            currentPage === 'settings'
+              ? 'text-zinc-100 bg-zinc-800'
+              : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
+          )}
+          onClick={() => onNavigate('settings')}
+        >
+          <Settings className="w-4 h-4" />
+          SETTINGS
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start gap-2 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 font-mono text-xs"
+        >
+          <HelpCircle className="w-4 h-4" />
+          SUPPORT
+        </Button>
+      </div>
+    </div>
   );
 }

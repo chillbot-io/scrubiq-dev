@@ -259,10 +259,14 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     # ROUTES
     # ==========================================================================
     
+    from .settings import router as settings_router
+    
     # Mount at /api/* for production and new Vite config
     app.include_router(router, prefix="/api")
+    app.include_router(settings_router, prefix="/api")
     # Also mount at root for backward compatibility
     app.include_router(router)
+    app.include_router(settings_router)
     
     # ==========================================================================
     # STATIC FILE SERVING (production only)

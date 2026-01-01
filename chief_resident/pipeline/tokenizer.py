@@ -1,9 +1,95 @@
 """PHI tokenization - replace spans with tokens."""
 
-from typing import List, Tuple, Dict
+import logging
+from typing import List, Tuple, Dict, Optional
 
 from ..types import Span
 from ..storage.tokens import TokenStore
+
+logger = logging.getLogger(__name__)
+
+# Entity types that support partial name matching
+NAME_TYPES = frozenset([
+    "NAME",
+    "NAME_PATIENT", 
+    "NAME_PROVIDER",
+    "NAME_RELATIVE",
+])
+
+
+def _normalize_name(text: str) -> str:
+    """Normalize name for matching."""
+    return text.lower().strip()
+
+
+def _is_partial_name_match(name1: str, name2: str) -> bool:
+    """
+    Check if one name is a partial match of another.
+    
+    Examples:
+        "Smith" matches "John Smith" -> True
+        "John" matches "John Smith" -> True  
+        "John Smith" matches "Smith" -> True
+        "Johnson" matches "John Smith" -> False (not a word match)
+    """
+    n1 = _normalize_name(name1)
+    n2 = _normalize_name(name2)
+    
+    if n1 == n2:
+        return True
+    
+    # Check if one is a word-boundary substring of the other
+    words1 = set(n1.split())
+    words2 = set(n2.split())
+    
+    # If any word in the shorter name matches a word in the longer name
+    if words1 & words2:  # Intersection
+        return True
+    
+    return False
+
+
+def _find_matching_token(
+    value: str,
+    entity_type: str,
+    existing_mappings: Dict[Tuple[str, str], str],
+    value_for_token: Dict[str, str],
+) -> Optional[str]:
+    """
+    Find existing token for a value, including partial name matches.
+    
+    Args:
+        value: The PHI value to find a token for
+        entity_type: The entity type
+        existing_mappings: Map of (normalized_value, type) -> token
+        value_for_token: Map of token -> original full value
+    
+    Returns:
+        Existing token if found, None otherwise
+    """
+    norm_value = _normalize_name(value)
+    lookup_key = (norm_value, entity_type)
+    
+    # Exact match first
+    if lookup_key in existing_mappings:
+        return existing_mappings[lookup_key]
+    
+    # Partial name matching only for NAME types
+    if entity_type not in NAME_TYPES:
+        return None
+    
+    # Check for partial matches against existing NAME tokens
+    for (existing_value, existing_type), token in existing_mappings.items():
+        if existing_type not in NAME_TYPES:
+            continue
+        
+        if _is_partial_name_match(norm_value, existing_value):
+            logger.debug(
+                f"Partial name match: '{value}' -> '{existing_value}' -> {token}"
+            )
+            return token
+    
+    return None
 
 
 def tokenize(text: str, spans: List[Span], store: TokenStore) -> Tuple[str, List[Span]]:
@@ -19,6 +105,7 @@ def tokenize(text: str, spans: List[Span], store: TokenStore) -> Tuple[str, List
     - Token store updated with new mappings
     - Each span has token field populated
     - Tokens are numbered in text order (first occurrence = _1)
+    - Partial names share tokens with full names (e.g., "Smith" -> same token as "John Smith")
     
     Returns:
         Tuple of (redacted_text, spans_with_tokens)
@@ -33,7 +120,7 @@ def tokenize(text: str, spans: List[Span], store: TokenStore) -> Tuple[str, List
     # Step 2: Apply tokens to spans and build replacement map
     for span in spans:
         lookup_value = span.coref_anchor_value if span.coref_anchor_value else span.text
-        lookup_key = (lookup_value.lower().strip(), span.entity_type)
+        lookup_key = (_normalize_name(lookup_value), span.entity_type)
         span.token = token_map[lookup_key]
 
     # Step 3: Replace in reverse order (end-to-start) to preserve positions
@@ -50,7 +137,10 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
     """
     Assign tokens to unique (value, entity_type) pairs in text order.
     
-    Includes validation to prevent the same token being assigned to different values.
+    Includes:
+    - Validation to prevent the same token being assigned to different values
+    - Partial name matching (e.g., "Smith" gets same token as "John Smith")
+    - Coref anchor value support (pronouns get same token as their anchor)
     
     Returns:
         Dict mapping (normalized_value, entity_type) to token string
@@ -64,7 +154,7 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
     
     for span in sorted_by_position:
         lookup_value = span.coref_anchor_value if span.coref_anchor_value else span.text
-        lookup_key = (lookup_value.lower().strip(), span.entity_type)
+        lookup_key = (_normalize_name(lookup_value), span.entity_type)
         
         if lookup_key not in first_occurrence:
             first_occurrence[lookup_key] = span.start
@@ -76,28 +166,36 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
     # Assign tokens in order
     token_map: Dict[Tuple[str, str], str] = {}
     
-    # Track token -> original value to detect collisions
+    # Track token -> original value to detect collisions and enable partial matching
     token_to_value: Dict[str, str] = {}
     
     for lookup_key in ordered_keys:
+        norm_value, entity_type = lookup_key
         span = span_for_value[lookup_key]
         lookup_value = span.coref_anchor_value if span.coref_anchor_value else span.text
         
-        # Get or create token (store handles persistence and deduplication)
+        # Check for existing token (exact or partial match)
+        existing_token = _find_matching_token(
+            lookup_value, entity_type, token_map, token_to_value
+        )
+        
+        if existing_token:
+            token_map[lookup_key] = existing_token
+            logger.debug(f"Reusing token {existing_token} for '{lookup_value}'")
+            continue
+        
+        # Get or create new token (store handles persistence and deduplication)
         token = store.get_or_create(
             value=lookup_value,
             entity_type=span.entity_type,
             safe_harbor_value=span.safe_harbor_value
         )
         
-        # Verify no collision - same token should not map to different values
+        # Verify no collision - same token should not map to different unrelated values
         if token in token_to_value:
             existing_value = token_to_value[token]
-            if existing_value.lower().strip() != lookup_value.lower().strip():
+            if not _is_partial_name_match(existing_value, lookup_value):
                 # Collision detected! This shouldn't happen with proper hashing
-                # Log and force a new token
-                import logging
-                logger = logging.getLogger(__name__)
                 logger.warning(
                     f"Token collision detected: {token} maps to both "
                     f"'{existing_value}' and '{lookup_value}'. Forcing new token."

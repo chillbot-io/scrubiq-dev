@@ -1,15 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
-import { getStatus, getConversation, getGreeting, StatusResponse } from './api';
+import { getStatus, getConversation, getGreeting, StatusResponse, getProvidersDetail, ProviderInfo } from './api';
 import VaultScreen from './components/VaultScreen';
 import Sidebar from './components/Sidebar';
 import ChatArea from './components/ChatArea';
 import RedactionPanel from './components/RedactionPanel';
+import Header from './components/Header';
+import SettingsPage from './components/SettingsPage';
 import { Message, SpanInfo } from './api';
+import { cn } from './lib/utils';
 
-// Default greeting if API call fails
 const DEFAULT_GREETING = "Welcome! How can I help you today?";
 
-// Get today's date string for caching
 function getTodayString(): string {
   return new Date().toISOString().split('T')[0];
 }
@@ -24,13 +25,12 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [privacyMode, setPrivacyMode] = useState(true);
-  
-  // Dark mode state (for future use)
-  const [darkMode] = useState(() => {
-    // Check localStorage first, default to dark
-    const stored = localStorage.getItem('chief-resident-theme');
-    return stored ? stored === 'dark' : true;
-  });
+  const [currentPage, setCurrentPage] = useState<'chat' | 'settings'>('chat');
+
+  // Provider state
+  const [providers, setProviders] = useState<Record<string, ProviderInfo>>({});
+  const [selectedProvider, setSelectedProvider] = useState('anthropic');
+  const [selectedModel, setSelectedModel] = useState('claude-sonnet-4');
 
   // Model loading state
   const [modelsReady, setModelsReady] = useState(false);
@@ -45,28 +45,22 @@ export default function App() {
   // Greeting state
   const [greeting, setGreeting] = useState(DEFAULT_GREETING);
 
-  // Apply theme on mount and change
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
-    localStorage.setItem('chief-resident-theme', darkMode ? 'dark' : 'light');
-  }, [darkMode]);
-
   // Check status on mount
   useEffect(() => {
     checkStatus();
   }, []);
 
-  // Fetch greeting on unlock
+  // Fetch providers and greeting on unlock
   useEffect(() => {
     if (isUnlocked) {
       fetchGreeting();
+      fetchProviders();
     }
   }, [isUnlocked]);
 
   // Poll for model ready status after unlock
   useEffect(() => {
     if (isUnlocked && !modelsReady) {
-      // Start polling
       pollIntervalRef.current = window.setInterval(async () => {
         try {
           const s = await getStatus();
@@ -105,14 +99,21 @@ export default function App() {
     }
   }
 
+  async function fetchProviders() {
+    try {
+      const response = await getProvidersDetail();
+      setProviders(response.providers);
+    } catch (err) {
+      console.error('Failed to fetch providers:', err);
+    }
+  }
+
   async function fetchGreeting() {
-    // Check localStorage for cached greeting
     const cacheKey = 'chief-resident-greeting';
     const cacheDateKey = 'chief-resident-greeting-date';
     const cachedDate = localStorage.getItem(cacheDateKey);
     const today = getTodayString();
 
-    // Use cached greeting if it's from today
     if (cachedDate === today) {
       const cachedGreeting = localStorage.getItem(cacheKey);
       if (cachedGreeting) {
@@ -121,7 +122,6 @@ export default function App() {
       }
     }
 
-    // Fetch new greeting from API
     try {
       const response = await getGreeting();
       if (response.greeting) {
@@ -131,14 +131,13 @@ export default function App() {
       }
     } catch (err) {
       console.error('Failed to fetch greeting:', err);
-      // Use default greeting on failure
       setGreeting(DEFAULT_GREETING);
     }
   }
 
   function handleUnlock() {
     setIsUnlocked(true);
-    setModelsReady(false);  // Reset, will poll for ready
+    setModelsReady(false);
     checkStatus();
   }
 
@@ -148,6 +147,14 @@ export default function App() {
     setCurrentSpans([]);
     setConversationId(null);
     setConversationTitle('New conversation');
+    setCurrentPage('chat');
+  }
+
+  function handleProviderChange(provider: string, model: string) {
+    setSelectedProvider(provider);
+    setSelectedModel(model);
+    // Start new chat when provider changes
+    handleNewChat();
   }
 
   function handleNewMessage(message: Message, spans: SpanInfo[], newConversationId?: string) {
@@ -155,21 +162,18 @@ export default function App() {
     if (spans.length > 0) {
       setCurrentSpans(prev => [...prev, ...spans]);
     }
-    // Track conversation ID from backend response
     if (newConversationId && !conversationId) {
       setConversationId(newConversationId);
     }
   }
 
   function handleUpdateMessage(messageId: string, updates: Partial<Message>, spans: SpanInfo[], newConversationId?: string) {
-    // Update existing message by ID (for adding redaction info after API returns)
-    setMessages(prev => prev.map(msg => 
+    setMessages(prev => prev.map(msg =>
       msg.id === messageId ? { ...msg, ...updates } : msg
     ));
     if (spans.length > 0) {
       setCurrentSpans(prev => [...prev, ...spans]);
     }
-    // Track conversation ID from backend response
     if (newConversationId && !conversationId) {
       setConversationId(newConversationId);
     }
@@ -184,33 +188,30 @@ export default function App() {
     setCurrentSpans([]);
     setConversationId(null);
     setConversationTitle('New conversation');
+    setCurrentPage('chat');
   }
 
   async function handleSelectConversation(id: string) {
     try {
       const conv = await getConversation(id);
-      
+
       if (!conv) {
         console.error('Failed to load conversation');
         return;
       }
-      
+
       setConversationId(conv.id);
       setConversationTitle(conv.title);
-      
-      // Collect all spans from messages
+      setCurrentPage('chat');
+
       const allSpans: SpanInfo[] = [];
-      
-      // Handle case where messages might be null/undefined
       const messages = conv.messages || [];
-      
-      // Convert API messages to UI messages
+
       const loadedMessages: Message[] = messages.map((m) => {
-        // Add spans from this message to the collection
         if (m.spans && m.spans.length > 0) {
           allSpans.push(...m.spans);
         }
-        
+
         return {
           id: m.id,
           role: m.role as 'user' | 'assistant',
@@ -221,10 +222,8 @@ export default function App() {
           timestamp: new Date(m.created_at),
         };
       });
-      
+
       setMessages(loadedMessages);
-      
-      // Set spans for redaction panel
       setCurrentSpans(allSpans);
     } catch (err) {
       console.error('Failed to load conversation:', err);
@@ -232,7 +231,6 @@ export default function App() {
   }
 
   function handleDeleteConversation(deletedId: string) {
-    // If we deleted the current conversation, start a new chat
     if (conversationId === deletedId) {
       handleNewChat();
     }
@@ -241,15 +239,10 @@ export default function App() {
   // Loading state
   if (isLoading) {
     return (
-      <div className="vault-screen">
-        <div className="vault-container">
-          <div className="vault-lock">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-          </div>
-          <div className="vault-title">Chief Resident</div>
-          <div className="vault-subtitle">Connecting...</div>
+      <div className="h-screen w-screen bg-zinc-950 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-2 border-zinc-700 border-t-zinc-400 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-zinc-400 text-sm font-mono">CONNECTING...</p>
         </div>
       </div>
     );
@@ -269,37 +262,61 @@ export default function App() {
 
   // Main app (unlocked)
   return (
-    <div className="app">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+    <div className="h-screen w-screen bg-zinc-950 text-zinc-100 flex flex-col overflow-hidden">
+      {/* Header */}
+      <Header
+        providers={providers}
+        selectedProvider={selectedProvider}
+        selectedModel={selectedModel}
+        onProviderChange={handleProviderChange}
         onLock={handleLock}
-        onNewChat={handleNewChat}
-        onSelectConversation={handleSelectConversation}
-        onDeleteConversation={handleDeleteConversation}
-        currentConversationId={conversationId}
-        redactionCount={currentSpans.length}
-      />
-
-      <ChatArea
-        messages={messages}
-        privacyMode={privacyMode}
-        onPrivacyToggle={() => setPrivacyMode(!privacyMode)}
-        onNewMessage={handleNewMessage}
-        onUpdateMessage={handleUpdateMessage}
-        onTitleUpdate={handleTitleUpdate}
-        conversationId={conversationId}
-        conversationTitle={conversationTitle}
         modelsReady={modelsReady}
-        greeting={greeting}
       />
 
-      <RedactionPanel
-        collapsed={panelCollapsed}
-        onToggle={() => setPanelCollapsed(!panelCollapsed)}
-        spans={currentSpans}
-        privacyMode={privacyMode}
-      />
+      {/* Main content */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Sidebar */}
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
+          onNewChat={handleNewChat}
+          onSelectConversation={handleSelectConversation}
+          onDeleteConversation={handleDeleteConversation}
+          currentConversationId={conversationId}
+          redactionCount={currentSpans.length}
+          currentPage={currentPage}
+          onNavigate={setCurrentPage}
+        />
+
+        {/* Main area */}
+        {currentPage === 'chat' ? (
+          <>
+            <ChatArea
+              messages={messages}
+              privacyMode={privacyMode}
+              onPrivacyToggle={() => setPrivacyMode(!privacyMode)}
+              onNewMessage={handleNewMessage}
+              onUpdateMessage={handleUpdateMessage}
+              onTitleUpdate={handleTitleUpdate}
+              conversationId={conversationId}
+              conversationTitle={conversationTitle}
+              modelsReady={modelsReady}
+              greeting={greeting}
+              selectedProvider={selectedProvider}
+              selectedModel={selectedModel}
+            />
+
+            <RedactionPanel
+              collapsed={panelCollapsed}
+              onToggle={() => setPanelCollapsed(!panelCollapsed)}
+              spans={currentSpans}
+              privacyMode={privacyMode}
+            />
+          </>
+        ) : (
+          <SettingsPage />
+        )}
+      </div>
     </div>
   );
 }

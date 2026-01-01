@@ -1,4 +1,9 @@
-import { SpanInfo } from '../api';
+import { ChevronRight, ChevronLeft, Shield, Lock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { SpanInfo } from '@/api';
+import { cn } from '@/lib/utils';
 
 interface RedactionPanelProps {
   collapsed: boolean;
@@ -7,33 +12,39 @@ interface RedactionPanelProps {
   privacyMode: boolean;
 }
 
-// Map entity types to friendly display names
 const TYPE_LABELS: Record<string, string> = {
   NAME: 'Name',
-  NAME_PATIENT: 'Patient Name',
-  NAME_PROVIDER: 'Provider Name',
-  NAME_RELATIVE: 'Relative Name',
+  NAME_PATIENT: 'Patient',
+  NAME_PROVIDER: 'Provider',
+  NAME_RELATIVE: 'Relative',
   SSN: 'SSN',
-  SSN_PARTIAL: 'SSN (Last 4)',
+  SSN_PARTIAL: 'SSN-4',
   DATE: 'Date',
-  DATE_DOB: 'Date of Birth',
+  DATE_DOB: 'DOB',
   PHONE: 'Phone',
   FAX: 'Fax',
   EMAIL: 'Email',
   ADDRESS: 'Address',
-  ZIP: 'ZIP Code',
+  ZIP: 'ZIP',
   MRN: 'MRN',
-  CREDIT_CARD: 'Credit Card',
+  CREDIT_CARD: 'Card',
   NPI: 'NPI',
-  DEA: 'DEA Number',
-  MEDICARE_ID: 'Medicare ID',
-  HEALTH_PLAN_ID: 'Health Plan ID',
-  IP_ADDRESS: 'IP Address',
+  DEA: 'DEA',
+  MEDICARE_ID: 'Medicare',
+  HEALTH_PLAN_ID: 'Health Plan',
+  IP_ADDRESS: 'IP',
   AGE: 'Age',
 };
 
 function getTypeLabel(type: string): string {
-  return TYPE_LABELS[type] || type.replace(/_/g, ' ');
+  return TYPE_LABELS[type] || type.replace(/_/g, ' ').toLowerCase();
+}
+
+function getConfidenceColor(confidence: number): string {
+  if (confidence >= 0.95) return 'bg-emerald-500';
+  if (confidence >= 0.85) return 'bg-green-500';
+  if (confidence >= 0.7) return 'bg-amber-500';
+  return 'bg-orange-500';
 }
 
 export default function RedactionPanel({
@@ -53,56 +64,113 @@ export default function RedactionPanel({
 
   const spanList = Array.from(uniqueSpans.values());
 
+  if (collapsed) {
+    return (
+      <div className="w-12 border-l border-zinc-800 bg-zinc-900/30 flex flex-col items-center py-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          className="text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </Button>
+        {spanList.length > 0 && (
+          <Badge variant="secondary" className="mt-4 bg-zinc-800 text-zinc-300">
+            {spanList.length}
+          </Badge>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <aside className={`redaction-panel ${collapsed ? 'collapsed' : ''}`}>
-      <button className="panel-toggle" onClick={onToggle} title="Toggle redaction panel">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <path d="M4 1L9 6L4 11"/>
-        </svg>
-      </button>
-
-      <div className="panel-content">
-        <header className="panel-header">
-          <h3 className="panel-title">Redaction Index</h3>
-          <span className="panel-count">{spanList.length}</span>
-        </header>
-
-        <div className="redaction-list">
-          {spanList.length === 0 && (
-            <div className="empty-state">
-              <p>No PHI detected yet.</p>
-            </div>
-          )}
-
-          {spanList.map((span, idx) => (
-            <div key={span.token || idx} className="redaction-item">
-              <div className="redaction-token">
-                {span.token || `[${span.entity_type}]`}
-              </div>
-              <div className="redaction-type">
-                {getTypeLabel(span.entity_type)}
-              </div>
-              <div className="redaction-original">
-                {privacyMode ? '██████' : (span.text || '(no text)')}
-              </div>
-              <div className="confidence-bar">
-                <div
-                  className="confidence-fill"
-                  style={{ width: `${span.confidence * 100}%` }}
-                />
-              </div>
-              <div className="confidence-label">
-                {(span.confidence * 100).toFixed(0)}%
-              </div>
-            </div>
-          ))}
+    <div className="w-72 border-l border-zinc-800 bg-zinc-900/30 flex flex-col">
+      {/* Header */}
+      <div className="p-4 border-b border-zinc-800 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-mono text-zinc-300 uppercase tracking-wider">
+            Redaction Index
+          </h3>
+          <Badge variant="secondary" className="bg-zinc-800 text-zinc-300 font-mono">
+            {spanList.length}
+          </Badge>
         </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </Button>
+      </div>
 
-        <div className="panel-footer">
-          <div>AES-256-GCM encrypted</div>
-          <div>HIPAA Safe Harbor compliant</div>
+      {/* Redaction list */}
+      <ScrollArea className="flex-1">
+        <div className="p-3 space-y-2">
+          {spanList.length === 0 ? (
+            <div className="text-center py-8">
+              <Shield className="w-8 h-8 text-zinc-700 mx-auto mb-3" strokeWidth={1.5} />
+              <p className="text-sm text-zinc-600">No PHI detected yet</p>
+            </div>
+          ) : (
+            spanList.map((span, idx) => (
+              <div
+                key={span.token || idx}
+                className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50"
+              >
+                {/* Token */}
+                <div className="flex items-center justify-between mb-2">
+                  <code className="text-sm font-mono text-emerald-400">
+                    {span.token || `[${span.entity_type}]`}
+                  </code>
+                  <Badge
+                    variant="outline"
+                    className="text-xs font-mono border-zinc-600 text-zinc-400"
+                  >
+                    {getTypeLabel(span.entity_type)}
+                  </Badge>
+                </div>
+
+                {/* Original value */}
+                <div className="text-sm text-zinc-400 mb-2 font-mono truncate">
+                  {privacyMode ? (
+                    <span className="text-zinc-600">██████████</span>
+                  ) : (
+                    span.text || '(no text)'
+                  )}
+                </div>
+
+                {/* Confidence bar */}
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 bg-zinc-700 rounded-full overflow-hidden">
+                    <div
+                      className={cn('h-full rounded-full transition-all', getConfidenceColor(span.confidence))}
+                      style={{ width: `${span.confidence * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-mono text-zinc-500 w-8 text-right">
+                    {(span.confidence * 100).toFixed(0)}%
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </ScrollArea>
+
+      {/* Footer */}
+      <div className="p-4 border-t border-zinc-800 space-y-1">
+        <div className="flex items-center gap-2 text-xs text-zinc-600">
+          <Lock className="w-3 h-3" />
+          <span>AES-256-GCM encrypted</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-zinc-600">
+          <Shield className="w-3 h-3" />
+          <span>HIPAA Safe Harbor compliant</span>
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

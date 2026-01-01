@@ -1,0 +1,46 @@
+CLINICAL NOTE - CONFIDENTIAL
+
+Patient: John Michael Smith
+DOB: 03/15/1985
+MRN: 12345678
+SSN: 123-45-6789
+
+Chief Complaint: 
+The patient presents with chest pain radiating to left arm for 2 days.
+
+History of Present Illness:
+Mr. Smith is a 38-year-old male who reports intermittent chest discomfort starting on 12/22/2025. He describes the pain as pressure-like, rated 6/10 in severity. The pain is associated with shortness of breath and mild diaphoresis.
+
+Past Medical History:
+- Hypertension (diagnosed 2018)
+- Type 2 Diabetes Mellitus
+- Hyperlipidemia
+
+Medications:
+- Metformin 1000mg BID
+- Lisinopril 20mg daily
+- Atorvastatin 40mg daily
+
+Social History:
+Lives with wife Sarah Jane Williams at 1234 Oak Street, Springfield, IL 62701. 
+Works as an engineer at Acme Corporation.
+Phone: (555) 123-4567
+Email: john.smith@email.com
+
+Physical Examination:
+- BP: 142/88
+- HR: 88 bpm
+- O2 Sat: 97% on room air
+- Cardiovascular: Regular rate and rhythm, no murmurs
+
+Assessment and Plan:
+1. Acute chest pain - rule out ACS
+   - Obtain ECG, troponins, CBC, BMP
+   - Cardiology consult if positive findings
+2. Continue home medications
+
+Provider: Dr. Emily Chen, MD
+NPI: 1234567890
+DEA: AC1234567
+
+Signed electronically on 12/24/2025 at 14:32

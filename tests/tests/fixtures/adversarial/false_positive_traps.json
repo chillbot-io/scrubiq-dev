@@ -1,0 +1,512 @@
+[
+  {
+    "text": "Give 325 mg stat",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Administer 500 mg PO",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Take 100 mg daily",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Prescribed 250 mg BID",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Dose: 50 mg TID",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Increase to 200 mg",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Reduce to 25 mg",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Loading dose 1000 mg",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Maintenance 75 mg",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "PRN 10 mg",
+    "must_not_match": "ADDRESS",
+    "reason": "Medical dosage, not street address",
+    "difficulty": "regression"
+  },
+  {
+    "text": "Dr. Pepper is a soft drink",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Consult with Johnson & Johnson representative",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Use St. Jude Medical device",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Refer to Johns Hopkins guidelines",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Per Mayo Clinic protocol",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "General Mills products",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Duke Energy account",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Chase Bank statement",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Wells Fargo account",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Capital One card",
+    "must_not_match": "NAME",
+    "reason": "Brand/organization name, not person",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Patient: John Doe",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Jane Doe presented",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Address: 123 Main Street, Anytown USA",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Phone: 555-555-5555",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "SSN: XXX-XX-XXXX",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "DOB: MM/DD/YYYY",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "MRN: XXXXXXXX",
+    "must_not_match": "ANY",
+    "reason": "Placeholder/template text",
+    "difficulty": "medium"
+  },
+  {
+    "text": "A1C 6.5",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "PT/INR 1.2",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "BP 120/80",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "BMI 24.5",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "GFR 60",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "LDL 100",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "HDL 50",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "TSH 2.5",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "WBC 8.5",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Hgb 14.2",
+    "must_not_match": "IDENTIFIER",
+    "reason": "Lab value, not PHI identifier",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Version 1.2.3.4",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Build 12345678",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Commit abc123def456",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "SHA-256: 9f86d081884c7d659a2feaa0c55ad015",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "UUID: 550e8400-e29b-41d4-a716-446655440000",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Device ID: XY123456789",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Serial: SN-12345678",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Model: ABC-1234",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Firmware 3.2.1",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Protocol v2.0",
+    "must_not_match": "SSN",
+    "reason": "Technical identifier, not SSN",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Established 1985",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Study conducted 03/15/2023",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Published January 15, 2024",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Follow-up in 2-3 weeks",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Last updated 12/27/2025",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Expires 06/2026",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Effective 01/01/2025",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Reviewed quarterly since 2020",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Version date: 2024-06-15",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Meeting scheduled 1/15/25",
+    "must_not_match": "DOB",
+    "reason": "Date but not date of birth",
+    "difficulty": "medium"
+  },
+  {
+    "text": "Room 123",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Building 456",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Suite 789",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Floor 12",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Bed 3A",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Unit 5B",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Station 7",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Bay 2",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "OR 4",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "ICU Bed 12",
+    "must_not_match": "MRN",
+    "reason": "Location identifier, not patient ID",
+    "difficulty": "easy"
+  },
+  {
+    "text": "Pt with HTN",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Dx: DM",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Rx: ACE-I",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Hx of MI",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "PMH: CAD",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "FH: CVA",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "SH: EtOH",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "ROS: neg",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "PE: WNL",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "A/P: f/u",
+    "must_not_match": "NAME",
+    "reason": "Medical abbreviation, not name",
+    "difficulty": "hard"
+  },
+  {
+    "text": "The New York protocol",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Per Los Angeles guidelines",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Chicago-style documentation",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Boston criteria",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Seattle method",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Denver approach",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Phoenix study",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  },
+  {
+    "text": "Portland trial",
+    "must_not_match": "ADDRESS",
+    "reason": "City name in non-address context",
+    "difficulty": "hard"
+  }
+]

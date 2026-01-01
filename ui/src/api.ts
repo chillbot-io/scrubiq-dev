@@ -459,3 +459,127 @@ export async function listUploads(conversationId?: string): Promise<UploadStatus
   const query = conversationId ? `?conversation_id=${conversationId}` : '';
   return request(`/uploads${query}`);
 }
+
+// =============================================================================
+// SETTINGS
+// =============================================================================
+
+export interface SettingsResponse {
+  confidence_threshold: number;
+  safe_harbor: boolean;
+  coreference: boolean;
+  entity_types: string[] | null;
+  exclude_types: string[] | null;
+  allowlist: string[];
+  review_threshold: number;
+  device: string;
+  llm_provider: string;
+  llm_model: string;
+}
+
+export interface SettingsUpdateRequest {
+  confidence_threshold?: number;
+  safe_harbor?: boolean;
+  coreference?: boolean;
+  entity_types?: string[] | null;
+  exclude_types?: string[] | null;
+  allowlist?: string[];
+  review_threshold?: number;
+  device?: string;
+  llm_provider?: string;
+  llm_model?: string;
+}
+
+export interface EntityTypesResponse {
+  types: string[];
+  categories: Record<string, string[]>;
+}
+
+export interface ProviderInfo {
+  name: string;
+  models: string[];
+  default_model: string;
+  env_var: string;
+  available: boolean;
+  docs: string;
+}
+
+export interface ProvidersDetailResponse {
+  providers: Record<string, ProviderInfo>;
+}
+
+export interface ThresholdsResponse {
+  global: number;
+  review: number;
+  per_type: Record<string, number>;
+}
+
+/**
+ * Get current settings.
+ */
+export async function getSettings(): Promise<SettingsResponse> {
+  return request('/settings');
+}
+
+/**
+ * Update settings (partial update).
+ */
+export async function updateSettings(settings: SettingsUpdateRequest): Promise<SettingsResponse> {
+  return request('/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settings),
+  });
+}
+
+/**
+ * Get available entity types organized by category.
+ */
+export async function getEntityTypes(): Promise<EntityTypesResponse> {
+  return request('/settings/entity-types');
+}
+
+/**
+ * Get available LLM providers and models.
+ */
+export async function getProvidersDetail(): Promise<ProvidersDetailResponse> {
+  return request('/settings/providers');
+}
+
+/**
+ * Get current allowlist.
+ */
+export async function getAllowlist(): Promise<string[]> {
+  return request('/settings/allowlist');
+}
+
+/**
+ * Update allowlist.
+ */
+export async function updateAllowlist(
+  action: 'add' | 'remove' | 'set',
+  values: string[]
+): Promise<{ success: boolean; count: number; allowlist: string[] }> {
+  return request('/settings/allowlist', {
+    method: 'POST',
+    body: JSON.stringify({ action, values }),
+  });
+}
+
+/**
+ * Get detection thresholds.
+ */
+export async function getThresholds(): Promise<ThresholdsResponse> {
+  return request('/settings/thresholds');
+}
+
+/**
+ * Update detection thresholds.
+ */
+export async function updateThresholds(
+  thresholds: { global?: number; review?: number; per_type?: Record<string, number> }
+): Promise<ThresholdsResponse> {
+  return request('/settings/thresholds', {
+    method: 'PUT',
+    body: JSON.stringify(thresholds),
+  });
+}
