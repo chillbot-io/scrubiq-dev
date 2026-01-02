@@ -6,7 +6,6 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..config import Config
 from ..types import KNOWN_ENTITY_TYPES
 from ..llm_client import AnthropicClient, OpenAIClient
 from .dependencies import get_chief_resident

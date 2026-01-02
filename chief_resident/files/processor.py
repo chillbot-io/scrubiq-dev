@@ -19,19 +19,15 @@ The order matters:
 - PHI text redaction happens AFTER OCR so we have bounding boxes to target
 """
 
-import asyncio
-import hashlib
 import io
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List, Optional, Tuple, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 
 from .ocr import OCREngine, OCRResult
 from .extractor import (
-    ExtractionResult,
-    PageInfo,
     BaseExtractor,
     PDFExtractor,
     DOCXExtractor,

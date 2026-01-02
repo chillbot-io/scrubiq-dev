@@ -28,14 +28,12 @@ Usage:
     clean_output = monitor.strip(redacted_text, canary_id)
 """
 
-import hashlib
 import logging
 import random
 import re
 import secrets
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Tuple, Optional, List, Dict
+from typing import Tuple, List, Dict
 
 logger = logging.getLogger(__name__)
 

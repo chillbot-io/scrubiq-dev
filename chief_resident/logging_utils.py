@@ -14,7 +14,7 @@ Usage:
 
 import logging
 import re
-from typing import Any, Optional
+from typing import Any
 
 
 # Patterns that indicate potential PHI - used for log sanitization

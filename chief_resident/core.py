@@ -26,8 +26,8 @@ from .pipeline.allowlist import apply_allowlist
 from .pipeline.tokenizer import tokenize
 from .pipeline.restorer import restore
 # LAZY IMPORT: from .detectors.orchestrator import DetectorOrchestrator  # Loaded in background thread
-from .gateway import GatewayClient, GatewayResponse
-from .llm_client import AnthropicClient, OpenAIClient, LLMResponse
+from .gateway import GatewayClient
+from .llm_client import OpenAIClient, LLMResponse
 from .review import ReviewQueue
 # LAZY IMPORT: from .files import FileProcessor, OCREngine  # Loaded in background thread
 

@@ -25,7 +25,6 @@ import argparse
 import logging
 import os
 import sys
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
