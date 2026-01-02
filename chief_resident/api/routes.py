@@ -186,13 +186,85 @@ class AuditVerifyResponse(BaseModel):
 # Import rate limiter if available
 try:
     from slowapi import Limiter
-    from slowapi.util import get_remote_address
+    from slowapi.errors import RateLimitExceeded
     from fastapi import Request
-    _unlock_limiter = Limiter(key_func=get_remote_address)
     _SLOWAPI_AVAILABLE = True
 except ImportError:
     _SLOWAPI_AVAILABLE = False
-    _unlock_limiter = None
+
+# In-memory rate limit tracker for unlock attempts
+# Uses direct client IP (not X-Forwarded-For) to prevent bypass
+_unlock_attempts: dict = {}  # ip -> (count, first_attempt_time)
+_UNLOCK_RATE_LIMIT = 5  # attempts
+_UNLOCK_RATE_WINDOW = 60  # seconds
+
+# Environment variable to trust proxy headers (only set if behind known proxy)
+import os
+_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
+_TRUSTED_PROXIES = set(
+    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
+)
+
+
+def _get_client_ip(request: Request) -> str:
+    """
+    Get client IP address securely.
+    
+    Only trusts X-Forwarded-For if:
+    1. TRUST_PROXY env var is set, AND
+    2. Request comes from a trusted proxy IP
+    
+    This prevents attackers from spoofing their IP via X-Forwarded-For header.
+    """
+    direct_ip = request.client.host if request.client else "unknown"
+    
+    # Only trust forwarded headers if explicitly configured
+    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
+        # Get the leftmost (original client) IP from X-Forwarded-For
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            # X-Forwarded-For format: client, proxy1, proxy2, ...
+            client_ip = forwarded.split(",")[0].strip()
+            if client_ip:
+                return client_ip
+    
+    return direct_ip
+
+
+def _check_unlock_rate_limit(request: Request) -> None:
+    """
+    Check rate limit for unlock endpoint.
+    
+    Raises HTTPException(429) if rate limit exceeded.
+    Uses in-memory tracking with secure IP detection.
+    """
+    import time
+    
+    client_ip = _get_client_ip(request)
+    current_time = time.time()
+    
+    if client_ip in _unlock_attempts:
+        count, first_time = _unlock_attempts[client_ip]
+        
+        # Check if window has expired
+        if current_time - first_time > _UNLOCK_RATE_WINDOW:
+            # Reset window
+            _unlock_attempts[client_ip] = (1, current_time)
+        else:
+            # Within window - check count
+            if count >= _UNLOCK_RATE_LIMIT:
+                remaining = int(_UNLOCK_RATE_WINDOW - (current_time - first_time))
+                logger.warning(f"Rate limit exceeded for unlock from {client_ip}")
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Too many unlock attempts. Try again in {remaining} seconds.",
+                    headers={"Retry-After": str(remaining)}
+                )
+            # Increment count
+            _unlock_attempts[client_ip] = (count + 1, first_time)
+    else:
+        # First attempt
+        _unlock_attempts[client_ip] = (1, current_time)
 
 
 @router.post("/unlock", response_model=UnlockResponse)
@@ -206,12 +278,8 @@ def unlock(
     
     Rate limited to 5 attempts per minute to prevent brute force attacks.
     """
-    # Manual rate limit check for /unlock (stricter than global)
-    if _SLOWAPI_AVAILABLE and hasattr(request.app.state, 'limiter'):
-        limiter = request.app.state.limiter
-        # Check if rate limited (5 per minute for unlock specifically)
-        # Note: The global limiter handles this, but we log for awareness
-        logger.debug("Unlock attempt from %s", get_remote_address(request) if _SLOWAPI_AVAILABLE else "unknown")
+    # Enforce rate limit (raises 429 if exceeded)
+    _check_unlock_rate_limit(request)
     
     try:
         success = cr.unlock(req.pin)
@@ -225,6 +293,26 @@ def lock(cr: ChiefResident = Depends(get_chief_resident)):
     """Lock session, clear DEK from memory."""
     cr.lock()
     return {"success": True}
+
+
+@router.post("/keepalive")
+def keepalive(cr: ChiefResident = Depends(get_chief_resident)):
+    """
+    Update session activity to prevent timeout.
+    
+    Call this periodically when user is active but not making other API calls.
+    Returns remaining seconds until timeout.
+    """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    # Touch activity timestamp
+    cr._session_timeout.touch()
+    
+    return {
+        "success": True,
+        "timeout_remaining": cr.get_timeout_remaining(),
+    }
 
 
 @router.get("/status", response_model=StatusResponse)
@@ -381,6 +469,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
     - type: "redaction" - Initial redaction info (spans, redacted text)
     - type: "token" - LLM response text chunk
     - type: "done" - Stream complete
+    - type: "error" - Error occurred (includes error message)
     """
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
@@ -388,167 +477,178 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
     def generate():
         import re
         
-        # Build message with file context if provided
-        message = req.text
-        
-        logger.debug(f"Stream: file_ids received: {req.file_ids}")
-        
-        if req.file_ids:
-            file_contents = []
+        try:
+            # Build message with file context if provided
+            message = req.text
             
-            for job_id in req.file_ids:
-                logger.debug(f"Stream: Fetching result for job_id: {job_id}")
-                result = cr.get_upload_result(job_id)
+            logger.debug(f"Stream: file_ids received: {req.file_ids}")
+            
+            if req.file_ids:
+                file_contents = []
                 
-                if result and result.get("extracted_text"):
-                    filename = result.get("filename", "document")
-                    # Use raw extracted_text - full pipeline runs at redact() time
-                    raw_text = result['extracted_text']
+                for job_id in req.file_ids:
+                    logger.debug(f"Stream: Fetching result for job_id: {job_id}")
+                    result = cr.get_upload_result(job_id)
                     
-                    logger.debug(f"Stream: File '{filename}' has {len(raw_text)} chars of raw text")
-                    
-                    # Build file section with raw text
-                    file_section = f"[{filename}]\n{raw_text}"
-                    file_contents.append(file_section)
-                    
-                    logger.debug(f"Stream: Added raw file content from {filename}")
+                    if result and result.get("extracted_text"):
+                        filename = result.get("filename", "document")
+                        # Use raw extracted_text - full pipeline runs at redact() time
+                        raw_text = result['extracted_text']
+                        
+                        logger.debug(f"Stream: File '{filename}' has {len(raw_text)} chars of raw text")
+                        
+                        # Build file section with raw text
+                        file_section = f"[{filename}]\n{raw_text}"
+                        file_contents.append(file_section)
+                        
+                        logger.debug(f"Stream: Added raw file content from {filename}")
+                    else:
+                        logger.warning(f"Stream: No extracted_text for job_id {job_id}")
+                
+                if file_contents:
+                    files_section = "\n\n---\n".join(file_contents)
+                    message = f"Attached document(s):\n\n{files_section}\n\n---\n\nQuery: {req.text}"
+                    logger.debug(f"Stream: Final message length: {len(message)}")
                 else:
-                    logger.warning(f"Stream: No extracted_text for job_id {job_id}")
+                    logger.warning("Stream: No file contents retrieved from provided file_ids")
+            else:
+                logger.debug("Stream: No file_ids in request")
             
-            if file_contents:
-                files_section = "\n\n---\n".join(file_contents)
-                message = f"Attached document(s):\n\n{files_section}\n\n---\n\nQuery: {req.text}"
-                logger.debug(f"Stream: Final message length: {len(message)}")
-            else:
-                logger.warning("Stream: No file contents retrieved from provided file_ids")
-        else:
-            logger.debug("Stream: No file_ids in request")
-        
-        # Ensure conversation context
-        if req.conversation_id:
-            cr.set_current_conversation(req.conversation_id)
-        elif cr._current_conversation_id is None:
-            # Generate title from first message (truncate at ~50 chars on word boundary)
-            title_source = req.text.strip()
-            if len(title_source) > 50:
-                # Truncate at word boundary
-                title = title_source[:50].rsplit(' ', 1)[0] + '...'
-            else:
-                title = title_source if title_source else "New conversation"
-            cr.create_conversation(title)
-        
-        # Run full pipeline on combined message (file content + user query)
-        # This ensures coref links names across file content and user text
-        redaction = cr.redact(message)
-        
-        # Build spans data for frontend
-        all_spans = [
-            {
-                "start": s.start,
-                "end": s.end,
-                "text": s.text,
-                "entity_type": s.entity_type,
-                "confidence": s.confidence,
-                "detector": s.detector,
-                "token": getattr(s, 'token', None),
+            # Ensure conversation context
+            if req.conversation_id:
+                cr.set_current_conversation(req.conversation_id)
+            elif cr._current_conversation_id is None:
+                # Generate title from first message (truncate at ~50 chars on word boundary)
+                title_source = req.text.strip()
+                if len(title_source) > 50:
+                    # Truncate at word boundary
+                    title = title_source[:50].rsplit(' ', 1)[0] + '...'
+                else:
+                    title = title_source if title_source else "New conversation"
+                cr.create_conversation(title)
+            
+            # Run full pipeline on combined message (file content + user query)
+            # This ensures coref links names across file content and user text
+            redaction = cr.redact(message)
+            
+            # Build spans data for frontend
+            all_spans = [
+                {
+                    "start": s.start,
+                    "end": s.end,
+                    "text": s.text,
+                    "entity_type": s.entity_type,
+                    "confidence": s.confidence,
+                    "detector": s.detector,
+                    "token": getattr(s, 'token', None),
+                }
+                for s in redaction.spans
+            ]
+            
+            logger.debug(f"[Pipeline] Detected {len(all_spans)} spans in combined message")
+            
+            redaction_event = {
+                "type": "redaction",
+                "user_original": message,  # Original text before redaction (for privacy mode OFF)
+                "user_redacted": redaction.redacted,
+                "user_normalized": redaction.normalized_input,
+                "spans": all_spans,
+                "conversation_id": cr._current_conversation_id,
             }
-            for s in redaction.spans
-        ]
-        
-        logger.debug(f"[Pipeline] Detected {len(all_spans)} spans in combined message")
-        
-        redaction_event = {
-            "type": "redaction",
-            "user_original": message,  # Original text before redaction (for privacy mode OFF)
-            "user_redacted": redaction.redacted,
-            "user_normalized": redaction.normalized_input,
-            "spans": all_spans,
-            "conversation_id": cr._current_conversation_id,
-        }
-        yield f"data: {json.dumps(redaction_event)}\n\n"
-        
-        # Build messages for LLM
-        from ..core import SYSTEM_PROMPT
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": redaction.redacted},
-        ]
-        
-        # Check if LLM is ready
-        if cr._llm_loading:
-            raise RuntimeError("MODELS_LOADING")
-        
-        # Get the appropriate client for this provider/model
-        llm_client = cr.get_llm_client(provider=req.provider, model=req.model)
-        if not llm_client:
-            raise RuntimeError("LLM client not initialized")
-        if not llm_client.is_available():
-            provider_name = req.provider or "inferred"
-            raise RuntimeError(f"LLM provider '{provider_name}' not available - check API key")
-        
-        # Stream from LLM
-        full_response = ""
-        for chunk in llm_client.chat_stream(
-            messages=messages,
-            model=req.model,
-        ):
-            if chunk is None:
-                break
-            full_response += chunk
-            token_event = {"type": "token", "text": chunk}
-            yield f"data: {json.dumps(token_event)}\n\n"
-        
-        # Restore the full response (use RESEARCH mode to actually replace tokens)
-        from ..types import PrivacyMode
-        restored = cr.restore(full_response, PrivacyMode.RESEARCH)
-        
-        # Build spans for tokens in assistant response
-        # Scan for [TOKEN_N] patterns and create span objects
-        token_pattern = re.compile(r'\[([A-Z][A-Z0-9_]*_\d+)\]')
-        assistant_spans = []
-        for match in token_pattern.finditer(full_response):
-            token_name = f"[{match.group(1)}]"
-            # Extract entity type from token (e.g., NAME_1 -> NAME)
-            entity_type = match.group(1).rsplit('_', 1)[0]
-            assistant_spans.append({
-                "start": match.start(),
-                "end": match.end(),
-                "text": token_name,  # The token itself
-                "entity_type": entity_type,
-                "confidence": 1.0,
-                "detector": "token_reference",
-                "token": token_name,
-            })
-        
-        # Save messages to conversation with spans for persistence
-        # all_spans contains spans from full pipeline run (file content + user query)
-        cr.add_message(
-            conv_id=cr._current_conversation_id,
-            role="user",
-            content=message,
-            redacted_content=redaction.redacted,
-            normalized_content=redaction.normalized_input,
-            spans=all_spans,
-        )
-        
-        cr.add_message(
-            conv_id=cr._current_conversation_id,
-            role="assistant",
-            content=restored.restored,
-            redacted_content=full_response,
-            model=req.model,
-            provider=llm_client.provider,  # Use actual provider from client
-            spans=assistant_spans,  # Token spans in assistant response
-        )
-        
-        # Send done event with final info
-        done_event = {
-            "type": "done",
-            "assistant_redacted": full_response,
-            "assistant_restored": restored.restored,
-            "assistant_spans": assistant_spans,
-        }
-        yield f"data: {json.dumps(done_event)}\n\n"
+            yield f"data: {json.dumps(redaction_event)}\n\n"
+            
+            # Build messages for LLM
+            from ..core import SYSTEM_PROMPT
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": redaction.redacted},
+            ]
+            
+            # Check if LLM is ready
+            if cr._llm_loading:
+                raise RuntimeError("MODELS_LOADING")
+            
+            # Get the appropriate client for this provider/model
+            llm_client = cr.get_llm_client(provider=req.provider, model=req.model)
+            if not llm_client:
+                raise RuntimeError("LLM client not initialized")
+            if not llm_client.is_available():
+                provider_name = req.provider or "inferred"
+                raise RuntimeError(f"LLM provider '{provider_name}' not available - check API key")
+            
+            # Stream from LLM
+            full_response = ""
+            for chunk in llm_client.chat_stream(
+                messages=messages,
+                model=req.model,
+            ):
+                if chunk is None:
+                    break
+                full_response += chunk
+                token_event = {"type": "token", "text": chunk}
+                yield f"data: {json.dumps(token_event)}\n\n"
+            
+            # Restore the full response (use RESEARCH mode to actually replace tokens)
+            from ..types import PrivacyMode
+            restored = cr.restore(full_response, PrivacyMode.RESEARCH)
+            
+            # Build spans for tokens in assistant response
+            # Scan for [TOKEN_N] patterns and create span objects
+            token_pattern = re.compile(r'\[([A-Z][A-Z0-9_]*_\d+)\]')
+            assistant_spans = []
+            for match in token_pattern.finditer(full_response):
+                token_name = f"[{match.group(1)}]"
+                # Extract entity type from token (e.g., NAME_1 -> NAME)
+                entity_type = match.group(1).rsplit('_', 1)[0]
+                assistant_spans.append({
+                    "start": match.start(),
+                    "end": match.end(),
+                    "text": token_name,  # The token itself
+                    "entity_type": entity_type,
+                    "confidence": 1.0,
+                    "detector": "token_reference",
+                    "token": token_name,
+                })
+            
+            # Save messages to conversation with spans for persistence
+            # all_spans contains spans from full pipeline run (file content + user query)
+            cr.add_message(
+                conv_id=cr._current_conversation_id,
+                role="user",
+                content=message,
+                redacted_content=redaction.redacted,
+                normalized_content=redaction.normalized_input,
+                spans=all_spans,
+            )
+            
+            cr.add_message(
+                conv_id=cr._current_conversation_id,
+                role="assistant",
+                content=restored.restored,
+                redacted_content=full_response,
+                model=req.model,
+                provider=llm_client.provider,  # Use actual provider from client
+                spans=assistant_spans,  # Token spans in assistant response
+            )
+            
+            # Send done event with final info
+            done_event = {
+                "type": "done",
+                "assistant_redacted": full_response,
+                "assistant_restored": restored.restored,
+                "assistant_spans": assistant_spans,
+            }
+            yield f"data: {json.dumps(done_event)}\n\n"
+            
+        except Exception as e:
+            # Send error event to client so they know something went wrong
+            logger.error(f"Stream error: {type(e).__name__}: {e}")
+            error_event = {
+                "type": "error",
+                "error": str(e),
+                "error_type": type(e).__name__,
+            }
+            yield f"data: {json.dumps(error_event)}\n\n"
     
     return StreamingResponse(generate(), media_type="text/event-stream")
 
@@ -665,13 +765,16 @@ async def upload_file(
         raise HTTPException(401, "Session not unlocked")
     
     # Validate file
-    from ..files.validators import validate_file, FileValidationError
+    from ..files.validators import validate_file, FileValidationError, sanitize_filename
     
     content = await file.read()
     
+    # Sanitize filename to prevent injection attacks
+    safe_filename = sanitize_filename(file.filename or "unknown")
+    
     try:
         validate_file(
-            filename=file.filename or "unknown",
+            filename=safe_filename,
             content_type=file.content_type,
             size_bytes=len(content),
         )
@@ -682,7 +785,7 @@ async def upload_file(
     try:
         job_id = cr.process_file_async(
             content=content,
-            filename=file.filename or "unknown",
+            filename=safe_filename,
             content_type=file.content_type,
             conversation_id=conversation_id,
         )
@@ -704,7 +807,7 @@ async def upload_file(
     
     return UploadResponse(
         job_id=job_id,
-        filename=file.filename or "unknown",
+        filename=safe_filename,
         status="queued",
     )
 
@@ -816,20 +919,75 @@ def list_uploads(
 
 @router.get("/health")
 def health():
-    """Health check endpoint."""
-    return {"status": "ok"}
+    """Basic health check endpoint for load balancers."""
+    from .. import __version__
+    return {"status": "ok", "version": __version__}
 
 
 @router.get("/health/detailed")
 def health_detailed(cr: ChiefResident = Depends(get_chief_resident)):
-    """Detailed health check with component status."""
+    """
+    Detailed health check with component status.
+    
+    Requires authentication to prevent information disclosure.
+    Useful for debugging and monitoring dashboards.
+    """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    import sys
+    import platform
+    from .. import __version__
+    
+    # Check component status
+    db_ok = cr._db is not None and cr._db.conn is not None
+    encryption_status = "ok" if cr.is_unlocked else "locked"
+    
+    # Detector status
+    if not cr.is_unlocked:
+        detector_status = "not_loaded"
+    elif cr._models_loading:
+        detector_status = "loading"
+    elif cr._detectors is not None:
+        detector_status = "ok"
+    else:
+        detector_status = "failed"
+    
+    # LLM status
+    if not cr.is_unlocked:
+        llm_status = "not_loaded"
+    elif cr._llm_loading:
+        llm_status = "loading"
+    elif cr._llm_client is not None and cr._llm_client.is_available():
+        llm_status = "ok"
+    else:
+        llm_status = "unavailable"
+    
+    # OCR status
+    if not cr.is_unlocked:
+        ocr_status = "not_loaded"
+    elif cr._ocr_engine is not None and cr._ocr_engine.is_available:
+        ocr_status = "ok"
+    else:
+        ocr_status = "unavailable"
+    
     return {
         "status": "ok",
+        "version": __version__,
+        "python_version": sys.version.split()[0],
+        "platform": platform.system(),
         "components": {
-            "database": "ok",
-            "encryption": "ok" if cr.is_unlocked else "locked",
-            "detectors": "ok" if cr.is_unlocked else "not_loaded",
-        }
+            "database": "ok" if db_ok else "error",
+            "encryption": encryption_status,
+            "detectors": detector_status,
+            "llm": llm_status,
+            "ocr": ocr_status,
+        },
+        "ready": (
+            cr.is_unlocked and 
+            not cr._models_loading and 
+            cr._detectors is not None
+        ),
     }
 
 

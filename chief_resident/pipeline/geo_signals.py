@@ -143,7 +143,7 @@ def facility_has_geo_signal(
     # Check single words against signals
     for word in words:
         if word in geo_signals:
-            logger.debug(f"Geo signal '{word}' found in facility: {facility_text}")
+            logger.debug(f"Geo signal match found (single word)")
             return True
     
     # Check bigrams (for "New York", "Los Angeles", "Salt Lake", etc.)
@@ -151,14 +151,14 @@ def facility_has_geo_signal(
     for i in range(len(words) - 1):
         bigram = f"{words[i]} {words[i+1]}"
         if bigram in bigrams:
-            logger.debug(f"Geo bigram '{bigram}' found in facility: {facility_text}")
+            logger.debug(f"Geo signal match found (bigram)")
             return True
     
     # Check trigrams for three-word cities (e.g., "Salt Lake City")
     for i in range(len(words) - 2):
         trigram = f"{words[i]} {words[i+1]} {words[i+2]}"
         if trigram in bigrams:
-            logger.debug(f"Geo trigram '{trigram}' found in facility: {facility_text}")
+            logger.debug(f"Geo signal match found (trigram)")
             return True
     
     return False

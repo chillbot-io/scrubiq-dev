@@ -119,7 +119,7 @@ def _get_onnx_session():
         try:
             if ort.get_device() == 'GPU':
                 providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
-        except:
+        except (RuntimeError, AttributeError):
             pass
         
         onnx_path = _get_onnx_path()

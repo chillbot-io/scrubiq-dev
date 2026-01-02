@@ -2,11 +2,26 @@
 
 import os
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Optional
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+class FaceRedactionMethod(str, Enum):
+    """Valid face redaction methods."""
+    BLUR = "blur"
+    PIXELATE = "pixelate"
+    FILL = "fill"
+
+
+class DeviceMode(str, Enum):
+    """Device configuration options."""
+    AUTO = "auto"
+    CUDA = "cuda"
+    CPU = "cpu"
 
 # IV4: Paths that should never be used as data directories
 FORBIDDEN_PATHS = frozenset([
@@ -159,6 +174,43 @@ class Config:
     # API
     api_host: str = "127.0.0.1"
     api_port: int = 8741
+
+    def __post_init__(self):
+        """Validate configuration values."""
+        # Validate face_redaction_method
+        valid_methods = {m.value for m in FaceRedactionMethod}
+        if self.face_redaction_method not in valid_methods:
+            raise ValueError(
+                f"Invalid face_redaction_method '{self.face_redaction_method}'. "
+                f"Must be one of: {', '.join(valid_methods)}"
+            )
+        
+        # Validate device
+        valid_devices = {d.value for d in DeviceMode}
+        if self.device not in valid_devices:
+            raise ValueError(
+                f"Invalid device '{self.device}'. "
+                f"Must be one of: {', '.join(valid_devices)}"
+            )
+        
+        # Validate numeric ranges
+        if not 0 < self.min_confidence <= 1.0:
+            raise ValueError("min_confidence must be between 0 and 1")
+        
+        if not 0 < self.review_threshold <= 1.0:
+            raise ValueError("review_threshold must be between 0 and 1")
+        
+        if self.pin_min_length < 4:
+            raise ValueError("pin_min_length must be at least 4")
+        
+        if self.pin_max_attempts < 1:
+            raise ValueError("pin_max_attempts must be at least 1")
+        
+        if self.session_timeout_minutes < 1:
+            raise ValueError("session_timeout_minutes must be at least 1")
+        
+        if self.api_port < 1 or self.api_port > 65535:
+            raise ValueError("api_port must be between 1 and 65535")
 
     def ensure_directories(self) -> None:
         """Create data directories with secure permissions (0700)."""

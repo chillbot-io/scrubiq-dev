@@ -1,5 +1,6 @@
 """Text normalization for consistent span positioning."""
 
+import re
 import unicodedata
 
 # Zero-width and control characters to strip
@@ -130,7 +131,8 @@ def normalize_text(
     text: str, 
     strip_zwc: bool = True, 
     fix_homoglyphs: bool = True,
-    strip_bidi: bool = True
+    strip_bidi: bool = True,
+    fix_ocr: bool = True,
 ) -> str:
     """
     Normalize text for consistent span positioning.
@@ -140,12 +142,14 @@ def normalize_text(
     2. NFKC normalization (canonical decomposition + compatibility composition)
     3. Strip control characters including RTL overrides (E3 FIX)
     4. Normalize homoglyphs (optional)
+    5. Fix OCR character substitutions in numeric contexts (optional)
     
     Args:
         text: Input text (None returns empty string)
         strip_zwc: Remove zero-width characters
         fix_homoglyphs: Replace lookalike characters with ASCII
         strip_bidi: Remove bidirectional override characters (security)
+        fix_ocr: Normalize OCR errors in numeric patterns (SSN, phone, etc.)
     
     Returns:
         Normalized text
@@ -173,6 +177,11 @@ def normalize_text(
     # Normalize homoglyphs
     if fix_homoglyphs:
         text = normalize_homoglyphs(text)
+    
+    # Fix OCR character substitutions in numeric contexts
+    # e.g., "SSN: l23-45-67B9" → "SSN: 123-45-6789"
+    if fix_ocr:
+        text = normalize_ocr_numerics(text)
 
     return text
 
@@ -206,3 +215,76 @@ def safe_decode(data: bytes) -> str:
     Decode bytes to string, replacing invalid sequences with U+FFFD.
     """
     return data.decode('utf-8', errors='replace')
+
+
+# OCR Character Normalization
+# Common substitutions from scanned documents where characters are misread
+# Applied ONLY in numeric/alphanumeric contexts to avoid false positives
+
+# Pattern to find sequences that look like they should be numeric
+# (e.g., SSN-like, phone-like, date-like patterns with OCR errors)
+_OCR_NUMERIC_PATTERN = re.compile(
+    r'''
+    (?:
+        # SSN-like: 3-2-4 digits with possible OCR errors
+        [0-9lIOS]{3}[-.\s][0-9lIOS]{2}[-.\s][0-9lIOS]{4}
+        |
+        # Phone-like: area code + 3 + 4 digits
+        \(?[0-9lIOSB]{3}\)?[-.\s]?[0-9lIOSB]{3}[-.\s]?[0-9lIOSB]{4}
+        |
+        # Date-like: MM/DD/YYYY or similar with OCR errors
+        [0-9lIOSB]{1,2}[/.-][0-9lIOSB]{1,2}[/.-][0-9lIOSB]{2,4}
+        |
+        # MRN/ID-like: 6+ digit sequences
+        [0-9lIOSB]{6,}
+        |
+        # ZIP-like: 5 or 9 digits
+        [0-9lIOSB]{5}(?:[-][0-9lIOSB]{4})?
+    )
+    ''',
+    re.VERBOSE
+)
+
+# OCR character mappings (visually similar chars → digits)
+_OCR_CHAR_MAP = str.maketrans({
+    'l': '1',  # lowercase L → 1
+    'I': '1',  # uppercase I → 1
+    'O': '0',  # uppercase O → 0
+    'o': '0',  # lowercase o → 0 (in numeric context)
+    'S': '5',  # uppercase S → 5
+    's': '5',  # lowercase s → 5
+    'B': '8',  # uppercase B → 8
+    'G': '6',  # uppercase G → 6 (sometimes)
+    'Z': '2',  # uppercase Z → 2 (sometimes)
+    'z': '2',  # lowercase z → 2
+})
+
+
+def normalize_ocr_numerics(text: str) -> str:
+    """
+    Normalize common OCR character substitutions in numeric-looking sequences.
+    
+    Only applies substitutions within patterns that appear to be:
+    - SSNs (###-##-####)
+    - Phone numbers
+    - Dates (MM/DD/YYYY)
+    - MRNs/IDs (6+ digits)
+    - ZIP codes
+    
+    This targeted approach avoids false positives from replacing letters
+    in normal words (e.g., "slide" → "s1ide").
+    
+    Args:
+        text: Input text, possibly with OCR errors
+        
+    Returns:
+        Text with OCR errors corrected in numeric contexts
+    """
+    if not text:
+        return text
+    
+    def fix_match(match: re.Match) -> str:
+        """Replace OCR chars with digits in matched sequence."""
+        return match.group(0).translate(_OCR_CHAR_MAP)
+    
+    return _OCR_NUMERIC_PATTERN.sub(fix_match, text)

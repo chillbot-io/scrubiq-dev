@@ -23,9 +23,15 @@ try:
     _SQLCIPHER_AVAILABLE = True
     logger.info("SQLCipher available - database encryption enabled")
 except ImportError:
+    # SECURITY WARNING: Database at rest is NOT encrypted without SQLCipher
+    # This means token patterns, session metadata, and audit logs are stored in plaintext
     logger.warning(
-        "SQLCipher not installed - database metadata NOT encrypted. "
-        "Install with: pip install sqlcipher3-binary"
+        "=" * 60 + "\n"
+        "SECURITY WARNING: SQLCipher not installed!\n"
+        "Database metadata is NOT encrypted at rest.\n"
+        "This includes: session IDs, token patterns, audit logs.\n"
+        "Install with: pip install sqlcipher3-binary\n" +
+        "=" * 60
     )
 
 SCHEMA_VERSION = 6
@@ -445,8 +451,8 @@ class Database:
                 if not in_transaction:
                     try:
                         self.conn.execute("ROLLBACK")
-                    except:
-                        pass  # Ignore rollback errors
+                    except sqlite3.Error:
+                        pass  # Ignore rollback errors (connection may be dead)
                 raise
 
     def execute(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:

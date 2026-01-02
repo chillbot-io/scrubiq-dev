@@ -27,7 +27,7 @@ from .pipeline.tokenizer import tokenize
 from .pipeline.restorer import restore
 # LAZY IMPORT: from .detectors.orchestrator import DetectorOrchestrator  # Loaded in background thread
 from .gateway import GatewayClient
-from .llm_client import OpenAIClient, LLMResponse
+from .llm_client import OpenAIClient, AnthropicClient, LLMResponse
 from .review import ReviewQueue
 # LAZY IMPORT: from .files import FileProcessor, OCREngine  # Loaded in background thread
 
@@ -36,7 +36,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .detectors.orchestrator import DetectorOrchestrator
     from .files import FileProcessor, OCREngine
-    from .llm_client import AnthropicClient
 
 
 # SYSTEM PROMPT
@@ -207,6 +206,10 @@ class ChiefResident:
         self._models_loading = False
         self._llm_loading = False
         self._background_threads: List[threading.Thread] = []
+        
+        # Semaphore to limit concurrent model loads (prevents DoS via rapid lock/unlock)
+        # Only one model load operation can run at a time
+        self._model_load_semaphore = threading.Semaphore(1)
 
         # Unlock if PIN provided
         if pin:
@@ -349,17 +352,41 @@ class ChiefResident:
         
         Thread-safe: Uses mutex to prevent TOCTOU race between
         lockout check and PIN attempt recording.
+        
+        SECURITY: Adds timing jitter to prevent timing attacks that could
+        distinguish between "wrong PIN" and "correct PIN with KDF upgrade".
         """
+        import time
+        import secrets
+        
+        # Record start time for timing normalization
+        start_time = time.monotonic()
+        
+        # Minimum response time (prevents fast failure from leaking info)
+        # Set to slightly longer than worst-case scrypt derivation
+        MIN_RESPONSE_TIME_MS = 500
+        
+        def _add_timing_jitter():
+            """Add random jitter to normalize response time."""
+            elapsed_ms = (time.monotonic() - start_time) * 1000
+            remaining_ms = MIN_RESPONSE_TIME_MS - elapsed_ms
+            if remaining_ms > 0:
+                # Add remaining time plus random jitter (0-100ms)
+                jitter_ms = secrets.randbelow(100)
+                time.sleep((remaining_ms + jitter_ms) / 1000)
+        
         with self._auth_lock:
             # Check lockout
             locked, remaining = self._pin_manager.is_locked()
             if locked:
+                _add_timing_jitter()
                 raise RuntimeError(f"Locked out for {remaining} seconds")
 
             # Validate PIN format - failures count toward lockout
             valid, error = self._pin_manager.validate_format(pin)
             if not valid:
                 self._pin_manager.record_failure()  # Count format errors toward lockout
+                _add_timing_jitter()
                 raise ValueError(error)
 
             # Try to unlock
@@ -397,6 +424,7 @@ class ChiefResident:
                     self._keys.load_dek(encrypted_dek)
                 except Exception:
                     self._pin_manager.record_failure()
+                    _add_timing_jitter()
                     return False
 
             # Success
@@ -487,6 +515,8 @@ class ChiefResident:
             
             logger.info("Background loaders started")
 
+            # Add timing jitter on success to match failure timing
+            _add_timing_jitter()
             return True
     
     def _load_llm_background(self):
@@ -522,8 +552,16 @@ class ChiefResident:
         """Load ML detection models in background thread.
         
         This imports ONNX runtime and loads PHI-BERT, PII-BERT, FastCoref models.
+        Uses semaphore to prevent DoS via rapid lock/unlock cycles.
         """
         logger.debug("Detector loader thread started")
+        
+        # Acquire semaphore to prevent concurrent loads (DoS protection)
+        if not self._model_load_semaphore.acquire(blocking=False):
+            logger.warning("Model load already in progress, skipping duplicate request")
+            self._models_loading = False
+            return
+        
         try:
             logger.debug("Importing DetectorOrchestrator...")
             from .detectors.orchestrator import DetectorOrchestrator
@@ -536,6 +574,7 @@ class ChiefResident:
             logger.error(f"Detector loading failed: {e}", exc_info=True)
         finally:
             self._models_loading = False
+            self._model_load_semaphore.release()
             logger.debug("Detector loader thread finished")
     
     def _load_ocr_background(self):

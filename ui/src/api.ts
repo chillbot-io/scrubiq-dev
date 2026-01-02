@@ -219,7 +219,13 @@ export interface StreamDoneEvent {
   assistant_spans?: SpanInfo[];
 }
 
-export type StreamEvent = StreamRedactionEvent | StreamTokenEvent | StreamDoneEvent;
+export interface StreamErrorEvent {
+  type: 'error';
+  error: string;
+  error_type: string;
+}
+
+export type StreamEvent = StreamRedactionEvent | StreamTokenEvent | StreamDoneEvent | StreamErrorEvent;
 
 /**
  * Streaming chat - returns an async iterator of events.

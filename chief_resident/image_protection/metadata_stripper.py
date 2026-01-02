@@ -204,7 +204,7 @@ def detect_file_type(data: bytes) -> FileType:
                     return FileType.XLSX
                 elif any('ppt/' in n for n in names):
                     return FileType.PPTX
-        except:
+        except (zipfile.BadZipFile, IOError, KeyError):
             pass
         return FileType.UNKNOWN
     
@@ -374,7 +374,7 @@ class MetadataStripper:
                     thumb = exif.get_thumbnail()
                     if thumb:
                         fields.append(MetadataField("EXIF", "ThumbnailImage", True))
-                except:
+                except (AttributeError, KeyError, TypeError):
                     pass
             
             # Check for XMP

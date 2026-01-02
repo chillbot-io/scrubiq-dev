@@ -27,7 +27,9 @@ class AuditLog:
 
     def __init__(self, db: Database, session_id: str):
         self._db = db
-        self._session_id = session_id
+        # Hash session ID before storage to prevent correlation attacks
+        # if attacker gains read access to database
+        self._session_id = hashlib.sha256(session_id.encode()).hexdigest()[:16]
 
     def _compute_hash(
         self,

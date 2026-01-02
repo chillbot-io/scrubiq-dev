@@ -29,7 +29,7 @@ export default function App() {
   // Provider state
   const [providers, setProviders] = useState<Record<string, ProviderInfo>>({});
   const [selectedProvider, setSelectedProvider] = useState('anthropic');
-  const [selectedModel, setSelectedModel] = useState('claude-sonnet-4');
+  const [selectedModel, setSelectedModel] = useState('claude-3-5-sonnet-latest');
 
   // Model loading state
   const [modelsReady, setModelsReady] = useState(false);

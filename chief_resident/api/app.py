@@ -1,6 +1,7 @@
 """FastAPI application factory."""
 
 import os
+import re
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -74,6 +75,93 @@ except ImportError:
 
 # SECURITY MIDDLEWARE
 
+# Maximum request body size (10MB default, file uploads have separate limits)
+MAX_REQUEST_BODY_SIZE = int(os.environ.get("MAX_REQUEST_SIZE_MB", "10")) * 1024 * 1024
+
+
+class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
+    """Limit request body size to prevent DoS attacks."""
+    
+    async def dispatch(self, request: Request, call_next):
+        # Skip size check for file uploads (they have their own limits)
+        if request.url.path.endswith("/upload"):
+            return await call_next(request)
+        
+        # Check Content-Length header
+        content_length = request.headers.get("content-length")
+        if content_length:
+            if int(content_length) > MAX_REQUEST_BODY_SIZE:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "detail": f"Request body too large. Maximum size is {MAX_REQUEST_BODY_SIZE // (1024*1024)}MB"
+                    }
+                )
+        
+        return await call_next(request)
+
+
+# Allowed origins for CSRF protection
+ALLOWED_ORIGINS = {
+    "tauri://localhost",
+    "http://localhost",
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://localhost:8741",
+    "http://127.0.0.1",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:8741",
+}
+
+# Methods that modify state and need CSRF protection
+STATE_CHANGING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+class CSRFProtectionMiddleware(BaseHTTPMiddleware):
+    """
+    CSRF protection via Origin header validation.
+    
+    Rejects state-changing requests (POST/PUT/PATCH/DELETE) from
+    unknown origins to prevent cross-site request forgery.
+    """
+    
+    async def dispatch(self, request: Request, call_next):
+        # Only check state-changing methods
+        if request.method not in STATE_CHANGING_METHODS:
+            return await call_next(request)
+        
+        # Allow requests without Origin (same-origin, non-browser clients)
+        origin = request.headers.get("origin")
+        if origin is None:
+            # Check Referer as fallback (some browsers don't send Origin)
+            referer = request.headers.get("referer")
+            if referer:
+                # Extract origin from referer
+                from urllib.parse import urlparse
+                parsed = urlparse(referer)
+                origin = f"{parsed.scheme}://{parsed.netloc}"
+        
+        # If we have an origin, validate it
+        if origin:
+            # Check against allowed origins
+            allowed = ALLOWED_ORIGINS.copy()
+            
+            # Add any custom CORS origins from environment
+            env_origins = os.environ.get("CORS_ORIGINS", "")
+            if env_origins:
+                allowed.update(o.strip() for o in env_origins.split(",") if o.strip())
+            
+            if origin not in allowed:
+                logger.warning(f"CSRF: Rejected request from origin {origin}")
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin request blocked"}
+                )
+        
+        return await call_next(request)
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Add security headers to all responses."""
     
@@ -104,8 +192,21 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 class RequestIDMiddleware(BaseHTTPMiddleware):
     """Add unique request ID to all requests for tracing."""
     
+    # Valid request ID pattern: 8 hex characters
+    REQUEST_ID_PATTERN = re.compile(r'^[a-f0-9]{8}$')
+    
     async def dispatch(self, request: Request, call_next):
-        request_id = str(uuid.uuid4())[:8]  # Short ID for readability
+        # Check for client-provided request ID (for request tracing)
+        request_id = request.headers.get("X-Request-ID")
+        
+        # Validate format if provided, otherwise generate new
+        if request_id and self.REQUEST_ID_PATTERN.match(request_id):
+            # Use client-provided ID (validated)
+            pass
+        else:
+            # Generate new ID
+            request_id = uuid.uuid4().hex[:8]
+        
         request.state.request_id = request_id
         
         response = await call_next(request)
@@ -205,6 +306,12 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     # MIDDLEWARE (order matters - first added = outermost)
     # Request ID tracking (outermost - runs first)
     app.add_middleware(RequestIDMiddleware)
+    
+    # Request size limit (before processing)
+    app.add_middleware(RequestSizeLimitMiddleware)
+    
+    # CSRF protection (before CORS, after size limit)
+    app.add_middleware(CSRFProtectionMiddleware)
     
     # Security headers
     app.add_middleware(SecurityHeadersMiddleware)

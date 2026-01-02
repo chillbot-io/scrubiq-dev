@@ -179,7 +179,7 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
             # Add to token_map so _find_matching_token can find partial matches
             token_map[(norm_value, entity_type)] = token
             token_to_value[token] = value
-            logger.debug(f"Pre-loaded token {token} for '{value}' from store")
+            logger.debug(f"Pre-loaded token {token} from store")
     except Exception as e:
         logger.warning(f"Failed to pre-load NAME tokens from store: {e}")
     
@@ -196,7 +196,7 @@ def _assign_tokens_in_text_order(spans: List[Span], store: TokenStore) -> Dict[T
         
         if existing_token:
             token_map[lookup_key] = existing_token
-            logger.debug(f"Reusing token {existing_token} for '{lookup_value}'")
+            logger.debug(f"Reusing token {existing_token} for {entity_type}")
             continue
         
         # Get or create new token (store handles persistence and deduplication)

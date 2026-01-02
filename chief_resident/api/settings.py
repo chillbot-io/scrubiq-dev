@@ -83,6 +83,9 @@ async def get_settings(cr=Depends(get_chief_resident)) -> SettingsResponse:
     Returns all configurable settings including detection thresholds,
     entity type filters, allowlist, and LLM configuration.
     """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
     config = cr.config
     
     return SettingsResponse(
@@ -110,6 +113,9 @@ async def update_settings(
     Only provided fields are updated. Returns the full updated configuration.
     Some settings may require restart to take effect.
     """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
     config = cr.config
     
     # Update only provided fields
@@ -245,6 +251,9 @@ async def get_allowlist(cr=Depends(get_chief_resident)) -> List[str]:
     
     Allowlisted values are not redacted even if detected as PHI.
     """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
     return sorted(getattr(cr.config, 'allowlist', []))
 
 
@@ -261,6 +270,9 @@ async def update_allowlist(
     - remove: Remove values from allowlist
     - set: Replace entire allowlist with provided values
     """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
     current = set(getattr(cr.config, 'allowlist', []))
     
     if request.action == "add":
@@ -292,6 +304,9 @@ async def get_thresholds(cr=Depends(get_chief_resident)) -> Dict[str, Any]:
     
     Returns global threshold and any per-type overrides.
     """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
     config = cr.config
     
     return {
@@ -314,6 +329,9 @@ async def update_thresholds(
     - review: Review queue threshold (0.0-1.0)
     - per_type: Dict of entity_type -> threshold overrides
     """
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
     config = cr.config
     
     if "global" in request:

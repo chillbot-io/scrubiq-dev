@@ -5,6 +5,8 @@ Validates file types, sizes, and extensions before processing.
 """
 
 import logging
+import os
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -14,6 +16,49 @@ logger = logging.getLogger(__name__)
 class FileValidationError(Exception):
     """Raised when file validation fails."""
     pass
+
+
+def sanitize_filename(filename: str) -> str:
+    """
+    Sanitize uploaded filename to prevent injection attacks.
+    
+    Removes:
+    - Path components (prevents directory traversal)
+    - Null bytes and control characters
+    - Characters dangerous for HTML/logs (<, >, quotes)
+    - Shell metacharacters
+    
+    Args:
+        filename: Original filename from upload
+        
+    Returns:
+        Sanitized filename safe for storage and display
+    """
+    if not filename:
+        return "unknown"
+    
+    # Remove path components (handles both Unix and Windows paths)
+    filename = os.path.basename(filename)
+    
+    # Remove null bytes and control characters (0x00-0x1f)
+    # Also remove: < > : " / \ | ? * (dangerous for various systems)
+    filename = re.sub(r'[\x00-\x1f<>:"/\\|?*\'`$;!&()]', '_', filename)
+    
+    # Collapse multiple underscores/dots
+    filename = re.sub(r'_+', '_', filename)
+    filename = re.sub(r'\.+', '.', filename)
+    
+    # Remove leading/trailing underscores and dots
+    filename = filename.strip('_. ')
+    
+    # Limit length (255 is common filesystem limit, use 200 for safety)
+    if len(filename) > 200:
+        # Preserve extension
+        name, ext = os.path.splitext(filename)
+        max_name_len = 200 - len(ext)
+        filename = name[:max_name_len] + ext
+    
+    return filename or "unknown"
 
 
 # Allowed file types with constraints

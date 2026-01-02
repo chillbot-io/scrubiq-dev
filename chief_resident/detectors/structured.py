@@ -932,7 +932,7 @@ def extract_value(text: str, label: DetectedLabel, next_label: Optional[Detected
     
     # Reject prose-like values (sentences, not field values)
     if looks_like_prose(value):
-        logger.debug(f"Rejected prose-like value for {label.phi_type}: '{value[:50]}...'")
+        logger.debug(f"Rejected prose-like value for {label.phi_type} ({len(value)} chars)")
         return None
     
     # Calculate exact positions in original text

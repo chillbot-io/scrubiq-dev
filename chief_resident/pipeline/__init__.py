@@ -2,6 +2,7 @@
 
 __all__ = [
     "normalize_text",
+    "normalize_ocr_numerics",
     "merge_spans",
     "resolve_coreferences",
     "apply_safe_harbor",
@@ -15,6 +16,9 @@ def __getattr__(name):
     if name == "normalize_text":
         from .normalizer import normalize_text
         return normalize_text
+    elif name == "normalize_ocr_numerics":
+        from .normalizer import normalize_ocr_numerics
+        return normalize_ocr_numerics
     elif name == "merge_spans":
         from .merger import merge_spans
         return merge_spans

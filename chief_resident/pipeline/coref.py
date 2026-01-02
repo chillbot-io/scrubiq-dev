@@ -108,7 +108,7 @@ def _get_onnx_session():
         try:
             if ort.get_device() == 'GPU':
                 providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
-        except:
+        except (RuntimeError, AttributeError):
             pass
         
         _ONNX_SESSION = ort.InferenceSession(str(ONNX_PATH), providers=providers)
