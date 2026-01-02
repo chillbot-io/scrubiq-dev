@@ -154,14 +154,14 @@ class Span:
     token: Optional[str] = None  # The assigned token e.g. [NAME_1] - set during tokenization
 
     def __post_init__(self):
-        # L3 FIX: Enhanced validation
+        # Enhanced validation
         if self.start < 0:
             raise ValueError(f"Invalid span: start={self.start} cannot be negative")
         if self.start >= self.end:
             raise ValueError(f"Invalid span: start={self.start} >= end={self.end}")
         if not 0.0 <= self.confidence <= 1.0:
             raise ValueError(f"Invalid confidence: {self.confidence}")
-        # L3 FIX: Validate text length matches span
+        # Validate text length matches span
         expected_len = self.end - self.start
         if len(self.text) != expected_len:
             raise ValueError(
@@ -236,7 +236,7 @@ class ReviewItem:
     reason: ReviewReason
     context: str  # Redacted context
     suggested_action: str
-    # M2 FIX: Removed 'span' field which contained original PHI
+    # Removed 'span' field which contained original PHI
     created_at: datetime = field(default_factory=datetime.now)
     decision: Optional[str] = None
     decided_at: Optional[datetime] = None

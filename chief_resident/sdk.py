@@ -32,12 +32,7 @@ from typing import Optional, List, Dict, Any, Union, Set
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
-
-
-# =============================================================================
 # RESULT TYPES - Rich, Inspectable Returns
-# =============================================================================
-
 @dataclass
 class RedactionResult:
     """
@@ -177,9 +172,7 @@ class ChatResult:
         }
 
 
-# =============================================================================
 # CONFIGURATION
-# =============================================================================
 
 def _env_bool(key: str, default: bool = False) -> bool:
     """Get boolean from environment variable."""
@@ -269,12 +262,7 @@ class RedactorConfig:
             entity_types=_env_list("CHIEF_RESIDENT_ENTITY_TYPES"),
             exclude_types=_env_list("CHIEF_RESIDENT_EXCLUDE_TYPES"),
         )
-
-
-# =============================================================================
 # REDACTOR - The Core SDK Class
-# =============================================================================
-
 class Redactor:
     """
     Privacy infrastructure that just works.
@@ -774,11 +762,7 @@ class Redactor:
                 spans=[],
                 error=str(e),
             )
-    
-    # =========================================================================
     # ASYNC METHODS
-    # =========================================================================
-    
     async def aredact(
         self,
         text: str,
@@ -832,11 +816,7 @@ class Redactor:
                 thread_name_prefix="chief-resident-",
             )
         return self._executor
-    
-    # =========================================================================
     # UTILITIES
-    # =========================================================================
-    
     def clear_tokens(self) -> None:
         """Clear all stored tokens. Use between unrelated documents."""
         self._tokens.clear()
@@ -866,12 +846,7 @@ class Redactor:
     def close(self) -> None:
         """Explicitly close and cleanup resources."""
         self.__exit__()
-
-
-# =============================================================================
 # MODULE-LEVEL CONVENIENCE FUNCTIONS
-# =============================================================================
-
 # Default instance (lazy-loaded)
 _default_redactor: Optional[Redactor] = None
 
@@ -997,12 +972,7 @@ def chat(
         provider=provider,
         api_key=api_key,
     )
-
-
-# =============================================================================
 # TYPE EXPORTS (for type hints)
-# =============================================================================
-
 # Re-export Span for type hints
 from .types import Span
 

@@ -173,7 +173,7 @@ class Database:
         """Create a new database connection."""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # C1 FIX: Use SQLCipher if available and key provided
+        # Use SQLCipher if available and key provided
         if _SQLCIPHER_AVAILABLE and self._encryption_key:
             import sqlcipher3
             conn = sqlcipher3.connect(

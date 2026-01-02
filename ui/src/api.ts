@@ -200,6 +200,7 @@ export async function chat(
 // Streaming chat events
 export interface StreamRedactionEvent {
   type: 'redaction';
+  user_original: string;  // Original text before redaction (for privacy mode OFF)
   user_redacted: string;
   user_normalized: string;
   spans: SpanInfo[];
@@ -369,11 +370,7 @@ export interface GreetingResponse {
 export async function getGreeting(): Promise<GreetingResponse> {
   return request('/greeting');
 }
-
-// =============================================================================
-// FILE UPLOAD
-// =============================================================================
-
+// File Upload
 export interface UploadResponse {
   job_id: string;
   filename: string;
@@ -460,11 +457,7 @@ export async function listUploads(conversationId?: string): Promise<UploadStatus
   const query = conversationId ? `?conversation_id=${conversationId}` : '';
   return request(`/uploads${query}`);
 }
-
-// =============================================================================
-// SETTINGS
-// =============================================================================
-
+// Settings
 export interface SettingsResponse {
   confidence_threshold: number;
   safe_harbor: boolean;

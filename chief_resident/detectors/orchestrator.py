@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 # ONNX models are fast, but keep high for PyTorch fallback
 DETECTOR_TIMEOUT = 120.0
 
-# L12 FIX: Module-level thread pool for reuse
+# Module-level thread pool for reuse
 # Created lazily on first use, shared across all DetectorOrchestrator instances
 _SHARED_EXECUTOR: Optional[ThreadPoolExecutor] = None
 _MAX_WORKERS = 8  # Cap workers regardless of detector count
@@ -249,7 +249,7 @@ class DetectorOrchestrator:
                 spans = future.result(timeout=timeout)
                 all_spans.extend(spans)
             except TimeoutError:
-                # P2 FIX: Cancel the future (best effort - thread may still run)
+                # Cancel the future (best effort - thread may still run)
                 # Python threads can't be forcibly killed, but we can:
                 # 1. Cancel if not yet started
                 # 2. Log the timeout for monitoring

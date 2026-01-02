@@ -13,9 +13,7 @@ from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
 # DEVICE DETECTION
-# =============================================================================
 
 def get_device(device_config: str = "auto", cuda_device_id: int = 0) -> int:
     """

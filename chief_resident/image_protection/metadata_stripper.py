@@ -42,9 +42,7 @@ from typing import Dict, List, Optional, Set, Tuple, Union
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
 # DATA TYPES
-# =============================================================================
 
 class FileType(Enum):
     """Detected file types."""
@@ -117,9 +115,7 @@ class MetadataStrippingResult:
         }
 
 
-# =============================================================================
 # SENSITIVE FIELD DEFINITIONS
-# =============================================================================
 
 # EXIF tags that are sensitive (PHI risk)
 SENSITIVE_EXIF_TAGS = {
@@ -156,9 +152,7 @@ SENSITIVE_OFFICE_FIELDS = {
 }
 
 
-# =============================================================================
 # FILE TYPE DETECTION
-# =============================================================================
 
 def detect_file_type(data: bytes) -> FileType:
     """
@@ -221,9 +215,7 @@ def detect_file_type(data: bytes) -> FileType:
     return FileType.UNKNOWN
 
 
-# =============================================================================
 # METADATA STRIPPER
-# =============================================================================
 
 class MetadataStripper:
     """
@@ -341,11 +333,7 @@ class MetadataStripper:
             )
         
         return stripped, result
-    
-    # =========================================================================
     # JPEG HANDLING
-    # =========================================================================
-    
     def _strip_jpeg(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """
         Strip metadata from JPEG by removing APP markers.
@@ -496,11 +484,7 @@ class MetadataStripper:
             pos += 2 + length
         
         return output.getvalue(), fields
-    
-    # =========================================================================
     # PNG HANDLING
-    # =========================================================================
-    
     def _strip_png(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """
         Strip metadata from PNG by removing ancillary chunks.
@@ -556,11 +540,7 @@ class MetadataStripper:
             pos = chunk_end
         
         return output.getvalue(), fields
-    
-    # =========================================================================
     # TIFF HANDLING
-    # =========================================================================
-    
     def _strip_tiff(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """
         Strip metadata from TIFF.
@@ -594,11 +574,7 @@ class MetadataStripper:
         except Exception as e:
             logger.warning(f"TIFF stripping failed: {e}, returning original")
             return data, fields
-    
-    # =========================================================================
     # WEBP HANDLING
-    # =========================================================================
-    
     def _strip_webp(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """Strip metadata from WebP."""
         fields = []
@@ -632,11 +608,7 @@ class MetadataStripper:
         except Exception as e:
             logger.warning(f"WebP stripping failed: {e}, returning original")
             return data, fields
-    
-    # =========================================================================
     # GIF HANDLING
-    # =========================================================================
-    
     def _strip_gif(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """Strip metadata from GIF (comments and application extensions)."""
         fields = []
@@ -661,11 +633,7 @@ class MetadataStripper:
         except Exception as e:
             logger.warning(f"GIF stripping failed: {e}, returning original")
             return data, fields
-    
-    # =========================================================================
     # BMP HANDLING
-    # =========================================================================
-    
     def _strip_bmp(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """Strip metadata from BMP (minimal metadata, but re-encode anyway)."""
         fields = []
@@ -683,11 +651,7 @@ class MetadataStripper:
         except Exception as e:
             logger.warning(f"BMP stripping failed: {e}, returning original")
             return data, fields
-    
-    # =========================================================================
     # PDF HANDLING
-    # =========================================================================
-    
     def _strip_pdf(self, data: bytes) -> Tuple[bytes, List[MetadataField]]:
         """
         Strip metadata from PDF.
@@ -762,11 +726,7 @@ class MetadataStripper:
         # This is complex to do correctly without a proper PDF library
         # For now, just warn and return original
         return data, [MetadataField("PDF", "Warning", False)]
-    
-    # =========================================================================
     # OFFICE DOCUMENT HANDLING
-    # =========================================================================
-    
     def _strip_office(
         self,
         data: bytes,
@@ -875,12 +835,7 @@ class MetadataStripper:
         except Exception as e:
             logger.warning(f"Failed to clean {filename}: {e}")
             return content, fields
-
-
-# =============================================================================
 # HIGH-LEVEL API
-# =============================================================================
-
 class FileProtector:
     """
     High-level API for complete file protection.

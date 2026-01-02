@@ -213,7 +213,7 @@ class TokenStore:
         else:
             return None
 
-        # L5 FIX: Log decryption failures
+        # Log decryption failures
         try:
             return self._keys.decrypt(encrypted).decode("utf-8")
         except CryptoError as e:

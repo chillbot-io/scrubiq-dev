@@ -125,7 +125,7 @@ class Config:
     # Security
     # Note: encryption_enabled reserved for future optional unencrypted mode
     encryption_enabled: bool = True
-    # H2 FIX: Renamed for clarity - these are Scrypt-specific parameters
+    # Renamed for clarity - these are Scrypt-specific parameters
     scrypt_memory_mb: int = 16  # Memory cost for Scrypt KDF (16MB = ~1s unlock)
     # PBKDF2 uses fixed 600K iterations per OWASP 2023 - not configurable
     # pin_min_length increased to 6 per H1 FIX

@@ -45,9 +45,7 @@ PRONOUNS = frozenset([
     "his", "hers", "their", "theirs",
 ])
 
-# =============================================================================
 # ONNX FASTCOREF INTEGRATION
-# =============================================================================
 
 _ONNX_SESSION = None
 _TOKENIZER = None
@@ -56,10 +54,20 @@ _ONNX_AVAILABLE = None
 
 # Model paths
 MODEL_DIR = Path.home() / ".chief_resident" / "models"
-ONNX_PATH = MODEL_DIR / "fastcoref.onnx"
-TOKENIZER_JSON_PATH = MODEL_DIR / "fastcoref.tokenizer.json"  # Standalone (preferred)
+TOKENIZER_JSON_PATH = MODEL_DIR / "fastcoref.tokenizer"  # Standalone (preferred)
 TOKENIZER_DIR_PATH = MODEL_DIR / "fastcoref_tokenizer"  # HuggingFace fallback
 CONFIG_PATH = MODEL_DIR / "fastcoref.config.json"
+
+
+def _get_onnx_path() -> Optional[Path]:
+    """Get ONNX model path, preferring int8 quantized version."""
+    int8_path = MODEL_DIR / "fastcoref_int8.onnx"
+    if int8_path.exists():
+        return int8_path
+    full_path = MODEL_DIR / "fastcoref.onnx"
+    if full_path.exists():
+        return full_path
+    return None
 
 
 def _check_onnx_available() -> bool:
@@ -68,9 +76,10 @@ def _check_onnx_available() -> bool:
     if _ONNX_AVAILABLE is not None:
         return _ONNX_AVAILABLE
     
-    if not ONNX_PATH.exists():
+    onnx_path = _get_onnx_path()
+    if onnx_path is None:
         logger.warning(
-            f"FastCoref ONNX model not found at {ONNX_PATH} - using rule-based fallback"
+            f"FastCoref ONNX model not found in {MODEL_DIR} - using rule-based fallback"
         )
         _ONNX_AVAILABLE = False
         return False
@@ -113,8 +122,9 @@ def _get_onnx_session():
         except:
             pass
         
-        _ONNX_SESSION = ort.InferenceSession(str(ONNX_PATH), providers=providers)
-        logger.info(f"FastCoref ONNX loaded with providers: {_ONNX_SESSION.get_providers()}")
+        onnx_path = _get_onnx_path()
+        _ONNX_SESSION = ort.InferenceSession(str(onnx_path), providers=providers)
+        logger.info(f"FastCoref ONNX loaded from {onnx_path.name} with providers: {_ONNX_SESSION.get_providers()}")
     
     return _ONNX_SESSION
 
@@ -470,12 +480,7 @@ def _resolve_with_onnx(
     result = list(spans) + new_spans
     result.sort(key=lambda s: s.start)
     return result
-
-
-# =============================================================================
 # RULE-BASED FALLBACK
-# =============================================================================
-
 # Gender heuristics for rule-based matching
 MALE_PRONOUNS = frozenset(["he", "him", "his"])
 FEMALE_PRONOUNS = frozenset(["she", "her", "hers"])
@@ -641,9 +646,7 @@ def _resolve_with_rules(
     return result
 
 
-# =============================================================================
 # PARTIAL NAME LINKING
-# =============================================================================
 
 def _normalize_name_for_matching(text: str) -> str:
     """Normalize name for word-based matching."""
@@ -790,9 +793,7 @@ def _link_partial_names(spans: List[Span], min_confidence: float = 0.70) -> List
     return result
 
 
-# =============================================================================
 # PUBLIC API
-# =============================================================================
 
 def resolve_coreferences(
     text: str,

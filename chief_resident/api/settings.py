@@ -16,9 +16,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 
-# =============================================================================
 # SCHEMAS
-# =============================================================================
 
 class SettingsResponse(BaseModel):
     """Current configuration settings."""
@@ -76,9 +74,7 @@ class AllowlistUpdateRequest(BaseModel):
     values: List[str]
 
 
-# =============================================================================
 # ROUTES
-# =============================================================================
 
 @router.get("", response_model=SettingsResponse)
 async def get_settings(cr=Depends(get_chief_resident)) -> SettingsResponse:

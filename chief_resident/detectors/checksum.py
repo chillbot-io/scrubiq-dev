@@ -7,9 +7,7 @@ from ..types import Span, Tier
 from .base import BaseDetector
 
 
-# ============================================================================
 # VALIDATORS
-# ============================================================================
 
 def luhn_check(num: str) -> bool:
     """Luhn algorithm for credit card / NPI validation."""
@@ -245,9 +243,7 @@ def validate_aba_routing(aba: str) -> Tuple[bool, float]:
     return True, 0.99
 
 
-# ============================================================================
 # PATTERNS
-# ============================================================================
 
 CHECKSUM_PATTERNS = [
     # SSN - formatted versions only at Tier 3
@@ -279,9 +275,7 @@ CHECKSUM_PATTERNS = [
 ]
 
 
-# ============================================================================
 # DETECTOR
-# ============================================================================
 
 class ChecksumDetector(BaseDetector):
     """

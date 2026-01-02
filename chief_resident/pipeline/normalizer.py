@@ -150,7 +150,7 @@ def normalize_text(
     Returns:
         Normalized text
     """
-    # E1 FIX: Explicit None handling
+    # Explicit None handling
     if text is None:
         return ""
     
@@ -162,7 +162,7 @@ def normalize_text(
     # - e.g., ﬁ → fi, ² → 2, ℃ → °C
     text = unicodedata.normalize('NFKC', text)
 
-    # E3 FIX: Strip control chars including RTL overrides (security-critical)
+    # Strip control chars including RTL overrides (security-critical)
     # Do this BEFORE other processing to prevent evasion
     if strip_bidi:
         text = strip_control_chars(text)

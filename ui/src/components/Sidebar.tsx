@@ -13,7 +13,6 @@ interface SidebarProps {
   onSelectConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
   currentConversationId: string | null;
-  redactionCount: number;
   currentPage: 'chat' | 'settings';
   onNavigate: (page: 'chat' | 'settings') => void;
 }
@@ -25,7 +24,6 @@ export default function Sidebar({
   onSelectConversation,
   onDeleteConversation,
   currentConversationId,
-  redactionCount,
   currentPage,
   onNavigate,
 }: SidebarProps) {
@@ -56,7 +54,6 @@ export default function Sidebar({
     }
   }
 
-  // Group conversations by date
   function groupByDate(convos: Conversation[]) {
     const today = new Date();
     const yesterday = new Date(today);
@@ -114,7 +111,6 @@ export default function Sidebar({
 
   return (
     <div className="w-64 border-r border-zinc-800 bg-zinc-900/30 flex flex-col">
-      {/* Header */}
       <div className="p-3 flex items-center justify-between">
         <Button
           variant="ghost"
@@ -137,7 +133,6 @@ export default function Sidebar({
 
       <Separator className="bg-zinc-800" />
 
-      {/* Chat list */}
       <ScrollArea className="flex-1 px-2">
         <div className="py-2">
           {groups.map((group) => (
@@ -177,7 +172,6 @@ export default function Sidebar({
         </div>
       </ScrollArea>
 
-      {/* Footer nav */}
       <Separator className="bg-zinc-800" />
       <div className="p-2">
         <Button

@@ -159,11 +159,7 @@ class ConversationStore:
             UPDATE conversations SET updated_at = ? WHERE id = ?
         """, (now, conv_id))
         self._db.conn.commit()
-
-    # =========================================================================
     # Messages
-    # =========================================================================
-
     def add_message(
         self,
         conv_id: str,

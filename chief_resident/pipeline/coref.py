@@ -45,9 +45,7 @@ PRONOUNS = frozenset([
     "his", "hers", "their", "theirs",
 ])
 
-# =============================================================================
 # ONNX FASTCOREF INTEGRATION
-# =============================================================================
 
 _ONNX_SESSION = None
 _TOKENIZER = None
@@ -470,12 +468,7 @@ def _resolve_with_onnx(
     result = list(spans) + new_spans
     result.sort(key=lambda s: s.start)
     return result
-
-
-# =============================================================================
 # RULE-BASED FALLBACK
-# =============================================================================
-
 # Gender heuristics for rule-based matching
 MALE_PRONOUNS = frozenset(["he", "him", "his"])
 FEMALE_PRONOUNS = frozenset(["she", "her", "hers"])
@@ -641,9 +634,7 @@ def _resolve_with_rules(
     return result
 
 
-# =============================================================================
 # PARTIAL NAME LINKING
-# =============================================================================
 
 def _normalize_name_for_matching(text: str) -> str:
     """Normalize name for word-based matching."""
@@ -790,9 +781,7 @@ def _link_partial_names(spans: List[Span], min_confidence: float = 0.70) -> List
     return result
 
 
-# =============================================================================
 # PUBLIC API
-# =============================================================================
 
 def resolve_coreferences(
     text: str,

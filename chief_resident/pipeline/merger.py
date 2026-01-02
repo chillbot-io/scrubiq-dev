@@ -6,9 +6,7 @@ from typing import List, Dict, Set
 from ..types import Span
 
 
-# =============================================================================
 # TYPE COMPATIBILITY
-# =============================================================================
 
 # Groups of entity types that are semantically equivalent for dedup purposes
 COMPATIBLE_TYPE_GROUPS: List[Set[str]] = [
@@ -36,9 +34,7 @@ def types_compatible(t1: str, t2: str) -> bool:
     return False
 
 
-# =============================================================================
 # SPAN CLEANUP
-# =============================================================================
 
 # Email pattern for reclassification
 _EMAIL_PATTERN = re.compile(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
@@ -105,9 +101,7 @@ def trim_trailing_punctuation(spans: List[Span], text: str) -> List[Span]:
     return result
 
 
-# =============================================================================
 # CONTAINMENT DEDUPLICATION
-# =============================================================================
 
 def remove_contained_spans(spans: List[Span]) -> List[Span]:
     """
@@ -175,9 +169,7 @@ def filter_short_names(spans: List[Span]) -> List[Span]:
     return result
 
 
-# =============================================================================
 # ADDRESS MERGING
-# =============================================================================
 
 def merge_adjacent_addresses(spans: List[Span], text: str) -> List[Span]:
     """

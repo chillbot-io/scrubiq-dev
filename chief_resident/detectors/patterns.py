@@ -51,9 +51,7 @@ from ..types import Span, Tier
 from .base import BaseDetector
 
 
-# ============================================================================
 # FALSE POSITIVE FILTERS
-# ============================================================================
 
 # Common words/phrases that get incorrectly matched as names
 # These are document headers, labels, medical terms that match NAME patterns
@@ -184,9 +182,7 @@ def _is_false_positive_name(value: str) -> bool:
     return False
 
 
-# ============================================================================
 # PATTERN DEFINITIONS
-# ============================================================================
 
 # Each pattern is (regex, entity_type, confidence, group_index)
 # group_index is which capture group contains the value (default 0 = whole match)
@@ -316,9 +312,7 @@ add_pattern(r'(?:Bed)[:\s#]+(\d{1,2}[A-Z]?)', 'ROOM', 0.85, 1, re.I)
 add_pattern(r'(?:Room|Rm)[:\s#]+(\d{1,4}[A-Z]?)\s*,?\s*(?:Bed)[:\s#]*(\d{1,2}[A-Z]?)', 'ROOM', 0.90, 0, re.I)
 
 
-# ============================================================================
 # NAME PATTERNS
-# ============================================================================
 
 # === Name Components ===
 # Name part: MUST start with capital letter (proper noun)
@@ -467,9 +461,7 @@ add_pattern(rf'\b(?:patient\'?s?|his|her|their)[ \t]+(?:husband|wife|spouse|part
 add_pattern(rf'\b(?:mother|father|spouse|partner|guardian)(?:\'s[ \t]+name)?[ \t]+(?:is|was)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.80, 1, re.I)
 
 
-# ============================================================================
 # MEDICAL IDENTIFIERS
-# ============================================================================
 
 # === Medical Record Numbers ===
 add_pattern(r'(?:MRN|Medical\s+Record)[:\s#]+([A-Z]*-?\d{6,12}[A-Z]*)', 'MRN', 0.95, 1, re.I)
@@ -516,9 +508,7 @@ add_pattern(rf'(?:{_PAYER_PREFIXES})[- ]?([A-Z]*\d[A-Z0-9]{{5,14}})', 'HEALTH_PL
 add_pattern(rf'((?:{_PAYER_PREFIXES})[- ]?[A-Z]*\d[A-Z0-9]{{5,14}})', 'HEALTH_PLAN_ID', 0.88, 0, re.I)
 
 
-# ============================================================================
 # ADDRESS PATTERNS
-# ============================================================================
 
 # === Street Suffixes (shared) ===
 _STREET_SUFFIXES = (
@@ -641,20 +631,13 @@ add_pattern(rf'(?:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+
 add_pattern(r'(?:ZIP|Postal|Zip\s*Code)[:\s]+(\d{5}(?:-\d{4})?)', 'ZIP', 0.95, 1, re.I)
 
 
-# ============================================================================
 # FACILITY PATTERNS
-# ============================================================================
 
 _FACILITY_PREFIX = r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}"  # 1-4 capitalized words
 add_pattern(rf'({_FACILITY_PREFIX}\s+(?:Hospital|Medical\s+Center|Health\s+Center|Clinic|Health\s+System|Healthcare|Specialty\s+Clinic|Regional\s+Medical))\b', 'FACILITY', 0.85, 1)
 add_pattern(rf'({_FACILITY_PREFIX}\s+(?:Memorial|General|Community|University|Regional|Veterans|Children\'s)\s+Hospital)\b', 'FACILITY', 0.88, 1)
 add_pattern(rf'({_FACILITY_PREFIX}\s+(?:Group|LLC|Ltd|Inc|Associates|Partners)\s+Hospital)\b', 'FACILITY', 0.85, 1)
-
-
-# ============================================================================
 # NETWORK/DEVICE IDENTIFIERS
-# ============================================================================
-
 # === IP Address ===
 add_pattern(r'\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b', 'IP_ADDRESS', 0.85)
 # IPv6 - full or compressed format
@@ -686,12 +669,7 @@ add_pattern(r'(?:DICOM|Study|Series|Image)\s+(?:UID|ID)[:\s]+([0-9.]{10,64})', '
 
 # === Username ===
 add_pattern(r'(?:username|user|login|userid)[:\s]+([A-Za-z0-9_.-]{3,30})', 'USERNAME', 0.85, 1, re.I)
-
-
-# ============================================================================
 # LICENSE/CREDENTIAL/GOVERNMENT IDs
-# ============================================================================
-
 # === Driver's License - Labeled ===
 add_pattern(r'(?:Driver\'?s?\s*License|DL|DLN)[:\s#]+([A-Z0-9]{5,15})', 'DRIVER_LICENSE', 0.88, 1, re.I)
 
@@ -724,29 +702,17 @@ add_pattern(r'(?:Medical\s+License|License\s+#)[:\s]+([A-Z0-9]{5,15})', 'MEDICAL
 # === Military IDs ===
 # EDIPI (Electronic Data Interchange Personal Identifier) - 10 digits
 add_pattern(r'(?:EDIPI|DoD\s*ID|Military\s*ID)[:\s#]+(\d{10})\b', 'MILITARY_ID', 0.92, 1, re.I)
-
-
-# ============================================================================
 # FAX NUMBERS (explicit patterns - often caught by PHONE but good to be specific)
-# ============================================================================
-
 add_pattern(r'(?:fax|facsimile)[:\s]+([()\d\s+.-]{10,20})', 'FAX', 0.92, 1, re.I)
 add_pattern(r'(?:f|fax)[:\s]*\((\d{3})\)\s*(\d{3})[-.]?(\d{4})', 'FAX', 0.90)
 add_pattern(r'(?:f|fax)[:\s]*(\d{3})[-.](\d{3})[-.](\d{4})', 'FAX', 0.88)
-
-
-# ============================================================================
 # PRESCRIPTION / RX NUMBERS
-# ============================================================================
-
 add_pattern(r'(?:Rx|Rx\s*#|Prescription|Script)[:\s#]+(\d{6,12})', 'RX_NUMBER', 0.88, 1, re.I)
 add_pattern(r'(?:Rx|Prescription)\s+(?:Number|No|#)[:\s]+([A-Z0-9]{6,15})', 'RX_NUMBER', 0.90, 1, re.I)
 add_pattern(r'(?:Refill|Fill)\s+#[:\s]*(\d{1,3})\s+of\s+(\d{1,3})', 'RX_NUMBER', 0.75, 0, re.I)  # "Refill #2 of 5"
 
 
-# ============================================================================
 # FINANCIAL IDENTIFIERS
-# ============================================================================
 
 # === SSN (labeled) - higher confidence than unlabeled ===
 add_pattern(r'(?:SSN|Social\s*Security(?:\s*(?:Number|No|#))?)[:\s#]+(\d{3}[-\s]?\d{2}[-\s]?\d{4})', 'SSN', 0.96, 1, re.I)
@@ -784,12 +750,7 @@ add_pattern(r'\b(\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4})\b', 'CREDIT_CARD', 0.88, 1
 add_pattern(r'\b(\d{4}[\s-]\d{6}[\s-]\d{5})\b', 'CREDIT_CARD', 0.88, 1)  # Amex format
 # Last 4 of card
 add_pattern(r'(?:ending\s+in|last\s+4|xxxx)[:\s]*(\d{4})\b', 'CREDIT_CARD_PARTIAL', 0.82, 1, re.I)
-
-
-# ============================================================================
 # VEHICLE IDENTIFIERS (HIPAA Required)
-# ============================================================================
-
 # === VIN (Vehicle Identification Number) ===
 # 17 characters: A-Z (except I, O, Q) and 0-9
 # Position 9 is check digit, position 10 is model year
@@ -802,9 +763,7 @@ add_pattern(r'\b([A-HJ-NPR-Z0-9]{17})\b', 'VIN', 0.75, 1)
 add_pattern(r'(?:License\s*Plate|Plate\s*(?:Number|No|#)|Tag)[:\s#]+([A-Z0-9]{2,8})', 'LICENSE_PLATE', 0.88, 1, re.I)
 
 
-# ============================================================================
 # VALIDATORS
-# ============================================================================
 
 def _validate_ip(ip: str) -> bool:
     """Validate IP address octets are 0-255."""
@@ -930,9 +889,7 @@ def _validate_ssn_context(text: str, start: int, confidence: float) -> bool:
     return True
 
 
-# ============================================================================
 # DETECTOR
-# ============================================================================
 
 class PatternDetector(BaseDetector):
     """

@@ -17,9 +17,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-# ============================================================================
 # SCHEMAS
-# ============================================================================
 
 class UnlockRequest(BaseModel):
     pin: str = Field(..., min_length=4, max_length=128)
@@ -33,7 +31,7 @@ class UnlockResponse(BaseModel):
 class StatusResponse(BaseModel):
     initialized: bool
     unlocked: bool
-    # M4 FIX: session_id removed - exposes internal identifier unnecessarily
+    # session_id removed - exposes internal identifier unnecessarily
     timeout_remaining: Optional[int]
     tokens_count: int
     review_pending: int
@@ -80,7 +78,7 @@ class ReviewInfo(BaseModel):
 
 class RedactResponse(BaseModel):
     redacted_text: str
-    # FIX: Include normalized input so frontend can correctly slice span positions
+    # Include normalized input so frontend can correctly slice span positions
     # Span positions are relative to normalized text, not original input
     normalized_input: str
     spans: List[SpanInfo]
@@ -118,7 +116,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     user_redacted: str
-    # FIX: Include normalized input for proper span alignment in UI
+    # Include normalized input for proper span alignment in UI
     user_normalized: str
     assistant_redacted: str
     assistant_restored: str
@@ -183,9 +181,7 @@ class AuditVerifyResponse(BaseModel):
     error: Optional[str] = None
 
 
-# ============================================================================
 # AUTH ROUTES
-# ============================================================================
 
 # Import rate limiter if available
 try:
@@ -234,7 +230,7 @@ def lock(cr: ChiefResident = Depends(get_chief_resident)):
 @router.get("/status", response_model=StatusResponse)
 def status(cr: ChiefResident = Depends(get_chief_resident)):
     """Get session status."""
-    # M4 FIX: session_id removed from response
+    # session_id removed from response
     return StatusResponse(
         initialized=cr.has_keys_stored,
         unlocked=cr.is_unlocked,
@@ -260,9 +256,7 @@ def list_providers(cr: ChiefResident = Depends(get_chief_resident)):
     }
 
 
-# ============================================================================
 # CORE ROUTES
-# ============================================================================
 
 @router.post("/redact", response_model=RedactResponse)
 def redact(req: RedactRequest, cr: ChiefResident = Depends(get_chief_resident)):
@@ -278,7 +272,7 @@ def redact(req: RedactRequest, cr: ChiefResident = Depends(get_chief_resident)):
 
     return RedactResponse(
         redacted_text=result.redacted,
-        # FIX: Include normalized input for proper span alignment
+        # Include normalized input for proper span alignment
         normalized_input=result.normalized_input,
         spans=[SpanInfo(
             start=s.start,
@@ -356,7 +350,7 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident)):
 
     return ChatResponse(
         user_redacted=result.redacted_request,
-        # FIX: Include normalized input for proper span alignment in UI
+        # Include normalized input for proper span alignment in UI
         user_normalized=result.normalized_input,
         assistant_redacted=result.response_text,
         assistant_restored=result.restored_response,
@@ -465,6 +459,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
         
         redaction_event = {
             "type": "redaction",
+            "user_original": message,  # Original text before redaction (for privacy mode OFF)
             "user_redacted": redaction.redacted,
             "user_normalized": redaction.normalized_input,
             "spans": all_spans,
@@ -503,8 +498,9 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             token_event = {"type": "token", "text": chunk}
             yield f"data: {json.dumps(token_event)}\n\n"
         
-        # Restore the full response
-        restored = cr.restore(full_response)
+        # Restore the full response (use RESEARCH mode to actually replace tokens)
+        from ..types import PrivacyMode
+        restored = cr.restore(full_response, PrivacyMode.RESEARCH)
         
         # Build spans for tokens in assistant response
         # Scan for [TOKEN_N] patterns and create span objects
@@ -583,9 +579,7 @@ def delete_token(token: str, cr: ChiefResident = Depends(get_chief_resident)):
     return {"success": True}
 
 
-# ============================================================================
 # HUMAN REVIEW ROUTES
-# ============================================================================
 
 class ReviewItem(BaseModel):
     id: str
@@ -654,9 +648,7 @@ def verify_audits(cr: ChiefResident = Depends(get_chief_resident)):
     return AuditVerifyResponse(valid=valid, error=error)
 
 
-# ============================================================================
 # FILE UPLOAD ROUTES
-# ============================================================================
 
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
@@ -841,9 +833,7 @@ def health_detailed(cr: ChiefResident = Depends(get_chief_resident)):
     }
 
 
-# =============================================================================
 # CONVERSATION ROUTES
-# =============================================================================
 
 class ConversationCreate(BaseModel):
     title: Optional[str] = None
@@ -1075,9 +1065,7 @@ def delete_message(
     return {"success": True}
 
 
-# =============================================================================
 # GREETING
-# =============================================================================
 
 class GreetingResponse(BaseModel):
     greeting: str

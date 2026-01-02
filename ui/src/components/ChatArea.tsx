@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Shield, Copy, Check, ArrowDown, Paperclip, Send, Loader2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { chatStream, Message, SpanInfo, FileInfo, uploadFile, UploadResultResponse } from '@/api';
@@ -40,7 +39,7 @@ export default function ChatArea({
   onPrivacyToggle,
   onNewMessage,
   onUpdateMessage,
-  onTitleUpdate,
+  onTitleUpdate: _onTitleUpdate, // TODO: Call this when conversation title changes
   conversationId,
   conversationTitle,
   modelsReady,
@@ -280,6 +279,7 @@ export default function ChatArea({
             if (event.type === 'redaction') {
               conversationIdFromStream = event.conversation_id;
               onUpdateMessage(userMessageId, {
+                content: event.user_original,  // Store original for privacy mode OFF
                 redacted_content: event.user_redacted,
                 normalized_content: event.user_normalized,
                 spans: event.spans,
@@ -333,46 +333,115 @@ export default function ChatArea({
   }
 
   function renderContent(message: Message) {
-    const content = privacyMode 
-      ? (message.redacted_content || message.content)
-      : message.content;
+    // Privacy Mode ON: Show redacted content with tokens highlighted
+    // Privacy Mode OFF: Show original content with detected PHI highlighted
     
-    if (!privacyMode || !message.spans || message.spans.length === 0) {
-      return <span className="whitespace-pre-wrap">{content}</span>;
-    }
+    if (privacyMode) {
+      // Privacy ON - show redacted/tokenized content with token highlighting
+      const content = message.redacted_content || message.content;
+      
+      if (!message.spans || message.spans.length === 0) {
+        return <span className="whitespace-pre-wrap">{content}</span>;
+      }
+      
+      // Use normalized_content for slicing since span positions match it
+      const sourceContent = message.normalized_content || message.redacted_content || message.content;
+      const sortedSpans = [...message.spans].sort((a, b) => a.start - b.start);
+      
+      const parts: (string | JSX.Element)[] = [];
+      let lastEnd = 0;
 
-    const sourceContent = message.normalized_content || message.redacted_content || message.content;
-    const sortedSpans = [...message.spans].sort((a, b) => a.start - b.start);
-    
-    const parts: (string | JSX.Element)[] = [];
-    let lastEnd = 0;
+      sortedSpans.forEach((span, idx) => {
+        if (span.start > lastEnd) {
+          parts.push(sourceContent.slice(lastEnd, span.start));
+        }
 
-    sortedSpans.forEach((span, idx) => {
-      if (span.start > lastEnd) {
-        parts.push(sourceContent.slice(lastEnd, span.start));
+        const tokenDisplay = span.token || `[${span.entity_type}]`;
+
+        parts.push(
+          <span
+            key={idx}
+            className="bg-emerald-500/20 text-emerald-400 px-1 rounded font-mono text-sm"
+            title={`${span.entity_type} (${(span.confidence * 100).toFixed(0)}%)`}
+          >
+            {tokenDisplay}
+          </span>
+        );
+
+        lastEnd = span.end;
+      });
+
+      if (lastEnd < sourceContent.length) {
+        parts.push(sourceContent.slice(lastEnd));
       }
 
-      const originalText = span.text || sourceContent.slice(span.start, span.end);
-      const tokenDisplay = span.token || `[${span.entity_type}]`;
-
-      parts.push(
-        <span
-          key={idx}
-          className="bg-emerald-500/20 text-emerald-400 px-1 rounded font-mono text-sm"
-          title={`${span.entity_type} (${(span.confidence * 100).toFixed(0)}%)`}
-        >
-          {privacyMode ? tokenDisplay : originalText}
-        </span>
-      );
-
-      lastEnd = span.end;
-    });
-
-    if (lastEnd < sourceContent.length) {
-      parts.push(sourceContent.slice(lastEnd));
+      return <span className="whitespace-pre-wrap">{parts}</span>;
+    } else {
+      // Privacy OFF (Research Mode) - show original content with PHI values highlighted
+      const content = message.content;
+      
+      if (!message.spans || message.spans.length === 0) {
+        return <span className="whitespace-pre-wrap">{content}</span>;
+      }
+      
+      // Build a map of PHI text -> span info for highlighting
+      // We'll search for each span.text in the original content
+      const phiTexts = new Map<string, SpanInfo>();
+      message.spans.forEach(span => {
+        if (span.text && !phiTexts.has(span.text)) {
+          phiTexts.set(span.text, span);
+        }
+      });
+      
+      // If no text to highlight, just return plain content
+      if (phiTexts.size === 0) {
+        return <span className="whitespace-pre-wrap">{content}</span>;
+      }
+      
+      // Build regex to find all PHI occurrences
+      // Escape special regex chars and join with |
+      const escapedTexts = Array.from(phiTexts.keys())
+        .map(text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .sort((a, b) => b.length - a.length); // Longer matches first
+      
+      const pattern = new RegExp(`(${escapedTexts.join('|')})`, 'g');
+      
+      // Split content by PHI matches
+      const parts: (string | JSX.Element)[] = [];
+      let lastIndex = 0;
+      let match;
+      let keyIndex = 0;
+      
+      while ((match = pattern.exec(content)) !== null) {
+        // Add text before match
+        if (match.index > lastIndex) {
+          parts.push(content.slice(lastIndex, match.index));
+        }
+        
+        // Add highlighted match
+        const matchedText = match[1];
+        const spanInfo = phiTexts.get(matchedText);
+        
+        parts.push(
+          <span
+            key={keyIndex++}
+            className="bg-amber-500/20 text-amber-400 px-1 rounded"
+            title={spanInfo ? `${spanInfo.entity_type} (${(spanInfo.confidence * 100).toFixed(0)}%)` : 'PHI'}
+          >
+            {matchedText}
+          </span>
+        );
+        
+        lastIndex = match.index + matchedText.length;
+      }
+      
+      // Add remaining text
+      if (lastIndex < content.length) {
+        parts.push(content.slice(lastIndex));
+      }
+      
+      return <span className="whitespace-pre-wrap">{parts}</span>;
     }
-
-    return <span className="whitespace-pre-wrap">{parts}</span>;
   }
 
   return (

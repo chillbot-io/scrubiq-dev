@@ -100,7 +100,7 @@ class AuditLog:
 
     def log_detection(self, input_text: str, spans: list, processing_time_ms: float) -> AuditEntry:
         """Log PHI detection event."""
-        # M1 FIX: Use 128-bit hash (32 hex chars) instead of 64-bit (16 chars)
+        # Use 128-bit hash (32 hex chars) instead of 64-bit (16 chars)
         # 64 bits has ~2^32 birthday collision threshold, 128 bits is collision-resistant
         input_hash = hashlib.sha256(input_text.encode("utf-8")).hexdigest()[:32]
         return self.log(AuditEventType.PHI_DETECTED, {
@@ -113,7 +113,7 @@ class AuditLog:
 
     def log_redaction(self, input_text: str, output_text: str, tokens: list) -> AuditEntry:
         """Log PHI redaction event."""
-        # M1 FIX: Use 128-bit hashes
+        # Use 128-bit hashes
         input_hash = hashlib.sha256(input_text.encode("utf-8")).hexdigest()[:32]
         output_hash = hashlib.sha256(output_text.encode("utf-8")).hexdigest()[:32]
         return self.log(AuditEventType.PHI_REDACTED, {

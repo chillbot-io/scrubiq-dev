@@ -42,9 +42,7 @@ logging.basicConfig(
 logger = logging.getLogger("diagnose")
 
 
-# =============================================================================
 # MOCK STORE FOR ISOLATED TESTING
-# =============================================================================
 
 class MockTokenStore:
     """Minimal mock that mimics TokenStore behavior for testing."""
@@ -105,12 +103,7 @@ class MockTokenStore:
         logger.info("MockStore contents:")
         for token, value in self._values.items():
             logger.info(f"  {token} -> '{value}'")
-
-
-# =============================================================================
 # TEST 1: Partial Name Matching Logic
-# =============================================================================
-
 def test_partial_matching():
     """Test _is_partial_name_match in isolation."""
     print("\n" + "="*60)
@@ -140,12 +133,7 @@ def test_partial_matching():
         print(f"  {status} _is_partial_name_match('{name1}', '{name2}') = {result} (expected {expected})")
     
     return all_passed
-
-
-# =============================================================================
 # TEST 2: Single tokenize() Call
-# =============================================================================
-
 def test_single_tokenize():
     """Test that partial names get same token in single tokenize() call."""
     print("\n" + "="*60)
@@ -186,12 +174,7 @@ def test_single_tokenize():
     else:
         print(f"\n  ✗ FAIL: Different tokens! 'John Smith' -> {tokens[0]}, 'Smith' -> {tokens[1]}")
         return False
-
-
-# =============================================================================
 # TEST 3: Multiple tokenize() Calls (Cross-Invocation)
-# =============================================================================
-
 def test_multiple_tokenize():
     """Test that partial names get same token across multiple tokenize() calls."""
     print("\n" + "="*60)
@@ -236,12 +219,7 @@ def test_multiple_tokenize():
         print(f"\n  ✗ FAIL: Different tokens across calls!")
         print(f"    This is the EXPECTED bug - tokenizer doesn't query existing store tokens")
         return False
-
-
-# =============================================================================
 # TEST 4: Entity Type Mismatch
-# =============================================================================
-
 def test_entity_type_mismatch():
     """Test when same name detected as different entity types."""
     print("\n" + "="*60)
@@ -280,12 +258,7 @@ def test_entity_type_mismatch():
         print(f"\n  ✗ FAIL: Entity type mismatch causes different tokens!")
         print(f"    _find_matching_token checks NAME_TYPES but store uses exact type for prefix")
         return False
-
-
-# =============================================================================
 # TEST 5: Real TokenStore (if available)
-# =============================================================================
-
 def test_real_store():
     """Test with real TokenStore using temp database."""
     print("\n" + "="*60)
@@ -378,12 +351,7 @@ def test_real_store():
     finally:
         # Cleanup
         shutil.rmtree(temp_dir, ignore_errors=True)
-
-
-# =============================================================================
 # TEST 6: Inspect _find_matching_token behavior
-# =============================================================================
-
 def test_find_matching_token():
     """Detailed test of _find_matching_token logic."""
     print("\n" + "="*60)
@@ -416,12 +384,7 @@ def test_find_matching_token():
         print(f"  _find_matching_token('{value}', '{entity_type}') -> {result}")
     
     return True
-
-
-# =============================================================================
 # TEST 7: Check coref_anchor_value handling
-# =============================================================================
-
 def test_coref_anchor():
     """Test that coref_anchor_value is used for token lookup."""
     print("\n" + "="*60)
@@ -462,12 +425,7 @@ def test_coref_anchor():
     else:
         print(f"\n  ✗ FAIL: Pronoun got different token than anchor")
         return False
-
-
-# =============================================================================
 # TEST 8: Full Pipeline - Coref + Tokenize (THE FIX)
-# =============================================================================
-
 def test_coref_partial_names():
     """Test that coref's partial name linking works with tokenizer."""
     print("\n" + "="*60)
@@ -529,12 +487,7 @@ def test_coref_partial_names():
     else:
         print(f"\n  ✗ FAIL: Different tokens - 'John Smith' -> {john_smith_token}, 'Smith' -> {smith_token}")
         return False
-
-
-# =============================================================================
 # TEST 9: Cross-Message with Coref Pipeline
-# =============================================================================
-
 def test_cross_message_with_coref():
     """Test that partial names work across messages when coref runs each time."""
     print("\n" + "="*60)
@@ -593,9 +546,7 @@ def test_cross_message_with_coref():
         return False
 
 
-# =============================================================================
 # MAIN
-# =============================================================================
 
 def main():
     print("\n" + "#"*60)

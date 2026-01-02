@@ -7,7 +7,6 @@ import RedactionPanel from './components/RedactionPanel';
 import Header from './components/Header';
 import SettingsPage from './components/SettingsPage';
 import { Message, SpanInfo } from './api';
-import { cn } from './lib/utils';
 
 const DEFAULT_GREETING = "Welcome! How can I help you today?";
 
@@ -283,7 +282,6 @@ export default function App() {
           onSelectConversation={handleSelectConversation}
           onDeleteConversation={handleDeleteConversation}
           currentConversationId={conversationId}
-          redactionCount={currentSpans.length}
           currentPage={currentPage}
           onNavigate={setCurrentPage}
         />

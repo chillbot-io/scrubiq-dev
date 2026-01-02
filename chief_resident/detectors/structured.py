@@ -23,9 +23,7 @@ from ..types import Span
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
 # PROSE DETECTION
-# =============================================================================
 # Reject extracted "values" that are actually prose sentences, not field values.
 
 def looks_like_prose(value: str) -> bool:
@@ -139,9 +137,7 @@ def clean_field_value(value: str, phi_type: str) -> str:
     return value.strip()
 
 
-# =============================================================================
 # LABEL TAXONOMY
-# =============================================================================
 # Maps field labels found in documents to PHI entity types.
 # None = recognized label but value is not PHI (skip redaction)
 
@@ -490,12 +486,7 @@ LABEL_TO_PHI_TYPE: Dict[str, Optional[str]] = {
 # Compile label patterns for efficient matching
 # Sort by length descending so longer matches take precedence
 _SORTED_LABELS = sorted(LABEL_TO_PHI_TYPE.keys(), key=len, reverse=True)
-
-
-# =============================================================================
 # OCR POST-PROCESSING
-# =============================================================================
-
 @dataclass
 class OCRFix:
     """A regex-based OCR correction rule."""
@@ -607,9 +598,7 @@ def post_process_ocr(text: str) -> Tuple[str, List[Tuple[int, int, int, int]]]:
     return result, []
 
 
-# =============================================================================
 # LABEL DETECTION
-# =============================================================================
 
 @dataclass
 class DetectedLabel:
@@ -797,9 +786,7 @@ def normalize_label(label: str) -> str:
     return normalized
 
 
-# =============================================================================
 # VALUE EXTRACTION
-# =============================================================================
 
 # Maximum value length (characters) to prevent runaway extraction
 MAX_VALUE_LENGTH = 80
@@ -1084,9 +1071,7 @@ def validate_value(value: str, phi_type: str) -> bool:
     return True
 
 
-# =============================================================================
 # UNLABELED PATTERN DETECTION
-# =============================================================================
 
 # Pattern for street addresses (without labels)
 # Matches: "123 Main Street", "8123 MAIN STREET APT 4", etc.
@@ -1157,9 +1142,7 @@ def detect_unlabeled_addresses(text: str, existing_spans: List[Span]) -> List[Sp
     return spans
 
 
-# =============================================================================
 # MAIN EXTRACTION PIPELINE
-# =============================================================================
 
 @dataclass
 class StructuredExtractionResult:

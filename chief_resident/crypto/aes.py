@@ -51,7 +51,7 @@ class AESCipher:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
             self._aesgcm = AESGCM(bytes(self._key))
         except ImportError:
-            # L2 FIX: No fallback - require cryptography library
+            # No fallback - require cryptography library
             raise CryptoError(
                 "cryptography library required for encryption. "
                 "Install with: pip install cryptography"

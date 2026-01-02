@@ -39,9 +39,7 @@ if TYPE_CHECKING:
     from .llm_client import AnthropicClient
 
 
-# =============================================================================
 # SYSTEM PROMPT
-# =============================================================================
 
 SYSTEM_PROMPT = """You are a helpful assistant in a clinical setting. 
 
@@ -161,7 +159,7 @@ class ChiefResident:
         self._session_id = secrets.token_hex(16)
 
         # Database
-        # C1 NOTE: Database class now supports SQLCipher encryption.
+        # Note: Database class now supports SQLCipher encryption.
         # Full implementation requires:
         # 1. Generate DB encryption key on first run
         # 2. Store it encrypted by KEK in OS keychain or config
@@ -202,7 +200,7 @@ class ChiefResident:
         # Upload results (in-memory)
         self._uploads: Dict[str, UploadResult] = {}
 
-        # API6 FIX: Lock for authentication operations to prevent TOCTOU
+        # Lock for authentication operations to prevent TOCTOU
         self._auth_lock = threading.Lock()
         
         # Background loading - runs in parallel threads after unlock
@@ -630,7 +628,7 @@ class ChiefResident:
         if self._detectors is None:
             raise RuntimeError("Detectors not initialized")
 
-        # C2 FIX: Compute hash for correlation instead of storing original
+        # Compute hash for correlation instead of storing original
         import hashlib
         input_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
 
@@ -691,7 +689,7 @@ class ChiefResident:
         if self.config.safe_harbor_enabled:
             merged = apply_safe_harbor(merged, self._session_id)
         else:
-            # L6 FIX: Warn when Safe Harbor is disabled
+            # Warn when Safe Harbor is disabled
             import logging
             logging.getLogger(__name__).warning(
                 "Safe Harbor transforms DISABLED. Full dates, ages, and ZIP codes "
@@ -720,7 +718,7 @@ class ChiefResident:
         # Ensure token changes are persisted
         self._db.conn.commit()
 
-        # M2 FIX: ReviewItem now stores token directly, not span
+        # ReviewItem now stores token directly, not span
         return RedactionResult(
             redacted=redacted,
             spans=merged,
@@ -1177,11 +1175,7 @@ class ChiefResident:
             "timestamp": e.timestamp.isoformat(),
             "data": e.data,
         } for e in entries]
-
-    # =========================================================================
     # CONVERSATION MANAGEMENT
-    # =========================================================================
-
     def create_conversation(self, title: str = "New conversation") -> Conversation:
         """Create a new conversation."""
         self._require_unlock()
@@ -1263,11 +1257,7 @@ class ChiefResident:
         """Delete a specific message."""
         self._require_unlock()
         return self._conversations.delete_message(msg_id)
-
-    # =========================================================================
     # FILE PROCESSING
-    # =========================================================================
-
     def process_file(
         self,
         content: bytes,

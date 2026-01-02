@@ -18,9 +18,7 @@ from .dependencies import set_chief_resident
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
 # ENVIRONMENT CONFIGURATION
-# =============================================================================
 
 def load_dotenv():
     """Load .env file from project directory or home directory."""
@@ -54,9 +52,7 @@ load_dotenv()
 IS_PRODUCTION = os.environ.get("PROD", "").lower() in ("1", "true", "yes")
 
 
-# =============================================================================
 # RATE LIMITING
-# =============================================================================
 
 _limiter = None
 _SLOWAPI_AVAILABLE = False
@@ -76,9 +72,7 @@ except ImportError:
     )
 
 
-# =============================================================================
 # SECURITY MIDDLEWARE
-# =============================================================================
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Add security headers to all responses."""
@@ -120,9 +114,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         return response
 
 
-# =============================================================================
 # APPLICATION FACTORY
-# =============================================================================
 
 # Track instance for cleanup
 _cr_instance: ChiefResident = None
@@ -210,11 +202,7 @@ def create_app(config: "Config | None" = None) -> FastAPI:
         redoc_url=redoc_url,
         openapi_url=openapi_url,
     )
-    
-    # ==========================================================================
     # MIDDLEWARE (order matters - first added = outermost)
-    # ==========================================================================
-    
     # Request ID tracking (outermost - runs first)
     app.add_middleware(RequestIDMiddleware)
     
@@ -231,19 +219,11 @@ def create_app(config: "Config | None" = None) -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["*"],
     )
-    
-    # ==========================================================================
     # RATE LIMITING
-    # ==========================================================================
-    
     if _SLOWAPI_AVAILABLE and _limiter:
         app.state.limiter = _limiter
         app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-    
-    # ==========================================================================
     # EXCEPTION HANDLERS
-    # ==========================================================================
-    
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception):
         """Catch-all exception handler that returns proper JSON."""
@@ -254,11 +234,7 @@ def create_app(config: "Config | None" = None) -> FastAPI:
             content={"detail": f"Internal server error: {type(exc).__name__}"},
             headers={"X-Request-ID": request_id},
         )
-    
-    # ==========================================================================
     # ROUTES
-    # ==========================================================================
-    
     from .settings import router as settings_router
     
     # Mount at /api/* for production and new Vite config
@@ -267,11 +243,7 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     # Also mount at root for backward compatibility
     app.include_router(router)
     app.include_router(settings_router)
-    
-    # ==========================================================================
     # STATIC FILE SERVING (production only)
-    # ==========================================================================
-    
     ui_dist = Path(__file__).parent.parent.parent / "ui" / "dist"
     
     if ui_dist.exists():

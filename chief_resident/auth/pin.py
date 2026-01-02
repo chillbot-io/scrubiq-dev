@@ -25,7 +25,7 @@ class PinManager:
         db: Database,
         max_attempts: int = 5,
         lockout_minutes: int = 15,
-        min_length: int = 6  # H1 FIX: Default increased from 4
+        min_length: int = 6  # Default increased from 4
     ):
         self._db = db
         self._max_attempts = max_attempts
@@ -143,7 +143,7 @@ class PinManager:
         if not pin.isascii() or not pin.isdigit():
             return False, "PIN must contain only digits 0-9"
         
-        # H1 FIX: Check for weak patterns
+        # Check for weak patterns
         is_weak, reason = self._is_weak_pin(pin)
         if is_weak:
             return False, reason

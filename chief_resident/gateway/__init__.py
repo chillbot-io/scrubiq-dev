@@ -44,7 +44,7 @@ class GatewayResponse:
     error: Optional[str] = None
 
 
-# L4 FIX: Default allowed models - can be overridden in GatewayClient
+# Default allowed models - can be overridden in GatewayClient
 DEFAULT_ALLOWED_MODELS = frozenset([
     "claude-3-opus",
     "claude-3-sonnet", 
@@ -87,7 +87,7 @@ class GatewayClient:
         api_key: Optional[str] = None,
         max_retries: int = 3,
         retry_delay: float = 1.0,
-        allowed_models: frozenset = None,  # L4 FIX: Configurable model list
+        allowed_models: frozenset = None,  # Configurable model list
     ):
         self.base_url = base_url.rstrip('/')
         self.timeout = timeout_seconds
@@ -95,7 +95,7 @@ class GatewayClient:
         self.api_key = api_key
         self.max_retries = max_retries
         self.retry_delay = retry_delay
-        self.allowed_models = allowed_models or DEFAULT_ALLOWED_MODELS  # L4 FIX
+        self.allowed_models = allowed_models or DEFAULT_ALLOWED_MODELS
         self._client = None
         self._httpx_available = False
 
@@ -165,12 +165,12 @@ class GatewayClient:
         """
         start = time.time()
 
-        # L4 FIX: Use instance's allowed_models
+        # Use instance's allowed_models
         if not validate_model(model, self.allowed_models):
             raise ValueError(f"Model '{model}' not in allowed list: {sorted(self.allowed_models)}")
 
         if self._client is None:
-            # GW1 FIX: Stub now raises exception instead of returning success=True
+            # Stub now raises exception instead of returning success=True
             latency = (time.time() - start) * 1000
             raise GatewayStubError(
                 "Gateway client not configured (httpx not installed). "
@@ -182,7 +182,7 @@ class GatewayClient:
         
         for attempt in range(self.max_retries):
             try:
-                # GW2 FIX: Import httpx types for proper exception handling
+                # Import httpx types for proper exception handling
                 import httpx
                 
                 response = self._client.post(
@@ -199,7 +199,7 @@ class GatewayClient:
                 if response.status_code == 401:
                     raise GatewayAuthError("Invalid API key")
                 elif response.status_code == 429:
-                    # GW3 FIX: Track rate limit errors properly
+                    # Track rate limit errors properly
                     rate_limit_count += 1
                     wait_time = self.retry_delay * (2 ** attempt)
                     last_error = GatewayRateLimitError(
@@ -220,7 +220,7 @@ class GatewayClient:
                 response.raise_for_status()
                 data = response.json()
 
-                # GW4 FIX: Validate response schema
+                # Validate response schema
                 validation_error = self._validate_response(data)
                 if validation_error:
                     last_error = GatewayError(f"Invalid response schema: {validation_error}")
@@ -239,7 +239,7 @@ class GatewayClient:
             except GatewayAuthError:
                 raise  # Don't retry auth errors
             except httpx.TimeoutException as e:
-                # GW2 FIX: Catch correct httpx exception type
+                # Catch correct httpx exception type
                 last_error = GatewayTimeoutError(f"Request timed out: {e}")
                 logger.warning(f"Timeout on attempt {attempt + 1}/{self.max_retries}")
             except httpx.ConnectError as e:

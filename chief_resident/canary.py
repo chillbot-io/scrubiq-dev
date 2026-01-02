@@ -274,9 +274,7 @@ class DetectionFailure(Exception):
     pass
 
 
-# =============================================================================
 # INTEGRATION HELPERS
-# =============================================================================
 
 def create_canary_tripwire(enabled: bool = True) -> CanaryMonitor:
     """

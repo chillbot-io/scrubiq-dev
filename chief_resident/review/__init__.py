@@ -29,7 +29,7 @@ class ReviewQueue:
 
     def _generate_id(self) -> str:
         """Generate unique ID. Uses full UUID to prevent collision."""
-        # L9 FIX: Use full UUID instead of truncated 8-char
+        # Use full UUID instead of truncated 8-char
         # 8 hex chars = 32 bits = 50% collision at ~77k items (birthday paradox)
         # Full UUID = 128 bits = collision-resistant
         while True:
@@ -85,11 +85,11 @@ class ReviewQueue:
         # Build redacted context: prefix + [TOKEN] + suffix
         prefix = text[start:span.start]
         suffix = text[span.end:end]
-        # M2 FIX: Use provided token or generate placeholder
+        # Use provided token or generate placeholder
         display_token = token or f'[{span.entity_type}]'
         context_redacted = prefix + display_token + suffix
 
-        # M2 FIX: Create ReviewItem without storing the span (which contains PHI)
+        # Create ReviewItem without storing the span (which contains PHI)
         item = ReviewItem(
             id=self._generate_id(),
             token=display_token,
