@@ -1,7 +1,7 @@
-"""Dictionary detector for context awareness (stubs for dictionary integration)."""
+"""Dictionary detector for context awareness using Aho-Corasick for fast matching."""
 
 from pathlib import Path
-from typing import List, Set, Optional, Dict
+from typing import List, Set, Optional, Dict, Tuple
 import logging
 
 from ..types import Span, Tier
@@ -10,19 +10,21 @@ from .base import BaseDetector
 
 logger = logging.getLogger(__name__)
 
-
-# URLs for dictionary downloads
-DICTIONARY_URLS: Dict[str, str] = {
-    "drugs.txt": "https://example.com/openfda-ndc-drugs.txt",  # TODO: Real URL
-    "diagnoses.txt": "https://example.com/icd10-diagnoses.txt",
-    "facilities.txt": "https://example.com/cms-facilities.txt",
-    "lab_tests.txt": "https://example.com/loinc-lab-tests.txt",
-}
+# Try to import Aho-Corasick for fast matching
+try:
+    import ahocorasick
+    _AHOCORASICK_AVAILABLE = True
+except ImportError:
+    _AHOCORASICK_AVAILABLE = False
+    logger.warning("pyahocorasick not installed - dictionary matching will be slower")
 
 
 class DictionaryDetector(BaseDetector):
     """
     Context-only detector using medical dictionaries.
+    
+    Uses Aho-Corasick automaton for O(n) multi-pattern matching when available,
+    falls back to O(n*m) naive search otherwise.
     
     Detects:
     - Drug names (OpenFDA NDC) - context-only
@@ -48,6 +50,10 @@ class DictionaryDetector(BaseDetector):
         self._payers: Set[str] = set()
         self._professions: Set[str] = set()
         self._loaded = False
+        
+        # Aho-Corasick automaton for fast multi-pattern matching
+        self._automaton = None
+        self._use_automaton = False
 
         if dictionaries_dir:
             self.load()
@@ -117,6 +123,11 @@ class DictionaryDetector(BaseDetector):
             loaded_any = True
 
         self._loaded = loaded_any
+        
+        # Build Aho-Corasick automaton for fast matching
+        if loaded_any:
+            self._build_automaton()
+        
         return loaded_any
 
     def _load_file(self, path: Path) -> Set[str]:
@@ -131,6 +142,41 @@ class DictionaryDetector(BaseDetector):
         except Exception as e:
             logger.error(f"Failed to load {path}: {e}")
         return terms
+
+    def _build_automaton(self) -> None:
+        """Build Aho-Corasick automaton from all dictionaries."""
+        if not _AHOCORASICK_AVAILABLE:
+            self._use_automaton = False
+            return
+        
+        try:
+            self._automaton = ahocorasick.Automaton()
+            
+            # Add all terms with their entity types
+            for term in self._drugs:
+                self._automaton.add_word(term, (term, "DRUG"))
+            for term in self._diagnoses:
+                self._automaton.add_word(term, (term, "DIAGNOSIS"))
+            for term in self._facilities:
+                self._automaton.add_word(term, (term, "FACILITY"))
+            for term in self._lab_tests:
+                self._automaton.add_word(term, (term, "LAB_TEST"))
+            for term in self._payers:
+                self._automaton.add_word(term, (term, "PAYER"))
+            for term in self._professions:
+                self._automaton.add_word(term, (term, "PROFESSION"))
+            
+            self._automaton.make_automaton()
+            self._use_automaton = True
+            
+            total_terms = (len(self._drugs) + len(self._diagnoses) + 
+                          len(self._facilities) + len(self._lab_tests) + 
+                          len(self._payers) + len(self._professions))
+            logger.info(f"Built Aho-Corasick automaton with {total_terms} terms")
+            
+        except Exception as e:
+            logger.warning(f"Failed to build Aho-Corasick automaton: {e}")
+            self._use_automaton = False
 
     def _is_word_boundary(self, text: str, start: int, end: int) -> bool:
         """Check if match is at word boundaries (not in middle of word)."""
@@ -148,6 +194,27 @@ class DictionaryDetector(BaseDetector):
         
         return True
 
+    def _detect_with_automaton(self, text: str, text_lower: str) -> List[Span]:
+        """Fast O(n) detection using Aho-Corasick automaton."""
+        spans = []
+        
+        for end_idx, (term, entity_type) in self._automaton.iter(text_lower):
+            start_idx = end_idx - len(term) + 1
+            
+            # Only accept matches at word boundaries
+            if self._is_word_boundary(text, start_idx, end_idx + 1):
+                spans.append(Span(
+                    start=start_idx,
+                    end=end_idx + 1,
+                    text=text[start_idx:end_idx + 1],
+                    entity_type=entity_type,
+                    confidence=0.80,
+                    detector=self.name,
+                    tier=self.tier,
+                ))
+        
+        return spans
+
     def _find_terms(
         self,
         text: str,
@@ -155,7 +222,7 @@ class DictionaryDetector(BaseDetector):
         terms: Set[str],
         entity_type: str
     ) -> List[Span]:
-        """Find all occurrences of terms with word boundary checking."""
+        """Find all occurrences of terms with word boundary checking (fallback)."""
         spans = []
         
         for term in terms:
@@ -187,6 +254,9 @@ class DictionaryDetector(BaseDetector):
         """
         Detect dictionary terms in text.
         
+        Uses Aho-Corasick for O(n) matching when available, falls back to
+        O(n*m) naive search otherwise.
+        
         Returns context-only spans (DRUG, DIAGNOSIS, FACILITY, LAB_TEST).
         These are filtered by merger before output.
         
@@ -197,9 +267,14 @@ class DictionaryDetector(BaseDetector):
             return []
 
         text_lower = text.lower()
+        
+        # Use fast Aho-Corasick if available
+        if self._use_automaton and self._automaton:
+            return self._detect_with_automaton(text, text_lower)
+        
+        # Fallback to naive O(n*m) search
         spans = []
         
-        # TODO: Use Aho-Corasick for efficient multi-pattern matching
         # Context-only types (filtered before output)
         spans.extend(self._find_terms(text, text_lower, self._drugs, "DRUG"))
         spans.extend(self._find_terms(text, text_lower, self._diagnoses, "DIAGNOSIS"))
@@ -211,41 +286,3 @@ class DictionaryDetector(BaseDetector):
         spans.extend(self._find_terms(text, text_lower, self._professions, "PROFESSION"))
 
         return spans
-
-    @staticmethod
-    def download_dictionaries(dest_dir: Path) -> Dict[str, bool]:
-        """
-        Download dictionary files.
-        
-        STUB: Implement actual downloads.
-        
-        Called by installer or CLI: `chief-resident download-dictionaries`
-        
-        Returns:
-            Dict of filename -> success
-        """
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        results = {}
-
-        for filename, url in DICTIONARY_URLS.items():
-            dest_file = dest_dir / filename
-            if dest_file.exists():
-                logger.info(f"{filename}: Already exists, skipping")
-                results[filename] = True
-                continue
-
-            try:
-                # TODO: Implement actual download
-                # import httpx
-                # response = httpx.get(url)
-                # response.raise_for_status()
-                # dest_file.write_bytes(response.content)
-
-                logger.info(f"{filename}: Download not implemented (stub)")
-                results[filename] = False
-
-            except Exception as e:
-                logger.error(f"{filename}: Download failed: {e}")
-                results[filename] = False
-
-        return results

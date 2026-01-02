@@ -82,14 +82,19 @@ class AnthropicClient:
     provider = "anthropic"
     
     # Model mapping: friendly names to API model IDs
+    # Updated Jan 2026 for Claude 4 models
     MODEL_MAP = {
+        # Claude 4 models (current)
+        "claude-sonnet-4": "claude-sonnet-4-20250514",
+        "claude-opus-4": "claude-opus-4-20250514",
+        "claude-haiku-4": "claude-haiku-4-20250414",
+        # Aliases for backward compatibility
+        "claude-3.5-sonnet": "claude-sonnet-4-20250514",
+        "claude-3.5-haiku": "claude-haiku-4-20250414",
+        # Claude 3 models (legacy)
         "claude-3-opus": "claude-3-opus-20240229",
         "claude-3-sonnet": "claude-3-sonnet-20240229",
         "claude-3-haiku": "claude-3-haiku-20240307",
-        "claude-3.5-sonnet": "claude-3-5-sonnet-20241022",
-        "claude-3.5-haiku": "claude-3-5-haiku-20241022",
-        "claude-sonnet-4": "claude-sonnet-4-20250514",
-        "claude-opus-4": "claude-opus-4-20250514",
     }
     
     def __init__(self, api_key: Optional[str] = None, timeout: int = 120):

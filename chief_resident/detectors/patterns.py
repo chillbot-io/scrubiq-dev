@@ -126,9 +126,14 @@ def _is_false_positive_name(value: str) -> bool:
         first_word = words[0]
         last_word = words[-1]
         
-        # Short first word + document term = likely fragment
+        # Short first word + document term = likely fragment (e.g., "Y REPORT")
+        # BUT exclude valid medical credentials after a comma (e.g., "E. Washington, MD")
+        VALID_CREDENTIALS = {"MD", "DO", "PA", "NP", "RN", "PHD", "DNP", "APRN", "PAC"}
         if len(first_word) <= 2 and last_word.upper() in FALSE_POSITIVE_NAMES:
-            return True
+            # Exception: comma + credential = valid provider name
+            last_clean = last_word.upper().replace("-", "")
+            if not ("," in value and last_clean in VALID_CREDENTIALS):
+                return True
         
         # Check if ends with state abbreviation mistaken for credentials
         # Full list of US state abbreviations

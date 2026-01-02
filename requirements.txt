@@ -49,3 +49,7 @@ fastcoref>=2.0.0
 
 # === LLM Client ===
 anthropic>=0.18.0,<1.0.0
+
+# === Performance Optimization ===
+pyahocorasick>=2.0.0
+intervaltree>=3.1.0

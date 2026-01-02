@@ -1,5 +1,6 @@
 """Chief Resident core orchestrator."""
 
+import hashlib
 import logging
 import secrets
 import threading
@@ -668,7 +669,6 @@ class ChiefResident:
             raise RuntimeError("Detectors not initialized")
 
         # Compute hash for correlation instead of storing original
-        import hashlib
         input_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
 
         # 1. Normalize

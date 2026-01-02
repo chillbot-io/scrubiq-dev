@@ -3,6 +3,13 @@
 import re
 from typing import List, Dict, Set
 
+# Try to import intervaltree for O(n log n) overlap detection
+try:
+    from intervaltree import IntervalTree
+    _INTERVALTREE_AVAILABLE = True
+except ImportError:
+    _INTERVALTREE_AVAILABLE = False
+
 from ..types import Span
 
 
@@ -780,7 +787,7 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
     7. Remove contained spans ("K." inside "K. Edwards, DNP")
     8. Filter short NAME spans ("K.", "R." are almost never valid standalone)
     9. Sort by authority (tier desc, confidence desc, length desc)
-    10. Greedy select non-overlapping
+    10. Greedy select non-overlapping (uses interval tree for O(n log n) when available)
     11. Sort output by position
     
     Args:
@@ -850,14 +857,23 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
     deduped.sort(key=lambda s: (s.tier, s.confidence, len(s)), reverse=True)
 
     # Step 10: Greedy select non-overlapping
-    # NOTE: This is O(n²) in worst case. For very large span counts (>1000),
-    # consider implementing interval tree for O(n log n). Current approach
-    # is sufficient for typical document sizes.
+    # Uses interval tree for O(n log n) when available, falls back to O(n²)
     selected = []
     
-    for span in deduped:
-        if not any(span.overlaps(s) for s in selected):
-            selected.append(span)
+    if _INTERVALTREE_AVAILABLE and len(deduped) > 100:
+        # O(n log n) with interval tree for large span counts
+        tree = IntervalTree()
+        for span in deduped:
+            if not tree.overlaps(span.start, span.end):
+                selected.append(span)
+                # IntervalTree uses half-open intervals [start, end)
+                # Add small epsilon to end to handle edge cases where end == start
+                tree.addi(span.start, max(span.end, span.start + 0.1), span)
+    else:
+        # O(n²) fallback - fine for small span counts (<100 spans)
+        for span in deduped:
+            if not any(span.overlaps(s) for s in selected):
+                selected.append(span)
 
     # Step 11: Sort by position
     selected.sort(key=lambda s: s.start)

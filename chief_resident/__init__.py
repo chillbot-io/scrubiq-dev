@@ -1,71 +1,82 @@
 """
-Chief Resident - Privacy Infrastructure That Just Works.
+Image Protection module for Chief Resident.
 
-Simple API:
-    from chief_resident import redact, restore, scan
-    
-    result = redact("Patient John Smith, SSN 123-45-6789")
-    print(result.text)  # "Patient [NAME_1], SSN [SSN_1]"
+Provides HIPAA-compliant image protection through:
+1. Metadata Stripping - Removes all EXIF, XMP, IPTC, and document metadata
+2. Face Detection & Redaction - Detects and blurs faces in images
+3. Signature Detection & Redaction - Detects and black-boxes signatures
+4. Barcode Detection & Redaction - Detects and black-boxes barcodes/QR codes
+5. Handwriting Detection - Detects handwritten text for targeted OCR
+6. Document Layout Analysis - Detects document structure for smarter processing
 
-Full control:
-    from chief_resident import Redactor
-    
-    r = Redactor(
-        confidence_threshold=0.9,
-        allowlist=["Mayo Clinic", "Tylenol"],
-    )
-    result = r.redact(text)
+Processing Order (Critical for Security):
+1. Strip ALL metadata (including thumbnails that may contain unredacted faces)
+2. Detect and redact faces
+3. Detect and redact signatures
+4. Detect and redact barcodes
+5. Detect handwriting regions (for targeted OCR)
+6. Analyze document layout (for OCR improvement)
 """
 
-__version__ = "2.8.0"
-__author__ = "Chief Resident"
-__description__ = "Healthcare AI Privacy Infrastructure"
-
 __all__ = [
-    "redact", "restore", "scan", "chat",
-    "Redactor", "ChiefResident", "RedactorConfig",
-    "RedactionResult", "ScanResult", "ChatResult",
-    "Span", "Tier", "PrivacyMode",
+    # Metadata
+    "MetadataStripper",
+    "MetadataStrippingResult",
+    "FileType",
+    # Face detection
+    "FaceDetector",
+    "FaceDetection",
+    "FaceDetectionResult",
+    "redact_faces",
+    "detect_faces",
+    "get_detector",
+    # Signature detection
+    "SignatureDetector",
+    "SignatureRedactor",
+    "SignatureProtector",
+    "SignatureDetection",
+    "SignatureRedactionResult",
+    # Barcode detection
+    "BarcodeDetector",
+    "BarcodeRedactor",
+    "BarcodeProtector",
+    "BarcodeDetection",
+    "BarcodeRedactionResult",
+    # Handwriting detection
+    "HandwritingDetector",
+    "HandwritingDetection",
+    "HandwritingDetectionResult",
+    # Document layout
+    "DocumentLayoutDetector",
+    "LayoutRegion",
+    "LayoutAnalysisResult",
+    "LayoutClass",
 ]
 
 def __getattr__(name):
-    if name == "redact":
-        from .sdk import redact
-        return redact
-    if name == "restore":
-        from .sdk import restore
-        return restore
-    if name == "scan":
-        from .sdk import scan
-        return scan
-    if name == "chat":
-        from .sdk import chat
-        return chat
-    if name == "Redactor":
-        from .sdk import Redactor
-        return Redactor
-    if name == "RedactorConfig":
-        from .sdk import RedactorConfig
-        return RedactorConfig
-    if name == "ChiefResident":
-        from .core import ChiefResident
-        return ChiefResident
-    if name == "RedactionResult":
-        from .sdk import RedactionResult
-        return RedactionResult
-    if name == "ScanResult":
-        from .sdk import ScanResult
-        return ScanResult
-    if name == "ChatResult":
-        from .sdk import ChatResult
-        return ChatResult
-    if name == "Span":
-        from .types import Span
-        return Span
-    if name == "Tier":
-        from .types import Tier
-        return Tier
-    if name == "PrivacyMode":
-        from .types import PrivacyMode
-        return PrivacyMode
+    """Lazy import for heavy modules."""
+    if name in ("MetadataStripper", "MetadataStrippingResult", "FileType"):
+        from .metadata_stripper import MetadataStripper, MetadataStrippingResult, FileType
+        return {"MetadataStripper": MetadataStripper, "MetadataStrippingResult": MetadataStrippingResult, "FileType": FileType}[name]
+    
+    if name in ("FaceDetector", "FaceDetection", "FaceDetectionResult", "redact_faces", "detect_faces", "get_detector"):
+        from .face_detection import FaceDetector, FaceDetection, FaceDetectionResult, redact_faces, detect_faces, get_detector
+        return {"FaceDetector": FaceDetector, "FaceDetection": FaceDetection, "FaceDetectionResult": FaceDetectionResult, "redact_faces": redact_faces, "detect_faces": detect_faces, "get_detector": get_detector}[name]
+    
+    if name in ("SignatureDetector", "SignatureRedactor", "SignatureProtector", "SignatureDetection", "SignatureRedactionResult"):
+        from .signature_detection import SignatureDetector, SignatureRedactor, SignatureProtector, SignatureDetection, SignatureRedactionResult
+        return {"SignatureDetector": SignatureDetector, "SignatureRedactor": SignatureRedactor, "SignatureProtector": SignatureProtector, "SignatureDetection": SignatureDetection, "SignatureRedactionResult": SignatureRedactionResult}[name]
+    
+    if name in ("BarcodeDetector", "BarcodeRedactor", "BarcodeProtector", "BarcodeDetection", "BarcodeRedactionResult"):
+        from .barcode_detection import BarcodeDetector, BarcodeRedactor, BarcodeProtector, BarcodeDetection, BarcodeRedactionResult
+        return {"BarcodeDetector": BarcodeDetector, "BarcodeRedactor": BarcodeRedactor, "BarcodeProtector": BarcodeProtector, "BarcodeDetection": BarcodeDetection, "BarcodeRedactionResult": BarcodeRedactionResult}[name]
+    
+    if name in ("HandwritingDetector", "HandwritingDetection", "HandwritingDetectionResult"):
+        from .handwriting_detection import HandwritingDetector, HandwritingDetection, HandwritingDetectionResult
+        return {"HandwritingDetector": HandwritingDetector, "HandwritingDetection": HandwritingDetection, "HandwritingDetectionResult": HandwritingDetectionResult}[name]
+    
+    if name in ("DocumentLayoutDetector", "LayoutRegion", "LayoutAnalysisResult", "LayoutClass"):
+        from .document_layout import DocumentLayoutDetector, LayoutRegion, LayoutAnalysisResult, LayoutClass
+        return {"DocumentLayoutDetector": DocumentLayoutDetector, "LayoutRegion": LayoutRegion, "LayoutAnalysisResult": LayoutAnalysisResult, "LayoutClass": LayoutClass}[name]
+    
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
