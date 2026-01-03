@@ -429,3 +429,35 @@ class OCREngine:
             offset_map=offset_map,
             confidence=avg_confidence,
         )
+    
+    def extract_with_layout(
+        self,
+        image: Union[str, Path, "np.ndarray", "Image.Image"],
+        apply_layout_processing: bool = False,  # Disabled by default until tuned
+    ) -> OCRResult:
+        """
+        Extract text with bounding boxes and optional layout processing.
+        
+        For structured documents (driver's licenses, insurance cards),
+        layout processing groups label:value pairs and cleans field codes.
+        
+        Args:
+            image: Image to process
+            apply_layout_processing: Whether to apply layout-aware cleanup
+            
+        Returns:
+            OCRResult with cleaned text and bounding boxes
+        """
+        # Get raw OCR result
+        result = self.extract_with_coordinates(image)
+        
+        if not apply_layout_processing or not result.blocks:
+            return result
+        
+        # Apply layout processing
+        try:
+            from .layout import process_structured_document
+            return process_structured_document(result)
+        except Exception as e:
+            logger.warning(f"Layout processing failed, using raw OCR: {e}")
+            return result

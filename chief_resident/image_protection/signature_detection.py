@@ -102,7 +102,7 @@ class SignatureDetector:
     """
     
     # Model filename - must match actual file in models directory
-    MODEL_FILENAME = "yolov8s_signature_detection.onnx"
+    MODEL_FILENAME = "yolox_signature.onnx"
     
     # Detection parameters
     INPUT_SIZE = (640, 640)

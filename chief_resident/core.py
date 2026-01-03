@@ -145,7 +145,94 @@ class ChiefResident:
     - Hash-chained audit logging
     - Human review queue
     - Session authentication
+    
+    Model Preloading:
+    - Call ChiefResident.preload_models_async() during app startup
+    - Models load in background while user enters PIN
+    - On unlock, preloaded models are used if available
     """
+    
+    # Class-level preloading state
+    _preload_started = False
+    _preload_complete = threading.Event()
+    _preloaded_detectors: Optional["DetectorOrchestrator"] = None
+    _preloaded_ocr: Optional["OCREngine"] = None
+    _preload_error: Optional[str] = None
+    
+    @classmethod
+    def preload_models_async(cls, config: Optional[Config] = None):
+        """
+        Start loading ML models in background.
+        
+        Call this during app startup (e.g., in FastAPI lifespan).
+        Models will load while user enters PIN, so they're ready
+        when unlock completes.
+        
+        Args:
+            config: Optional config override. Uses default if not provided.
+        """
+        if cls._preload_started:
+            logger.debug("Model preloading already started")
+            return
+        cls._preload_started = True
+        
+        config = config or Config()
+        
+        def _preload():
+            import time
+            start = time.time()
+            logger.info("Starting model preload...")
+            
+            # Preload detectors (ONNX models)
+            try:
+                t0 = time.time()
+                logger.debug("Preloading DetectorOrchestrator...")
+                from .detectors.orchestrator import DetectorOrchestrator
+                cls._preloaded_detectors = DetectorOrchestrator(config)
+                logger.info(f"Detectors preloaded in {time.time()-t0:.2f}s")
+            except Exception as e:
+                logger.error(f"Detector preload failed: {e}", exc_info=True)
+                cls._preload_error = str(e)
+            
+            # Preload OCR engine
+            try:
+                t0 = time.time()
+                logger.debug("Preloading OCREngine...")
+                from .files import OCREngine
+                ocr = OCREngine(config.models_dir)
+                if ocr.is_available:
+                    ocr.warm_up()
+                    cls._preloaded_ocr = ocr
+                    logger.info(f"OCR preloaded in {time.time()-t0:.2f}s")
+                else:
+                    logger.debug("OCR not available (models missing)")
+            except Exception as e:
+                logger.warning(f"OCR preload failed: {e}")
+            
+            cls._preload_complete.set()
+            logger.info(f"Model preloading complete in {time.time()-start:.2f}s")
+        
+        thread = threading.Thread(target=_preload, daemon=True, name="model-preloader")
+        thread.start()
+        logger.debug("Model preload thread started")
+    
+    @classmethod
+    def is_preload_complete(cls) -> bool:
+        """Check if model preloading has finished."""
+        return cls._preload_complete.is_set()
+    
+    @classmethod 
+    def wait_for_preload(cls, timeout: float = 30.0) -> bool:
+        """
+        Wait for preloading to complete.
+        
+        Args:
+            timeout: Maximum seconds to wait
+            
+        Returns:
+            True if preloading completed, False if timed out
+        """
+        return cls._preload_complete.wait(timeout=timeout)
 
     def __init__(
         self,
@@ -552,10 +639,30 @@ class ChiefResident:
     def _load_detectors_background(self):
         """Load ML detection models in background thread.
         
-        This imports ONNX runtime and loads PHI-BERT, PII-BERT, FastCoref models.
+        Uses preloaded models if available (from preload_models_async),
+        otherwise imports ONNX runtime and loads PHI-BERT, PII-BERT, FastCoref models.
         Uses semaphore to prevent DoS via rapid lock/unlock cycles.
         """
         logger.debug("Detector loader thread started")
+        
+        # Check for preloaded detectors first
+        if ChiefResident._preloaded_detectors is not None:
+            logger.info("Using preloaded detectors (fast path)")
+            self._detectors = ChiefResident._preloaded_detectors
+            self._models_loading = False
+            logger.debug("Detector loader thread finished (preloaded)")
+            return
+        
+        # Wait briefly for preloading to complete
+        if ChiefResident._preload_started and not ChiefResident._preload_complete.is_set():
+            logger.debug("Waiting for model preload to complete...")
+            if ChiefResident._preload_complete.wait(timeout=10.0):
+                if ChiefResident._preloaded_detectors is not None:
+                    logger.info("Using preloaded detectors (waited)")
+                    self._detectors = ChiefResident._preloaded_detectors
+                    self._models_loading = False
+                    logger.debug("Detector loader thread finished (waited for preload)")
+                    return
         
         # Acquire semaphore to prevent concurrent loads (DoS protection)
         if not self._model_load_semaphore.acquire(blocking=False):
@@ -581,30 +688,47 @@ class ChiefResident:
     def _load_ocr_background(self):
         """Load OCR engine and FileProcessor in background thread.
         
-        This imports rapidocr and initializes the OCR pipeline.
+        Uses preloaded OCR engine if available (from preload_models_async),
+        otherwise imports rapidocr and initializes the OCR pipeline.
         """
         logger.debug("OCR/FileProcessor loader thread started")
-        try:
-            logger.debug("Importing OCREngine, FileProcessor...")
-            from .files import OCREngine, FileProcessor
+        
+        # Check for preloaded OCR first
+        if ChiefResident._preloaded_ocr is not None:
+            logger.info("Using preloaded OCR engine (fast path)")
+            self._ocr_engine = ChiefResident._preloaded_ocr
+        else:
+            # Wait briefly for preloading to complete
+            if ChiefResident._preload_started and not ChiefResident._preload_complete.is_set():
+                logger.debug("Waiting for OCR preload to complete...")
+                ChiefResident._preload_complete.wait(timeout=10.0)
+                if ChiefResident._preloaded_ocr is not None:
+                    logger.info("Using preloaded OCR engine (waited)")
+                    self._ocr_engine = ChiefResident._preloaded_ocr
             
-            logger.debug("Creating OCREngine...")
-            self._ocr_engine = OCREngine(self.config.models_dir)
-            
-            # Pre-warm OCR engine (reduces first-call latency)
-            if self._ocr_engine and self._ocr_engine.is_available:
-                logger.debug("Pre-warming OCR engine...")
-                self._ocr_engine.warm_up()
-            else:
-                logger.debug("OCR engine not available (models missing?)")
-            
-            logger.info("OCR engine ready")
-        except Exception as e:
-            logger.warning(f"OCR initialization failed: {e}", exc_info=True)
-            self._ocr_engine = None
+            # Fall back to loading OCR if not preloaded
+            if self._ocr_engine is None:
+                try:
+                    logger.debug("Importing OCREngine, FileProcessor...")
+                    from .files import OCREngine, FileProcessor
+                    
+                    logger.debug("Creating OCREngine...")
+                    self._ocr_engine = OCREngine(self.config.models_dir)
+                    
+                    # Pre-warm OCR engine (reduces first-call latency)
+                    if self._ocr_engine and self._ocr_engine.is_available:
+                        logger.debug("Pre-warming OCR engine...")
+                        self._ocr_engine.warm_up()
+                        logger.info("OCR engine ready")
+                    else:
+                        logger.debug("OCR engine not available (models missing?)")
+                except Exception as e:
+                    logger.warning(f"OCR initialization failed: {e}", exc_info=True)
+                    self._ocr_engine = None
         
         # Initialize FileProcessor with image protection settings
         try:
+            from .files import FileProcessor
             logger.debug("Creating FileProcessor...")
             self._file_processor = FileProcessor(
                 chief_resident=self,

@@ -26,6 +26,7 @@ from typing import List, Set, Optional, Tuple, Dict
 import numpy as np
 
 from ..types import Span, Tier
+from ..config import default_data_dir
 
 
 logger = logging.getLogger(__name__)
@@ -51,13 +52,33 @@ _ONNX_SESSION = None
 _TOKENIZER = None
 _USE_FAST_TOKENIZER = False
 _ONNX_AVAILABLE = None
+_MODELS_DIR: Optional[Path] = None
 
-# Model paths
-MODEL_DIR = Path.home() / ".chief_resident" / "models"
-ONNX_PATH = MODEL_DIR / "fastcoref.onnx"
-TOKENIZER_JSON_PATH = MODEL_DIR / "fastcoref.tokenizer.json"  # Standalone (preferred)
-TOKENIZER_DIR_PATH = MODEL_DIR / "fastcoref_tokenizer"  # HuggingFace fallback
-CONFIG_PATH = MODEL_DIR / "fastcoref.config.json"
+
+def _get_models_dir() -> Path:
+    """Get models directory, using config default if not explicitly set."""
+    global _MODELS_DIR
+    if _MODELS_DIR is not None:
+        return _MODELS_DIR
+    return default_data_dir() / "models"
+
+
+def set_models_dir(path: Path) -> None:
+    """Set custom models directory (call before first use)."""
+    global _MODELS_DIR, _ONNX_AVAILABLE
+    _MODELS_DIR = path
+    _ONNX_AVAILABLE = None  # Reset availability check
+
+
+def _get_model_paths() -> Tuple[Path, Path, Path, Path]:
+    """Get paths for FastCoref model files."""
+    models_dir = _get_models_dir()
+    return (
+        models_dir / "fastcoref.onnx",
+        models_dir / "fastcoref.tokenizer.json",
+        models_dir / "fastcoref_tokenizer",
+        models_dir / "fastcoref.config.json",
+    )
 
 
 def _check_onnx_available() -> bool:
@@ -66,15 +87,17 @@ def _check_onnx_available() -> bool:
     if _ONNX_AVAILABLE is not None:
         return _ONNX_AVAILABLE
     
-    if not ONNX_PATH.exists():
+    onnx_path, tokenizer_json_path, tokenizer_dir_path, _ = _get_model_paths()
+    
+    if not onnx_path.exists():
         logger.warning(
-            f"FastCoref ONNX model not found at {ONNX_PATH} - using rule-based fallback"
+            f"FastCoref ONNX model not found at {onnx_path} - using rule-based fallback"
         )
         _ONNX_AVAILABLE = False
         return False
     
     # Check for tokenizer (either standalone or HF directory)
-    if not TOKENIZER_JSON_PATH.exists() and not TOKENIZER_DIR_PATH.exists():
+    if not tokenizer_json_path.exists() and not tokenizer_dir_path.exists():
         logger.warning(
             f"FastCoref tokenizer not found - using rule-based fallback"
         )
@@ -103,6 +126,8 @@ def _get_onnx_session():
     if _ONNX_SESSION is None:
         import onnxruntime as ort
         
+        onnx_path, _, _, _ = _get_model_paths()
+        
         # Prefer CPU for consistency (CUDA optional)
         providers = ['CPUExecutionProvider']
         try:
@@ -111,7 +136,7 @@ def _get_onnx_session():
         except (RuntimeError, AttributeError):
             pass
         
-        _ONNX_SESSION = ort.InferenceSession(str(ONNX_PATH), providers=providers)
+        _ONNX_SESSION = ort.InferenceSession(str(onnx_path), providers=providers)
         logger.info(f"FastCoref ONNX loaded with providers: {_ONNX_SESSION.get_providers()}")
     
     return _ONNX_SESSION
@@ -124,10 +149,12 @@ def _get_tokenizer():
     if _TOKENIZER is not None:
         return _TOKENIZER, _USE_FAST_TOKENIZER
     
+    _, tokenizer_json_path, tokenizer_dir_path, _ = _get_model_paths()
+    
     # Try standalone tokenizer first (no transformers needed)
-    if TOKENIZER_JSON_PATH.exists():
+    if tokenizer_json_path.exists():
         from tokenizers import Tokenizer
-        _TOKENIZER = Tokenizer.from_file(str(TOKENIZER_JSON_PATH))
+        _TOKENIZER = Tokenizer.from_file(str(tokenizer_json_path))
         _TOKENIZER.enable_truncation(max_length=512)
         # NO PADDING - dynamic length for fast inference
         _TOKENIZER.no_padding()
@@ -136,15 +163,15 @@ def _get_tokenizer():
         return _TOKENIZER, _USE_FAST_TOKENIZER
     
     # Fallback to HuggingFace tokenizer
-    if TOKENIZER_DIR_PATH.exists():
+    if tokenizer_dir_path.exists():
         from transformers import AutoTokenizer
-        _TOKENIZER = AutoTokenizer.from_pretrained(str(TOKENIZER_DIR_PATH))
+        _TOKENIZER = AutoTokenizer.from_pretrained(str(tokenizer_dir_path))
         _USE_FAST_TOKENIZER = False
         logger.info("FastCoref tokenizer loaded (HuggingFace)")
         return _TOKENIZER, _USE_FAST_TOKENIZER
     
     raise FileNotFoundError(
-        f"No tokenizer found. Expected {TOKENIZER_JSON_PATH} or {TOKENIZER_DIR_PATH}"
+        f"No tokenizer found. Expected {tokenizer_json_path} or {tokenizer_dir_path}"
     )
 
 

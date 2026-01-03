@@ -3,11 +3,101 @@
 import os
 import re
 import uuid
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 import logging
 
 from fastapi import FastAPI, HTTPException, Request
+
+
+# BACKGROUND MODULE PRELOADING
+# Start loading heavy modules immediately when this file is imported.
+# This runs in parallel with uvicorn startup, so modules are often
+# ready before the first request arrives.
+
+_preload_thread = None
+_preload_complete = threading.Event()
+
+
+def _preload_heavy_modules():
+    """Preload heavy modules in background during app startup.
+    
+    This significantly reduces the perceived startup time because:
+    1. ONNX runtime import is ~1-2s
+    2. tokenizers import is ~0.5s  
+    3. Anthropic SDK import is ~1-2s
+    
+    By preloading while uvicorn is starting, these are ready sooner.
+    """
+    import time
+    start = time.time()
+    _logger = logging.getLogger(__name__)
+    
+    try:
+        # Import ONNX runtime (heaviest dependency)
+        _logger.debug("Preloading onnxruntime...")
+        try:
+            import onnxruntime
+            _logger.debug(f"  onnxruntime loaded in {time.time()-start:.2f}s")
+        except ImportError:
+            pass
+        
+        # Import tokenizers library
+        t0 = time.time()
+        _logger.debug("Preloading tokenizers...")
+        try:
+            import tokenizers
+            _logger.debug(f"  tokenizers loaded in {time.time()-t0:.2f}s")
+        except ImportError:
+            pass
+        
+        # Import numpy (used everywhere)
+        t0 = time.time()
+        try:
+            import numpy
+            _logger.debug(f"  numpy loaded in {time.time()-t0:.2f}s")
+        except ImportError:
+            pass
+        
+        # Import Anthropic SDK
+        t0 = time.time()
+        _logger.debug("Preloading anthropic SDK...")
+        try:
+            import anthropic
+            _logger.debug(f"  anthropic loaded in {time.time()-t0:.2f}s")
+        except ImportError:
+            pass
+        
+        # Import OpenAI SDK
+        t0 = time.time()
+        try:
+            import openai
+            _logger.debug(f"  openai loaded in {time.time()-t0:.2f}s")
+        except ImportError:
+            pass
+        
+        _logger.info(f"Module preloading complete in {time.time()-start:.2f}s")
+    except Exception as e:
+        _logger.warning(f"Module preload error: {e}")
+    finally:
+        _preload_complete.set()
+
+
+def _start_preloading():
+    """Start the preloading thread if not already started."""
+    global _preload_thread
+    if _preload_thread is None:
+        _preload_thread = threading.Thread(
+            target=_preload_heavy_modules,
+            daemon=True,
+            name="module-preloader"
+        )
+        _preload_thread.start()
+
+
+# Start preloading immediately on module import
+_start_preloading()
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -268,8 +358,18 @@ def create_app(config: "Config | None" = None) -> FastAPI:
         """Application lifespan - init/cleanup.
         
         If ChiefResident was already injected (e.g., by tests), don't create another.
+        
+        Model Preloading:
+        - Starts loading ML models in background immediately
+        - Models load while user views vault screen / enters PIN
+        - By the time unlock completes, models are often already loaded
         """
         global _cr_instance
+        
+        # Start model preloading immediately
+        # This runs in background while user enters PIN
+        logger.info("Starting model preloading...")
+        ChiefResident.preload_models_async(app_config)
         
         # Check if already injected (for testing)
         try:

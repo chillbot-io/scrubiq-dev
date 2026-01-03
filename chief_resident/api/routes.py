@@ -38,6 +38,8 @@ class StatusResponse(BaseModel):
     # Model loading status
     models_ready: bool = True
     models_loading: bool = False
+    # Model preloading status (loads during PIN entry)
+    preload_complete: bool = False  # True when background model preload is done
     # Vault status for UI messaging
     is_new_vault: bool = False  # True if no vault exists yet (first-time setup)
     vault_needs_upgrade: bool = False  # True if vault has legacy slow KDF params
@@ -327,6 +329,7 @@ def status(cr: ChiefResident = Depends(get_chief_resident)):
         review_pending=cr.get_review_count(),
         models_ready=cr.is_models_ready() if cr.is_unlocked else True,
         models_loading=cr.is_models_loading() if cr.is_unlocked else False,
+        preload_complete=ChiefResident.is_preload_complete(),
         is_new_vault=cr.is_new_vault,
         vault_needs_upgrade=cr.vault_needs_upgrade,
     )

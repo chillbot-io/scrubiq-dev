@@ -92,6 +92,7 @@ class FileProcessor:
         ocr_engine: Optional[OCREngine] = None,
         max_workers: int = 1,  # One job at a time for multi-page support
         enable_face_detection: bool = True,
+        enable_signature_detection: bool = True,
         enable_metadata_stripping: bool = True,
         enable_image_redaction: bool = True,
         face_redaction_method: str = "blur",
@@ -104,6 +105,7 @@ class FileProcessor:
             ocr_engine: OCR engine (created if not provided)
             max_workers: Max concurrent file processing tasks (default 1 for multi-page)
             enable_face_detection: Whether to detect and redact faces
+            enable_signature_detection: Whether to detect and redact signatures
             enable_metadata_stripping: Whether to strip file metadata
             enable_image_redaction: Whether to burn PHI redactions into images
             face_redaction_method: "blur", "pixelate", or "fill"
@@ -113,6 +115,7 @@ class FileProcessor:
         
         # Feature flags
         self.enable_face_detection = enable_face_detection
+        self.enable_signature_detection = enable_signature_detection
         self.enable_metadata_stripping = enable_metadata_stripping
         self.enable_image_redaction = enable_image_redaction
         self.face_redaction_method = face_redaction_method
@@ -128,6 +131,9 @@ class FileProcessor:
         
         # Face protector (lazy loaded)
         self._face_protector = None
+        
+        # Signature protector (lazy loaded)
+        self._signature_protector = None
         
         # Image store (lazy loaded - requires unlocked vault)
         self._image_store = None
@@ -258,6 +264,26 @@ class FileProcessor:
                 logger.warning(f"Face detection unavailable: {e}")
                 self.enable_face_detection = False
         return self._face_protector
+    
+    @property
+    def signature_protector(self):
+        """Lazy load signature protector."""
+        if self._signature_protector is None and self.enable_signature_detection:
+            try:
+                from ..image_protection import SignatureProtector
+                self._signature_protector = SignatureProtector(
+                    models_dir=self.cr.config.models_dir,
+                )
+                if not self._signature_protector.is_available:
+                    logger.warning("Signature detection model not found, feature disabled")
+                    self.enable_signature_detection = False
+                    self._signature_protector = None
+                else:
+                    logger.info("Signature protector initialized")
+            except ImportError as e:
+                logger.warning(f"Signature detection unavailable: {e}")
+                self.enable_signature_detection = False
+        return self._signature_protector
     
     @property
     def image_store(self) -> Optional["ImageStore"]:
@@ -597,6 +623,58 @@ class FileProcessor:
                 except Exception as e:
                     logger.error(f"Face detection failed: {e}")
                     # Continue processing - face detection failure shouldn't block
+            
+            # 3b. Signature detection/redaction (for images only)
+            if is_image and self.enable_signature_detection and self.signature_protector:
+                self.job_manager.update_job(
+                    job.id,
+                    status=JobStatus.PROCESSING,
+                    progress=0.2,
+                    status_message="Detecting signatures...",
+                )
+                
+                try:
+                    import numpy as np
+                    from PIL import Image
+                    import io
+                    
+                    # Load image (may have been modified by face detection)
+                    img = Image.open(io.BytesIO(content))
+                    
+                    # Convert to RGB mode
+                    if img.mode != 'RGB':
+                        img = img.convert('RGB')
+                    
+                    img_array = np.array(img)
+                    
+                    # Detect and redact signatures
+                    sig_result, redacted_array = self.signature_protector.process(img_array)
+                    
+                    if sig_result.redaction_applied:
+                        # Save back to bytes
+                        redacted_img = Image.fromarray(redacted_array)
+                        output = io.BytesIO()
+                        
+                        # Determine format
+                        fmt = 'JPEG' if job.content_type == 'image/jpeg' else 'PNG'
+                        if fmt == 'JPEG':
+                            redacted_img.save(output, format=fmt, quality=95)
+                        else:
+                            redacted_img.save(output, format=fmt)
+                        
+                        content = output.getvalue()
+                        
+                        logger.info(
+                            f"Redacted {sig_result.signatures_detected} signatures in {job.filename}"
+                        )
+                    
+                    # Store signature detection result
+                    if hasattr(job, 'metadata'):
+                        job.metadata['signature_detection'] = sig_result.to_audit_dict()
+                        
+                except Exception as e:
+                    logger.error(f"Signature detection failed: {e}")
+                    # Continue processing - signature detection failure shouldn't block
             
             # 4. Extract text
             self.job_manager.update_job(

@@ -1,27 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { X, Download } from 'lucide-react';
 import { getRedactedImageUrl } from '../api';
-
-// Close icon
-function CloseIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <line x1="18" y1="6" x2="6" y2="18"/>
-      <line x1="6" y1="6" x2="18" y2="18"/>
-    </svg>
-  );
-}
-
-// Download icon
-function DownloadIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-      <polyline points="7 10 12 15 17 10"/>
-      <line x1="12" y1="15" x2="12" y2="3"/>
-    </svg>
-  );
-}
 
 export interface ImagePreviewModalProps {
   jobId: string;
@@ -42,7 +22,6 @@ export function ImagePreviewModal({ jobId, filename, phiCount, onClose }: ImageP
   
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
-    // Prevent body scroll when modal is open
     document.body.style.overflow = 'hidden';
     
     return () => {
@@ -68,47 +47,58 @@ export function ImagePreviewModal({ jobId, filename, phiCount, onClose }: ImageP
     document.body.removeChild(link);
   };
   
-  // Use portal to render at document root, avoiding any transform/filter ancestors
-  // that would break position: fixed
   return createPortal(
-    <div className="image-preview-backdrop" onClick={handleBackdropClick}>
-      <div className="image-preview-modal">
-        <div className="image-preview-header">
-          <div className="image-preview-title">
-            <span className="image-preview-filename">{filename}</span>
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+      onClick={handleBackdropClick}
+      style={{ animation: 'fadeIn 150ms ease-out' }}
+    >
+      <div 
+        className="flex flex-col bg-zinc-900 rounded-xl max-w-[90vw] max-h-[90vh] shadow-2xl border border-zinc-700"
+        style={{ animation: 'scaleIn 150ms ease-out' }}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-700 gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="font-medium text-zinc-100 truncate">{filename}</span>
             {phiCount !== undefined && phiCount > 0 && (
-              <span className="image-preview-phi-badge">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-xs font-medium whitespace-nowrap">
                 🛡️ {phiCount} region{phiCount !== 1 ? 's' : ''} redacted
               </span>
             )}
           </div>
-          <div className="image-preview-actions">
+          
+          <div className="flex items-center gap-2 shrink-0">
             <button 
-              className="image-preview-download-btn"
               onClick={handleDownload}
+              className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-medium transition-colors"
               title="Download redacted image"
             >
-              <DownloadIcon />
+              <Download className="w-4 h-4" />
               <span>Download</span>
             </button>
             <button 
-              className="image-preview-close-btn"
               onClick={onClose}
+              className="flex items-center justify-center w-9 h-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700 rounded-lg transition-colors"
               title="Close (Esc)"
             >
-              <CloseIcon />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
-        <div className="image-preview-content">
+        
+        {/* Image content */}
+        <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-zinc-950 min-h-[200px]">
           <img 
             src={imageUrl} 
             alt={`Redacted ${filename}`}
-            className="image-preview-image"
+            className="max-w-full max-h-[calc(90vh-140px)] object-contain rounded-lg shadow-lg"
           />
         </div>
-        <div className="image-preview-footer">
-          <span className="image-preview-notice">
+        
+        {/* Footer */}
+        <div className="px-4 py-2.5 border-t border-zinc-700 text-center">
+          <span className="text-sm text-emerald-400 font-medium">
             ✓ Faces blurred · PHI redacted · Safe to share
           </span>
         </div>
@@ -117,3 +107,5 @@ export function ImagePreviewModal({ jobId, filename, phiCount, onClose }: ImageP
     document.body
   );
 }
+
+export default ImagePreviewModal;

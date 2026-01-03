@@ -1,66 +1,42 @@
 import { useState } from 'react';
+import { X, Eye, FileText, Image, FileSpreadsheet, File } from 'lucide-react';
 import { getUploadStatus, getUploadResult, getRedactedImageUrl, UploadResultResponse } from '../api';
 import { usePollingEffect } from '../hooks/usePollingEffect';
 import { ImagePreviewModal } from './ImagePreviewModal';
+import { cn } from '@/lib/utils';
 
-// File type icons
+// File type icons using Lucide
 function FileIcon({ type }: { type: string }) {
-  const iconMap: Record<string, string> = {
-    'application/pdf': '📄',
-    'image/': '🖼️',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '📝',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '📊',
-    'text/': '📃',
-  };
-
-  for (const [prefix, icon] of Object.entries(iconMap)) {
-    if (type.startsWith(prefix)) return <span className="file-icon">{icon}</span>;
+  const iconClass = "w-5 h-5 text-zinc-400";
+  
+  if (type.startsWith('image/')) {
+    return <Image className={iconClass} />;
   }
-  return <span className="file-icon">📎</span>;
+  if (type === 'application/pdf') {
+    return <FileText className={cn(iconClass, "text-red-400")} />;
+  }
+  if (type.includes('spreadsheet') || type.includes('excel')) {
+    return <FileSpreadsheet className={cn(iconClass, "text-green-400")} />;
+  }
+  if (type.includes('word') || type.includes('document')) {
+    return <FileText className={cn(iconClass, "text-blue-400")} />;
+  }
+  return <File className={iconClass} />;
 }
 
-// Close/remove icon
-function CloseIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <line x1="18" y1="6" x2="6" y2="18"/>
-      <line x1="6" y1="6" x2="18" y2="18"/>
-    </svg>
-  );
-}
-
-// Eye icon for preview
-function EyeIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-      <circle cx="12" cy="12" r="3"/>
-    </svg>
-  );
-}
-
-// Status indicator
-function StatusIndicator({ status }: { status: string }) {
-  const statusConfig: Record<string, { color: string; label: string }> = {
-    uploading: { color: 'var(--caramel-400)', label: 'Uploading' },
-    queued: { color: 'var(--caramel-400)', label: 'Queued' },
-    loading_models: { color: 'var(--caramel-400)', label: 'Loading models' },
-    processing: { color: 'var(--caramel-500)', label: 'Processing' },
-    extracting: { color: 'var(--caramel-500)', label: 'Extracting' },
-    ocr: { color: 'var(--caramel-500)', label: 'OCR' },
-    detecting: { color: 'var(--caramel-600)', label: 'Detecting PHI' },
-    complete: { color: 'var(--success)', label: 'Ready' },
-    failed: { color: 'var(--error)', label: 'Failed' },
-  };
-
-  const config = statusConfig[status] || { color: 'var(--caramel-400)', label: status };
-
-  return (
-    <span className="file-status" style={{ color: config.color }}>
-      {status === 'complete' ? '✓' : status === 'failed' ? '✗' : '●'} {config.label}
-    </span>
-  );
-}
+// Status config with Tailwind colors
+const STATUS_CONFIG: Record<string, { colorClass: string; label: string }> = {
+  pending: { colorClass: 'text-zinc-400', label: 'Pending' },
+  uploading: { colorClass: 'text-amber-400', label: 'Uploading' },
+  queued: { colorClass: 'text-amber-400', label: 'Queued' },
+  loading_models: { colorClass: 'text-amber-400', label: 'Loading models' },
+  processing: { colorClass: 'text-amber-500', label: 'Processing' },
+  extracting: { colorClass: 'text-amber-500', label: 'Extracting' },
+  ocr: { colorClass: 'text-amber-500', label: 'OCR' },
+  detecting: { colorClass: 'text-amber-600', label: 'Detecting PHI' },
+  complete: { colorClass: 'text-emerald-400', label: 'Ready' },
+  failed: { colorClass: 'text-red-400', label: 'Failed' },
+};
 
 export interface FileAttachment {
   id: string;
@@ -77,44 +53,43 @@ interface FileChipProps {
   onRemove: (id: string) => void;
   onStatusUpdate: (id: string, status: FileAttachment['status'], progress: number, error?: string) => void;
   onComplete: (id: string, result: UploadResultResponse) => void;
-  privacyMode: boolean;
+  privacyMode?: boolean;
 }
 
-export default function FileChip({ attachment, onRemove, onStatusUpdate, onComplete, privacyMode: _privacyMode }: FileChipProps) {
+export default function FileChip({ attachment, onRemove, onStatusUpdate, onComplete }: FileChipProps) {
   const { id, jobId, status, file, progress, error, result } = attachment;
   const [showPreview, setShowPreview] = useState(false);
+  const [imageError, setImageError] = useState(false);
   
   // Should we be polling?
   const shouldPoll = !!jobId && !['complete', 'failed'].includes(status);
 
-  // Poll for status updates using our async-safe hook
+  // Poll for status updates
   usePollingEffect(
     async () => {
       const statusResponse = await getUploadStatus(jobId!);
-      
-      // Update parent with new status
       onStatusUpdate(id, statusResponse.status, statusResponse.progress || 0, statusResponse.error || undefined);
       
       if (statusResponse.status === 'complete') {
         const resultResponse = await getUploadResult(jobId!);
         onComplete(id, resultResponse);
-        return false; // Stop polling
+        return false;
       }
       
       if (statusResponse.status === 'failed') {
-        return false; // Stop polling
+        return false;
       }
       
-      return true; // Continue polling
+      return true;
     },
     { interval: 500, enabled: shouldPoll }
   );
 
   const phiCount = result?.spans?.length || 0;
   const isProcessing = !['complete', 'failed', 'pending'].includes(status);
-  const hasRedactedImage = status === 'complete' && result?.has_redacted_image && jobId;
+  const hasRedactedImage = status === 'complete' && result?.has_redacted_image && jobId && !imageError;
+  const statusInfo = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
 
-  // Format file size
   const formatSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -123,78 +98,100 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
 
   return (
     <>
-      <div className={`file-chip ${status} ${isProcessing ? 'processing' : ''}`}>
-        {/* Show thumbnail preview if redacted image available */}
+      <div 
+        className={cn(
+          "flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors",
+          "bg-zinc-800/50 border-zinc-700",
+          status === 'complete' && "border-emerald-500/50 bg-emerald-500/10",
+          status === 'failed' && "border-red-500/50 bg-red-500/10",
+          isProcessing && "border-amber-500/30"
+        )}
+      >
+        {/* Thumbnail or icon */}
         {hasRedactedImage ? (
           <img 
             src={getRedactedImageUrl(jobId!)} 
-            alt="Redacted preview"
-            className="file-chip-thumbnail"
-            style={{ width: '48px', height: '48px', maxWidth: '48px', maxHeight: '48px', objectFit: 'cover', flexShrink: 0 }}
+            alt="Preview"
+            className="w-10 h-10 rounded object-cover cursor-pointer hover:ring-2 hover:ring-amber-500 transition-all shrink-0"
             onClick={() => setShowPreview(true)}
-            title="Click to preview redacted image"
+            onError={() => setImageError(true)}
+            title="Click to preview"
           />
         ) : (
-          <FileIcon type={file.type} />
+          <div className="w-10 h-10 rounded bg-zinc-700/50 flex items-center justify-center shrink-0">
+            <FileIcon type={file.type} />
+          </div>
         )}
         
-        <div className="file-info">
-          <span className="file-name" title={file.name}>
-            {file.name.length > 25 
-              ? file.name.slice(0, 22) + '...' 
-              : file.name}
+        {/* File info */}
+        <div className="flex flex-col min-w-0 flex-1">
+          <span className="text-sm font-medium text-zinc-200 truncate" title={file.name}>
+            {file.name}
           </span>
-          <span className="file-meta">
+          <span className="text-xs text-zinc-500">
             {formatSize(file.size)}
-            {result?.pages && result.pages > 1 && (
-              <> · {result.pages} pages</>
-            )}
+            {result?.pages && result.pages > 1 && ` · ${result.pages} pages`}
           </span>
         </div>
 
-        <div className="file-status-area">
+        {/* Status area */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Progress bar */}
           {isProcessing && (
-            <div className="progress-bar">
+            <div className="w-12 h-1 bg-zinc-700 rounded-full overflow-hidden">
               <div 
-                className="progress-fill" 
+                className="h-full bg-amber-500 transition-all duration-200"
                 style={{ width: `${progress * 100}%` }}
               />
             </div>
           )}
           
-          <StatusIndicator status={status} />
+          {/* Status text */}
+          <span className={cn("text-xs font-medium", statusInfo.colorClass)}>
+            {status === 'complete' ? '✓' : status === 'failed' ? '✗' : '●'} {statusInfo.label}
+          </span>
           
+          {/* PHI badge */}
           {status === 'complete' && phiCount > 0 && (
-            <span className="phi-badge" title={`${phiCount} PHI entities detected`}>
+            <span 
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-zinc-900 text-zinc-300 rounded text-xs"
+              title={`${phiCount} PHI entities detected`}
+            >
               🛡️ {phiCount}
             </span>
           )}
 
+          {/* Preview button */}
           {hasRedactedImage && (
             <button
-              className="file-preview-btn"
               onClick={() => setShowPreview(true)}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700 rounded transition-colors"
               title="Preview redacted image"
             >
-              <EyeIcon />
+              <Eye className="w-3 h-3" />
               <span>Preview</span>
             </button>
           )}
 
+          {/* Error text */}
           {error && (
-            <span className="error-text" title={error}>
-              {error.slice(0, 30)}
+            <span className="text-xs text-red-400 truncate max-w-[100px]" title={error}>
+              {error}
             </span>
           )}
         </div>
 
+        {/* Remove button */}
         <button 
-          className="remove-btn" 
           onClick={() => onRemove(id)}
-          title="Remove file"
           disabled={isProcessing}
+          className={cn(
+            "p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-700 transition-colors",
+            isProcessing && "opacity-50 cursor-not-allowed"
+          )}
+          title="Remove file"
         >
-          <CloseIcon />
+          <X className="w-4 h-4" />
         </button>
       </div>
       

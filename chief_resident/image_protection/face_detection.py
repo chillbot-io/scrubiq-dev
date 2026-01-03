@@ -26,7 +26,7 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 # Default model path - relative to package
-DEFAULT_MODEL_PATH = Path(__file__).parent.parent / "models" / "face_detection" / "yunet_2023mar.onnx"
+DEFAULT_MODEL_PATH = Path(__file__).parent.parent / "models" / "face_detection_yunet_2023mar.onnx"
 
 
 @dataclass
@@ -276,6 +276,314 @@ def redact_faces(
                 result[y1:y2, x1:x2] = pixelated
     
     return result
+
+
+# =============================================================================
+# REDACTION METHOD ENUM
+# =============================================================================
+
+from enum import Enum
+
+class RedactionMethod(Enum):
+    """Method for redacting detected faces."""
+    BLACK = "black"       # Solid black box
+    BLUR = "blur"         # Gaussian blur
+    PIXELATE = "pixelate" # Pixelated/mosaic effect
+
+
+# =============================================================================
+# FACE REDACTION RESULT
+# =============================================================================
+
+@dataclass
+class FaceRedactionResult:
+    """Result of face redaction operation."""
+    faces_detected: int
+    faces_redacted: int
+    detections: List[FaceDetection]
+    processing_time_ms: float
+    redaction_method: str
+    image_width: int
+    image_height: int
+    
+    @property
+    def redaction_applied(self) -> bool:
+        """True if any faces were redacted."""
+        return self.faces_redacted > 0
+    
+    def to_audit_dict(self) -> dict:
+        return {
+            "faces_detected": self.faces_detected,
+            "faces_redacted": self.faces_redacted,
+            "redaction_method": self.redaction_method,
+            "processing_time_ms": round(self.processing_time_ms, 1),
+            "image_size": f"{self.image_width}x{self.image_height}",
+        }
+
+
+# =============================================================================
+# FACE REDACTOR
+# =============================================================================
+
+class FaceRedactor:
+    """
+    Redacts faces in images using various methods.
+    
+    Wraps FaceDetector with redaction capabilities.
+    """
+    
+    def __init__(
+        self,
+        detector: Optional[FaceDetector] = None,
+        method: RedactionMethod = RedactionMethod.BLUR,
+        padding: float = 0.1,
+    ):
+        """
+        Initialize face redactor.
+        
+        Args:
+            detector: FaceDetector instance. Creates default if None.
+            method: Redaction method (blur, black, pixelate)
+            padding: Expand face bbox by this fraction (0.1 = 10%)
+        """
+        self.detector = detector or FaceDetector()
+        self.method = method
+        self.padding = padding
+    
+    def redact(self, image: np.ndarray) -> Tuple[FaceRedactionResult, np.ndarray]:
+        """
+        Detect and redact faces in an image.
+        
+        Args:
+            image: BGR image as numpy array
+            
+        Returns:
+            Tuple of (FaceRedactionResult, redacted_image)
+        """
+        import time
+        start = time.perf_counter()
+        
+        # Detect faces
+        detection_result = self.detector.detect(image)
+        
+        # Redact
+        if detection_result.faces_detected > 0:
+            redacted = redact_faces(
+                image, 
+                detection_result.detections,
+                method=self.method.value,
+                padding=self.padding,
+            )
+        else:
+            redacted = image.copy()
+        
+        elapsed = (time.perf_counter() - start) * 1000
+        
+        result = FaceRedactionResult(
+            faces_detected=detection_result.faces_detected,
+            faces_redacted=detection_result.faces_detected,
+            detections=detection_result.detections,
+            processing_time_ms=elapsed,
+            redaction_method=self.method.value,
+            image_width=detection_result.image_width,
+            image_height=detection_result.image_height,
+        )
+        
+        return result, redacted
+
+
+# =============================================================================
+# FACE PROTECTOR (High-level API for processor.py)
+# =============================================================================
+
+import threading
+
+class FaceProtector:
+    """
+    High-level face protection API for the file processor.
+    
+    Provides:
+    - Lazy model loading
+    - Background initialization
+    - Ready state checking
+    - Warm-up capability
+    """
+    
+    def __init__(
+        self,
+        models_dir: Optional[Path] = None,
+        method: str = "blur",
+        padding: float = 0.1,
+        score_threshold: float = 0.7,
+    ):
+        """
+        Initialize face protector.
+        
+        Args:
+            models_dir: Directory containing face detection models
+            method: Redaction method ("blur", "black", "pixelate")
+            padding: Face bbox padding fraction
+            score_threshold: Minimum detection confidence
+        """
+        self.models_dir = models_dir
+        self.method = RedactionMethod(method)
+        self.padding = padding
+        self.score_threshold = score_threshold
+        
+        self._detector: Optional[FaceDetector] = None
+        self._redactor: Optional[FaceRedactor] = None
+        self._initialized = False
+        self._loading = False
+        self._ready_event = threading.Event()
+        self._load_error: Optional[Exception] = None
+        self._lock = threading.Lock()
+    
+    @property
+    def is_available(self) -> bool:
+        """Check if face detection model is available."""
+        if self.models_dir:
+            model_path = self.models_dir / "face_detection_yunet_2023mar.onnx"
+            return model_path.exists()
+        return DEFAULT_MODEL_PATH.exists()
+    
+    @property
+    def is_initialized(self) -> bool:
+        """Check if detector is loaded and ready."""
+        return self._initialized
+    
+    @property
+    def is_loading(self) -> bool:
+        """Check if currently loading."""
+        return self._loading and not self._initialized
+    
+    @property
+    def detector(self) -> Optional[FaceDetector]:
+        """Get the underlying detector."""
+        return self._detector
+    
+    def start_loading(self) -> None:
+        """Start loading models in background thread."""
+        with self._lock:
+            if self._initialized or self._loading:
+                return
+            self._loading = True
+        
+        thread = threading.Thread(target=self._background_load, daemon=True)
+        thread.start()
+    
+    def _background_load(self) -> None:
+        """Background model loading."""
+        try:
+            self._ensure_initialized()
+            self.warm_up()
+        except Exception as e:
+            self._load_error = e
+            logger.error(f"Face protector loading failed: {e}")
+        finally:
+            self._ready_event.set()
+    
+    def await_ready(self, timeout: float = 30.0) -> bool:
+        """
+        Wait for models to be ready.
+        
+        Args:
+            timeout: Max seconds to wait
+            
+        Returns:
+            True if ready, False if timeout
+        """
+        if self._initialized:
+            return True
+        
+        if not self._loading:
+            self.start_loading()
+        
+        ready = self._ready_event.wait(timeout=timeout)
+        
+        if self._load_error:
+            raise self._load_error
+        
+        return ready
+    
+    def _ensure_initialized(self) -> None:
+        """Lazy initialize detector and redactor."""
+        if self._initialized:
+            return
+        
+        model_path = None
+        if self.models_dir:
+            model_path = self.models_dir / "face_detection_yunet_2023mar.onnx"
+        
+        self._detector = FaceDetector(
+            model_path=model_path,
+            score_threshold=self.score_threshold,
+        )
+        
+        self._redactor = FaceRedactor(
+            detector=self._detector,
+            method=self.method,
+            padding=self.padding,
+        )
+        
+        self._initialized = True
+        logger.info("Face protector initialized")
+    
+    def warm_up(self) -> bool:
+        """
+        Pre-warm the detector with a dummy image.
+        
+        Returns:
+            True if successful
+        """
+        try:
+            self._ensure_initialized()
+            
+            # Run on tiny dummy image
+            dummy = np.zeros((100, 100, 3), dtype=np.uint8)
+            _ = self._detector.detect(dummy)
+            
+            logger.info("Face protector warm-up complete")
+            return True
+        except Exception as e:
+            logger.warning(f"Face protector warm-up failed: {e}")
+            return False
+    
+    def process(self, image: np.ndarray, input_rgb: bool = True) -> Tuple[FaceRedactionResult, np.ndarray]:
+        """
+        Process an image: detect and redact faces.
+        
+        Args:
+            image: Image as numpy array (RGB from PIL or BGR from OpenCV)
+            input_rgb: If True, image is RGB (PIL). If False, image is BGR (OpenCV).
+            
+        Returns:
+            Tuple of (FaceRedactionResult, redacted_image) in same color format as input
+        """
+        self._ensure_initialized()
+        
+        # Convert RGB to BGR for OpenCV/YuNet
+        if input_rgb:
+            bgr_image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+        else:
+            bgr_image = image
+        
+        result, redacted_bgr = self._redactor.redact(bgr_image)
+        
+        # Convert back to RGB if input was RGB
+        if input_rgb:
+            redacted = cv2.cvtColor(redacted_bgr, cv2.COLOR_BGR2RGB)
+        else:
+            redacted = redacted_bgr
+        
+        return result, redacted
+    
+    def process_from_bytes(self, image_bytes: bytes) -> Tuple[FaceRedactionResult, np.ndarray]:
+        """Process image from bytes."""
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if image is None:
+            raise ValueError("Could not decode image from bytes")
+        return self.process(image)
 
 
 # Module-level singleton for convenience

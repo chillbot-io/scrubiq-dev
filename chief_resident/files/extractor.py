@@ -212,8 +212,8 @@ class PDFExtractor(BaseExtractor):
                             temp_path_obj = self.temp_dir.write_page(i, img_bytes)
                             temp_path = str(temp_path_obj)
                         
-                        # Run OCR with coordinates for visual redaction
-                        ocr_result = self.ocr_engine.extract_with_coordinates(img)
+                        # Run OCR with layout processing for visual redaction
+                        ocr_result = self.ocr_engine.extract_with_layout(img)
                         
                         pages_text.append(ocr_result.full_text)
                         ocr_pages.append(i)
@@ -560,8 +560,8 @@ class ImageExtractor(BaseExtractor):
                 temp_path_obj = self.temp_dir.write_page(0, img_buffer.getvalue())
                 temp_path = str(temp_path_obj)
             
-            # OCR with coordinates
-            ocr_result = self.ocr_engine.extract_with_coordinates(img)
+            # OCR with coordinates and layout processing
+            ocr_result = self.ocr_engine.extract_with_layout(img)
             
             page_info = PageInfo(
                 page_num=0,
@@ -622,8 +622,8 @@ class ImageExtractor(BaseExtractor):
                     temp_path_obj = self.temp_dir.write_page(page_num, img_buffer.getvalue())
                     temp_path = str(temp_path_obj)
                 
-                # OCR with coordinates
-                ocr_result = self.ocr_engine.extract_with_coordinates(frame)
+                # OCR with layout processing
+                ocr_result = self.ocr_engine.extract_with_layout(frame)
                 
                 pages_text.append(ocr_result.full_text)
                 ocr_results.append(ocr_result)

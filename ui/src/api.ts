@@ -17,6 +17,8 @@ export interface StatusResponse {
   review_pending: number;
   models_ready: boolean;
   models_loading: boolean;
+  // Model preloading (happens during PIN entry)
+  preload_complete: boolean;
   // Vault status for UI messaging
   is_new_vault: boolean;
   vault_needs_upgrade: boolean;
