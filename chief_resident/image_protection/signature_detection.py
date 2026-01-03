@@ -1,20 +1,25 @@
 """
-Signature and Handwriting Detection for Chief Resident.
+Signature Detection for Chief Resident.
 
-Uses YOLOv8s-based object detection to find signatures and handwritten text
-in documents. These regions are redacted (black box) without OCR since
-signatures contain PII but aren't machine-readable text.
+Uses YOLOX-nano object detection to find signatures in documents.
+These regions are redacted (black box) without OCR since signatures
+contain PII but aren't machine-readable text.
 
 HIPAA Safe Harbor: Handwritten signatures are biometric identifiers that
 must be de-identified (45 CFR § 164.514(b)(2)(i)).
 
 Model:
-- yolov8s.onnx (~22MB) - YOLOv8s trained on signature detection
-  Source: tech4humans/yolov8s-signature-detector on HuggingFace
-  License: AGPL-3.0
+- yolox_signature.onnx (~4MB) - YOLOX-nano trained on Tobacco-800 signatures
+  Architecture: YOLOX-nano (depth=0.33, width=0.25)
+  License: Apache 2.0
 
 Architecture:
-    Image → Preprocessing → YOLOv8 Detection → NMS → Redaction Regions
+    Image → Letterbox Preprocessing → YOLOX Detection → NMS → Redaction Regions
+
+YOLOX Output Format:
+    Shape: [batch, num_boxes, 6] for single-class
+    Each box: [x_center, y_center, width, height, objectness, class_score]
+    Confidence = objectness × class_score
 """
 
 import hashlib
@@ -90,7 +95,7 @@ class SignatureRedactionResult:
 
 class SignatureDetector:
     """
-    YOLOv8-based signature detection.
+    YOLOX-nano signature detection.
     
     Detects handwritten signatures in document images. Signatures are
     biometric identifiers under HIPAA and must be redacted.
@@ -98,14 +103,15 @@ class SignatureDetector:
     Confidence threshold is moderate (0.5) because:
     1. False positives (redacting non-signature) is acceptable
     2. False negatives (missing signature) is a HIPAA violation
-    3. Model is specifically trained for signatures
+    3. Model is specifically trained for signatures on Tobacco-800
     """
     
     # Model filename - must match actual file in models directory
     MODEL_FILENAME = "yolox_signature.onnx"
     
     # Detection parameters
-    INPUT_SIZE = (640, 640)
+    # Note: Must match the size used during ONNX export
+    INPUT_SIZE = (416, 416)
     DEFAULT_CONFIDENCE_THRESHOLD = 0.5
     NMS_IOU_THRESHOLD = 0.45
     BOX_EXPANSION = 0.1  # Expand boxes by 10% for safety margin
@@ -209,7 +215,7 @@ class SignatureDetector:
         if not self.is_available:
             raise FileNotFoundError(
                 f"Signature detection model not found at {self.model_path}. "
-                "Download from HuggingFace: tech4humans/yolov8s-signature-detector"
+                "Train using lambda_signature_training.sh or download yolox_signature.onnx"
             )
         
         import onnxruntime as ort
@@ -219,7 +225,7 @@ class SignatureDetector:
         available = ort.get_available_providers()
         providers = [p for p in providers if p in available]
         
-        logger.info(f"Loading signature detector from {self.model_path}")
+        logger.info(f"Loading YOLOX signature detector from {self.model_path}")
         
         self._session = ort.InferenceSession(
             str(self.model_path),
@@ -234,7 +240,8 @@ class SignatureDetector:
         if not self._initialized:
             return
         
-        dummy = np.zeros((1, 3, 640, 640), dtype=np.float32)
+        h, w = self.INPUT_SIZE
+        dummy = np.zeros((1, 3, h, w), dtype=np.float32)
         input_name = self._session.get_inputs()[0].name
         
         try:
@@ -304,7 +311,7 @@ class SignatureDetector:
     
     def _preprocess(self, image: np.ndarray) -> Tuple[np.ndarray, float, int, int]:
         """
-        Preprocess image for YOLOv8.
+        Preprocess image for YOLOX (letterbox with padding).
         
         Returns:
             (input_tensor, scale, pad_w, pad_h)
@@ -345,21 +352,36 @@ class SignatureDetector:
         pad_h: int,
         conf_threshold: float,
     ) -> List[SignatureDetection]:
-        """Post-process YOLOv8 output."""
+        """
+        Post-process YOLOX output.
+        
+        YOLOX output format: [batch, num_boxes, 5+num_classes]
+        For single-class signature detection: [1, 8400, 6]
+        Each box: [x_center, y_center, width, height, objectness, class_score]
+        
+        Final confidence = objectness * class_score
+        """
         detections = []
         
-        # Handle different output shapes
-        # YOLOv8 outputs: [batch, 4+num_classes, num_boxes] or [batch, num_boxes, 4+num_classes]
+        # Handle output shape
+        # YOLOX outputs: [batch, num_boxes, 6] for single class
         if len(output.shape) == 3:
-            if output.shape[1] == 5:  # [batch, 5, num_boxes] - 4 coords + 1 class
-                boxes = output[0].T  # -> [num_boxes, 5]
-            elif output.shape[2] == 5:  # [batch, num_boxes, 5]
-                boxes = output[0]
+            # Standard YOLOX format: [batch, num_boxes, 5+num_classes]
+            if output.shape[2] >= 5:
+                boxes = output[0]  # [num_boxes, 6]
+            elif output.shape[1] >= 5:
+                # Transposed format: [batch, 5+num_classes, num_boxes]
+                boxes = output[0].T  # -> [num_boxes, 6]
             else:
-                # Try transpose
-                boxes = output[0].T
-        else:
+                logger.warning(f"Unexpected output shape: {output.shape}")
+                return []
+        elif len(output.shape) == 2:
             boxes = output
+        else:
+            logger.warning(f"Unexpected output dimensions: {output.shape}")
+            return []
+        
+        logger.debug(f"Processing {len(boxes)} candidate boxes, shape per box: {boxes.shape[-1] if len(boxes) > 0 else 0}")
         
         for box in boxes:
             if len(box) < 5:
@@ -367,11 +389,16 @@ class SignatureDetector:
             
             x_center, y_center, bw, bh = box[:4]
             
-            # Get confidence - could be single value or class scores
-            if len(box) == 5:
-                conf = box[4]
+            # YOLOX confidence = objectness * class_score
+            # box[4] = objectness, box[5:] = class scores
+            objectness = box[4]
+            if len(box) > 5:
+                # Multi-class: objectness * max class score
+                class_score = np.max(box[5:])
+                conf = objectness * class_score
             else:
-                conf = np.max(box[4:])
+                # Single combined confidence (some export formats)
+                conf = objectness
             
             if conf < conf_threshold:
                 continue
@@ -399,8 +426,12 @@ class SignatureDetector:
                     class_name="signature"
                 ))
         
+        logger.debug(f"Found {len(detections)} detections above threshold {conf_threshold}")
+        
         # Apply NMS
         detections = self._nms(detections)
+        
+        logger.debug(f"After NMS: {len(detections)} detections")
         
         return detections
     
