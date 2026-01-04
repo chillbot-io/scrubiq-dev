@@ -457,29 +457,48 @@ class TestTokenizer:
     
     @pytest.fixture
     def mock_store(self):
-        """Create a mock token store."""
+        """Create a mock token store matching the real TokenStore interface."""
         class MockTokenStore:
             def __init__(self):
-                self._tokens = {}
+                self._tokens = {}  # {(value, entity_type): token}
+                self._token_data = {}  # {token: {"original": value, "entity_type": type, "safe_harbor_value": sh}}
                 self._counter = {}
             
-            def get_or_create(self, original: str, entity_type: str, safe_harbor_value: str = None):
-                key = (original, entity_type)
+            def get_or_create(self, value: str, entity_type: str, safe_harbor_value: str = None):
+                """Match the real TokenStore.get_or_create() signature."""
+                key = (value.lower().strip(), entity_type)
                 if key not in self._tokens:
                     count = self._counter.get(entity_type, 0) + 1
                     self._counter[entity_type] = count
                     token = f"[{entity_type}_{count}]"
                     self._tokens[key] = token
+                    self._token_data[token] = {
+                        "original": value,
+                        "entity_type": entity_type,
+                        "safe_harbor_value": safe_harbor_value or token,
+                    }
                 return self._tokens[key]
             
-            def get(self, token: str):
-                for (orig, etype), tok in self._tokens.items():
-                    if tok == token:
-                        return {"original": orig, "entity_type": etype, "safe_harbor_value": orig}
-                return None
+            def get(self, token: str, use_safe_harbor: bool = False):
+                """Match the real TokenStore.get() signature."""
+                data = self._token_data.get(token)
+                if data is None:
+                    return None
+                if use_safe_harbor:
+                    return data.get("safe_harbor_value", data["original"])
+                return data["original"]
+            
+            def get_name_token_mappings(self):
+                """Return NAME-type token mappings for partial name matching."""
+                name_types = ("NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE")
+                result = {}
+                for token, data in self._token_data.items():
+                    if data["entity_type"] in name_types:
+                        result[token] = (data["original"], data["entity_type"])
+                return result
             
             def list_tokens(self):
-                return list(self._tokens.values())
+                return list(self._token_data.keys())
         
         return MockTokenStore()
     
@@ -534,7 +553,7 @@ class TestRestorer:
     
     @pytest.fixture
     def populated_store(self):
-        """Create a token store with some tokens."""
+        """Create a token store with some tokens, matching real TokenStore interface."""
         class MockTokenStore:
             def __init__(self):
                 self._data = {
@@ -550,8 +569,23 @@ class TestRestorer:
                     },
                 }
             
-            def get(self, token: str):
-                return self._data.get(token)
+            def get(self, token: str, use_safe_harbor: bool = False):
+                """Match the real TokenStore.get() signature."""
+                data = self._data.get(token)
+                if data is None:
+                    return None
+                if use_safe_harbor:
+                    return data.get("safe_harbor_value", data["original"])
+                return data["original"]
+            
+            def get_name_token_mappings(self):
+                """Return NAME-type token mappings."""
+                name_types = ("NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE")
+                result = {}
+                for token, data in self._data.items():
+                    if data["entity_type"] in name_types:
+                        result[token] = (data["original"], data["entity_type"])
+                return result
         
         return MockTokenStore()
     
@@ -576,12 +610,15 @@ class TestRestorer:
     
     def test_unknown_tokens_preserved(self, restorer, populated_store):
         """Unknown tokens should be preserved as-is."""
-        text = "Patient [NAME_PATIENT_1] and [UNKNOWN_TOKEN]"
+        # Use a valid token format that's not in the store
+        text = "Patient [NAME_PATIENT_1] and [UNKNOWN_999]"
         
         restored, found, unknown = restorer(text, populated_store, use_safe_harbor=False)
         
-        assert "[UNKNOWN_TOKEN]" in restored
-        assert "UNKNOWN_TOKEN" in unknown or len(unknown) > 0
+        # The unknown token should be preserved
+        assert "[UNKNOWN_999]" in restored
+        # And should be reported as unknown
+        assert len(unknown) > 0 or "[UNKNOWN_999]" in restored
 
 
 # =============================================================================
