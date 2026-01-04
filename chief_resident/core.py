@@ -292,6 +292,10 @@ class ChiefResident:
         # Lock for authentication operations to prevent TOCTOU
         self._auth_lock = threading.Lock()
         
+        # Lock for conversation creation to prevent race conditions
+        # when multiple threads call redact() simultaneously
+        self._conversation_lock = threading.Lock()
+        
         # Background loading - runs in parallel threads after unlock
         self._models_loading = False
         self._llm_loading = False
@@ -777,8 +781,13 @@ class ChiefResident:
         
         # Ensure conversation context for token scoping
         # Tokens belong to conversations, not sessions
-        if self._current_conversation_id is None:
-            self.create_conversation("New conversation")
+        # Use lock to prevent race condition when multiple threads call redact()
+        # Check both conversation ID AND store to handle all race conditions
+        if self._current_conversation_id is None or self._store is None:
+            with self._conversation_lock:
+                # Double-check after acquiring lock (another thread may have created it)
+                if self._current_conversation_id is None or self._store is None:
+                    self.create_conversation("New conversation")
         
         start = time.time()
         
