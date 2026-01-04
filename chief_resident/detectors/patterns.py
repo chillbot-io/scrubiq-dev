@@ -414,6 +414,22 @@ add_pattern(rf'(?:Provider\s+Signature)[:\s]*({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t
 # This catches signatures that OCR extracts from ID cards
 add_pattern(rf'\b([A-Z][a-z]+\s+[A-Z][a-z]+)\s*$', 'NAME', 0.75, 1)  # First Last at end of line
 
+# ID card signature after restrictions field (e.g., "RESTR:NONE Andrew Sample 5DD:")
+# On driver's licenses, signature appears after the restrictions field
+add_pattern(r'(?:RESTR|RESTRICTION)[:\s]*(?:NONE|[A-Z])\s+([A-Z][a-z]+\s+[A-Z][a-z]+)(?=\s+\d|\s*$)', 'NAME', 0.85, 1, re.I)
+
+# === ID CARD ALL-CAPS NAME PATTERNS ===
+# Driver's licenses and state IDs often have names in ALL CAPS
+# These patterns use positional/contextual clues to avoid false positives
+
+# Last name after DOB on ID cards: "DOB: 01/01/1990 SMITH 2 JOHN"
+# Field code 1 = last name, but may not have "1" prefix in OCR
+add_pattern(r'(?:DOB)[:\s]+\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\s+([A-Z]{2,20})(?=\s+\d|\s*$)', 'NAME', 0.82, 1, re.I)
+
+# First/middle name after field code 2: "2 JOHN MICHAEL 8" or "2 ANDREW JASON 8123"
+# Must be followed by field code 8 (address) which starts with digit
+add_pattern(r'\b2\s+([A-Z]{2,15}(?:\s+[A-Z]{2,15})?)\s+(?=\d{1,5}\s+[A-Z])', 'NAME', 0.80, 1)
+
 # === PATIENT NAME PATTERNS ===
 
 # Patient labeled patterns - REQUIRE COLON to avoid matching "Patient reports..."
@@ -695,6 +711,12 @@ add_pattern(r'(?:DL|DLN)[:\s#]+(\d{2}\s+\d{6})', 'DRIVER_LICENSE', 0.90, 1, re.I
 
 # === State ID (non-driver) ===
 add_pattern(r'(?:State\s*ID|ID\s*Card)[:\s#]+([A-Z0-9]{5,15})', 'STATE_ID', 0.88, 1, re.I)
+
+# === ID Card trailing numbers (document discriminator, inventory numbers) ===
+# These appear after "ORGAN DONOR", "DD:", or at end of ID card text
+add_pattern(r'(?:ORGAN\s*DONOR|VETERAN)\s+(\d{10,15})\s*$', 'UNIQUE_ID', 0.85, 1, re.I)
+# Document discriminator without DD label (often at end of ID)
+add_pattern(r'(?:DD[:\s]+\d{10,15}\s+)(\d{10,15})\s*$', 'UNIQUE_ID', 0.80, 1)
 
 # === Passport ===
 add_pattern(r'(?:Passport)[:\s#]+([A-Z0-9]{6,12})', 'PASSPORT', 0.88, 1, re.I)

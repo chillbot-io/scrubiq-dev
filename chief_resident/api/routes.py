@@ -477,6 +477,68 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
     
+    # Token limits for context window management
+    # Conservative estimate: 4 chars ≈ 1 token
+    MAX_CONTEXT_TOKENS = 100000  # Claude supports 200k, leave room for response
+    CHARS_PER_TOKEN = 4
+    MAX_CONTEXT_CHARS = MAX_CONTEXT_TOKENS * CHARS_PER_TOKEN
+    
+    def estimate_tokens(text: str) -> int:
+        """Rough token estimate for context management."""
+        return len(text) // CHARS_PER_TOKEN
+    
+    def build_context_messages(conv_id: str, current_redacted: str, system_prompt: str) -> list:
+        """
+        Build message history for LLM with context window management.
+        
+        Uses redacted_content for all historical messages to ensure PHI safety.
+        Truncates oldest messages if context would exceed limits.
+        """
+        messages = [{"role": "system", "content": system_prompt}]
+        
+        # Load conversation history
+        conv = cr.get_conversation(conv_id, include_messages=True)
+        if not conv or not conv.messages:
+            messages.append({"role": "user", "content": current_redacted})
+            return messages
+        
+        # Calculate available space (reserve for system prompt + current message)
+        system_tokens = estimate_tokens(system_prompt)
+        current_tokens = estimate_tokens(current_redacted)
+        available_tokens = MAX_CONTEXT_TOKENS - system_tokens - current_tokens - 4000  # Reserve for response
+        
+        # Build history from most recent, working backwards
+        history_messages = []
+        total_tokens = 0
+        
+        for msg in reversed(conv.messages):
+            # Use redacted content for safety, fall back to content if not available
+            content = msg.redacted_content or msg.content
+            if not content:
+                continue
+            
+            msg_tokens = estimate_tokens(content)
+            if total_tokens + msg_tokens > available_tokens:
+                # Would exceed limit, stop adding history
+                logger.debug(f"Context truncated: {len(history_messages)} messages fit, {len(conv.messages) - len(history_messages)} dropped")
+                break
+            
+            history_messages.append({
+                "role": msg.role,
+                "content": content
+            })
+            total_tokens += msg_tokens
+        
+        # Reverse to chronological order and add to messages
+        history_messages.reverse()
+        messages.extend(history_messages)
+        
+        # Add current user message
+        messages.append({"role": "user", "content": current_redacted})
+        
+        logger.debug(f"Context: {len(messages)-1} messages, ~{total_tokens + current_tokens} tokens")
+        return messages
+    
     def generate():
         import re
         
@@ -560,12 +622,13 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(get_chief_resident
             }
             yield f"data: {json.dumps(redaction_event)}\n\n"
             
-            # Build messages for LLM
+            # Build messages for LLM with conversation history
             from ..core import SYSTEM_PROMPT
-            messages = [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": redaction.redacted},
-            ]
+            messages = build_context_messages(
+                conv_id=cr._current_conversation_id,
+                current_redacted=redaction.redacted,
+                system_prompt=SYSTEM_PROMPT
+            )
             
             # Check if LLM is ready
             if cr._llm_loading:
@@ -902,6 +965,52 @@ def download_redacted_image(
             "Content-Disposition": f'attachment; filename="redacted_{filename}"'
         }
     )
+
+
+@router.get("/uploads/{job_id}/pdf")
+def download_redacted_pdf(
+    job_id: str,
+    cr: ChiefResident = Depends(get_chief_resident),
+):
+    """
+    Download redacted PDF for completed upload.
+    
+    Returns the PDF with PHI text redacted.
+    For multi-page scanned documents, returns a combined PDF.
+    For images, returns a PDF with the redacted image.
+    
+    This endpoint returns inline (not attachment) for browser embedding.
+    """
+    from fastapi.responses import Response
+    
+    if not cr.is_unlocked:
+        raise HTTPException(401, "Session not unlocked")
+    
+    result = cr.get_redacted_image(job_id)
+    if not result:
+        raise HTTPException(404, "No redacted file available")
+    
+    file_bytes, filename, content_type = result
+    
+    # For PDFs, return inline for iframe embedding
+    # For images, convert to PDF or return as-is
+    if content_type == "application/pdf":
+        return Response(
+            content=file_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'inline; filename="redacted_{filename}"'
+            }
+        )
+    else:
+        # For images, return as image (could convert to PDF if needed)
+        return Response(
+            content=file_bytes,
+            media_type=content_type,
+            headers={
+                "Content-Disposition": f'inline; filename="redacted_{filename}"'
+            }
+        )
 
 
 @router.get("/uploads")

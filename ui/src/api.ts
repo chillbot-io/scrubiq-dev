@@ -100,6 +100,9 @@ export class ApiError extends Error {
   }
 }
 
+// Session expired event - listen for this in App.tsx
+export const SESSION_EXPIRED_EVENT = 'chief-resident-session-expired';
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -113,6 +116,12 @@ async function request<T>(
     },
     ...options,
   });
+
+  // Handle session timeout
+  if (response.status === 401) {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    throw new ApiError(401, 'Session expired - please unlock again');
+  }
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: 'Unknown error' }));

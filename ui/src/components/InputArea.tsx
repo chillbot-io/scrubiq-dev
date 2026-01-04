@@ -273,15 +273,24 @@ export default function InputArea({
 
       {/* Footer */}
       <div className="flex items-center gap-2 mt-2 text-xs text-zinc-600">
-        <span>{getProviderName(selectedProvider)}</span>
-        <span>·</span>
-        <span>PHI redacted locally</span>
-        <span>·</span>
-        <span>HIPAA compliant</span>
-        {attachments.length > 0 && (
+        {!modelsReady ? (
+          <span className="text-amber-500 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
+            Loading detection models... This may take 10-30 seconds.
+          </span>
+        ) : (
           <>
+            <span>{getProviderName(selectedProvider)}</span>
             <span>·</span>
-            <span>{attachments.length} file{attachments.length > 1 ? 's' : ''}</span>
+            <span>PHI redacted locally</span>
+            <span>·</span>
+            <span>HIPAA compliant</span>
+            {attachments.length > 0 && (
+              <>
+                <span>·</span>
+                <span>{attachments.length} file{attachments.length > 1 ? 's' : ''}</span>
+              </>
+            )}
           </>
         )}
       </div>

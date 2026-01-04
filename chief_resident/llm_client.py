@@ -88,8 +88,11 @@ class AnthropicClient:
         "claude-sonnet-4": "claude-sonnet-4-20250514",
         "claude-opus-4": "claude-opus-4-20250514",
         "claude-haiku-4": "claude-haiku-4-20250414",
-        # Aliases for backward compatibility
+        # Common aliases that might come from frontend
+        "claude-3-5-sonnet-latest": "claude-sonnet-4-20250514",
+        "claude-3.5-sonnet-latest": "claude-sonnet-4-20250514",
         "claude-3.5-sonnet": "claude-sonnet-4-20250514",
+        "claude-3-5-sonnet": "claude-sonnet-4-20250514",
         "claude-3.5-haiku": "claude-haiku-4-20250414",
         # Claude 3 models (legacy)
         "claude-3-opus": "claude-3-opus-20240229",
@@ -153,7 +156,12 @@ class AnthropicClient:
         return self._client is not None
     
     def list_models(self) -> List[str]:
-        return list(self.MODEL_MAP.keys())
+        """Return models for dropdown (clean names only, no aliases)."""
+        return [
+            "claude-sonnet-4",
+            "claude-opus-4",
+            "claude-haiku-4",
+        ]
     
     def chat(
         self,
@@ -354,7 +362,14 @@ class OpenAIClient:
         return self._client is not None
     
     def list_models(self) -> List[str]:
-        return list(self.MODEL_MAP.keys())
+        """Return models for dropdown (clean names only)."""
+        return [
+            "gpt-4o",
+            "gpt-4o-mini",
+            "gpt-4-turbo",
+            "o1",
+            "o1-mini",
+        ]
     
     def chat(
         self,

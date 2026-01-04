@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { getStatus, getConversation, getGreeting, StatusResponse, getProvidersDetail, ProviderInfo } from './api';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { getStatus, getConversation, getGreeting, StatusResponse, getProvidersDetail, ProviderInfo, SESSION_EXPIRED_EVENT } from './api';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import VaultScreen from './components/VaultScreen';
 import Sidebar from './components/Sidebar';
 import ChatArea from './components/ChatArea';
@@ -14,7 +15,7 @@ function getTodayString(): string {
   return new Date().toISOString().split('T')[0];
 }
 
-export default function App() {
+function AppContent() {
   // Auth state
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,7 +30,7 @@ export default function App() {
   // Provider state
   const [providers, setProviders] = useState<Record<string, ProviderInfo>>({});
   const [selectedProvider, setSelectedProvider] = useState('anthropic');
-  const [selectedModel, setSelectedModel] = useState('claude-3-5-sonnet-latest');
+  const [selectedModel, setSelectedModel] = useState('claude-sonnet-4');
 
   // Model loading state
   const [modelsReady, setModelsReady] = useState(false);
@@ -40,6 +41,9 @@ export default function App() {
   const [currentSpans, setCurrentSpans] = useState<SpanInfo[]>([]);
   const [conversationTitle, setConversationTitle] = useState('New conversation');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  
+  // Loading state for conversation fetch
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
 
   // Greeting state
   const [greeting, setGreeting] = useState(DEFAULT_GREETING);
@@ -48,6 +52,55 @@ export default function App() {
   useEffect(() => {
     checkStatus();
   }, []);
+
+  // Listen for session expiry
+  useEffect(() => {
+    function handleSessionExpired() {
+      console.log('Session expired - locking');
+      handleLock();
+    }
+    
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      // Only handle when app is unlocked
+      if (!isUnlocked) return;
+      
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const modifier = isMac ? e.metaKey : e.ctrlKey;
+      
+      // Cmd/Ctrl + N: New chat
+      if (modifier && e.key === 'n') {
+        e.preventDefault();
+        handleNewChat();
+      }
+      
+      // Cmd/Ctrl + ,: Settings
+      if (modifier && e.key === ',') {
+        e.preventDefault();
+        setCurrentPage('settings');
+      }
+      
+      // Cmd/Ctrl + K: Toggle search (handled in Sidebar)
+      if (modifier && e.key === 'k') {
+        e.preventDefault();
+        // Focus search - dispatch custom event
+        window.dispatchEvent(new CustomEvent('toggle-search'));
+      }
+      
+      // Escape: Go back to chat from settings
+      if (e.key === 'Escape' && currentPage === 'settings') {
+        setCurrentPage('chat');
+      }
+    }
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isUnlocked, currentPage]);
 
   // Fetch providers and greeting on unlock
   useEffect(() => {
@@ -182,15 +235,16 @@ export default function App() {
     setConversationTitle(title);
   }
 
-  function handleNewChat() {
+  const handleNewChat = useCallback(() => {
     setMessages([]);
     setCurrentSpans([]);
     setConversationId(null);
     setConversationTitle('New conversation');
     setCurrentPage('chat');
-  }
+  }, []);
 
   async function handleSelectConversation(id: string) {
+    setIsLoadingConversation(true);
     try {
       const conv = await getConversation(id);
 
@@ -226,6 +280,8 @@ export default function App() {
       setCurrentSpans(allSpans);
     } catch (err) {
       console.error('Failed to load conversation:', err);
+    } finally {
+      setIsLoadingConversation(false);
     }
   }
 
@@ -289,20 +345,30 @@ export default function App() {
         {/* Main area */}
         {currentPage === 'chat' ? (
           <>
-            <ChatArea
-              messages={messages}
-              privacyMode={privacyMode}
-              onPrivacyToggle={() => setPrivacyMode(!privacyMode)}
-              onNewMessage={handleNewMessage}
-              onUpdateMessage={handleUpdateMessage}
-              onTitleUpdate={handleTitleUpdate}
-              conversationId={conversationId}
-              conversationTitle={conversationTitle}
-              modelsReady={modelsReady}
-              greeting={greeting}
-              selectedProvider={selectedProvider}
-              selectedModel={selectedModel}
-            />
+            {/* Loading overlay for conversation fetch */}
+            {isLoadingConversation ? (
+              <div className="flex-1 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="w-8 h-8 border-2 border-zinc-700 border-t-zinc-400 rounded-full animate-spin mx-auto mb-3" />
+                  <p className="text-zinc-500 text-sm">Loading conversation...</p>
+                </div>
+              </div>
+            ) : (
+              <ChatArea
+                messages={messages}
+                privacyMode={privacyMode}
+                onPrivacyToggle={() => setPrivacyMode(!privacyMode)}
+                onNewMessage={handleNewMessage}
+                onUpdateMessage={handleUpdateMessage}
+                onTitleUpdate={handleTitleUpdate}
+                conversationId={conversationId}
+                conversationTitle={conversationTitle}
+                modelsReady={modelsReady}
+                greeting={greeting}
+                selectedProvider={selectedProvider}
+                selectedModel={selectedModel}
+              />
+            )}
 
             <RedactionPanel
               collapsed={panelCollapsed}
@@ -316,5 +382,14 @@ export default function App() {
         )}
       </div>
     </div>
+  );
+}
+
+// Wrap with ErrorBoundary
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppContent />
+    </ErrorBoundary>
   );
 }

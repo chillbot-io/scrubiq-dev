@@ -176,6 +176,126 @@ def filter_short_names(spans: List[Span]) -> List[Span]:
     return result
 
 
+# ID CARD CONTEXT FILTERING
+
+# Patterns that indicate text is from an ID card (not clinical notes)
+_ID_CARD_PATTERNS = [
+    re.compile(r"DRIVER'?S?\s*LICENSE", re.I),
+    re.compile(r'\bDLN[:\s]', re.I),
+    re.compile(r'\bSTATE\s+ID\b', re.I),
+    re.compile(r'\bDUPS:\s*\d', re.I),  # Duplicate count on licenses
+    re.compile(r'\bCLASS:\s*[A-Z]', re.I),  # License class
+    re.compile(r'\bRESTR:', re.I),  # Restrictions
+    re.compile(r'\b\d+[a-z]?(?:EXP|ISS):', re.I),  # Field codes like 4bEXP:
+    re.compile(r'\bORGAN\s+DONOR\b', re.I),
+]
+
+def is_id_card_context(text: str) -> bool:
+    """
+    Detect if text appears to be from an ID card (driver's license, state ID).
+    
+    PHI-BERT is trained on clinical notes, so its MRN detections on ID cards
+    are unreliable false positives.
+    """
+    matches = sum(1 for p in _ID_CARD_PATTERNS if p.search(text))
+    return matches >= 2  # Require at least 2 ID card indicators
+
+
+def filter_ml_mrn_on_id_cards(spans: List[Span], text: str) -> List[Span]:
+    """
+    Filter out MRN detections from ML models when processing ID cards.
+    
+    PHI-BERT is trained on clinical notes where MRN patterns make sense.
+    On driver's licenses, it incorrectly flags:
+    - "000" (DUPS count)
+    - "99 999 999" (DL number)
+    - "1234567890123" (document discriminator)
+    
+    Rule-based MRN detections (with explicit "MRN:" labels) are kept.
+    """
+    if not is_id_card_context(text):
+        return spans  # Not an ID card, keep all spans
+    
+    result = []
+    for span in spans:
+        # Filter MRN from ML detectors on ID cards
+        if span.entity_type == "MRN" and span.detector in ("phi_bert", "pii_bert", "ml"):
+            # Skip this MRN - likely false positive on ID card
+            continue
+        result.append(span)
+    
+    return result
+
+
+# Common US city name suffixes (helps distinguish cities from names)
+_CITY_SUFFIXES = (
+    'burg', 'burgh', 'boro', 'borough', 'ville', 'view', 'field', 'ford',
+    'port', 'land', 'wood', 'dale', 'vale', 'ton', 'town', 'city', 'springs',
+    'falls', 'beach', 'heights', 'hills', 'park', 'lake', 'creek', 'ridge',
+    'haven', 'grove', 'mount', 'point', 'bay', 'island',
+)
+
+# Pattern for "CITY, ST" format
+_CITY_STATE_PATTERN = re.compile(
+    r'^([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)*),?\s*'
+    r'(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MA|MI|MN|MS|MO|'
+    r'MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)$',
+    re.I
+)
+
+
+def filter_city_as_name(spans: List[Span]) -> List[Span]:
+    """
+    Reclassify NAME spans that are actually city names to ADDRESS.
+    
+    Catches patterns like:
+    - "HARRISBURG, PA" detected as NAME_PROVIDER
+    - "Springfield" detected as NAME (ends in -field)
+    - "Pittsburgh" detected as NAME (ends in -burgh)
+    """
+    result = []
+    for span in spans:
+        if span.entity_type.startswith("NAME"):
+            text = span.text.strip()
+            
+            # Check for "CITY, STATE" pattern
+            if _CITY_STATE_PATTERN.match(text):
+                # Reclassify as ADDRESS
+                result.append(Span(
+                    start=span.start,
+                    end=span.end,
+                    text=span.text,
+                    entity_type="ADDRESS",
+                    confidence=span.confidence,
+                    detector=span.detector,
+                    tier=span.tier,
+                ))
+                continue
+            
+            # Check for city-like suffixes (case-insensitive)
+            text_lower = text.lower()
+            for suffix in _CITY_SUFFIXES:
+                if text_lower.endswith(suffix) and len(text) > len(suffix) + 2:
+                    # Looks like a city name - reclassify
+                    result.append(Span(
+                        start=span.start,
+                        end=span.end,
+                        text=span.text,
+                        entity_type="ADDRESS",
+                        confidence=span.confidence * 0.9,  # Slightly lower confidence
+                        detector=span.detector,
+                        tier=span.tier,
+                    ))
+                    break
+            else:
+                # Not a city, keep as-is
+                result.append(span)
+        else:
+            result.append(span)
+    
+    return result
+
+
 # ADDRESS MERGING
 
 def merge_adjacent_addresses(spans: List[Span], text: str) -> List[Span]:
@@ -851,6 +971,14 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
 
     # Step 7: Filter short NAME spans (e.g., "K.", "R." without larger context)
     deduped = filter_short_names(deduped)
+    
+    # Step 7b: Reclassify city names detected as NAME to ADDRESS
+    # Catches "HARRISBURG, PA" or names ending in -burg, -ville, etc.
+    deduped = filter_city_as_name(deduped)
+    
+    # Step 7c: Filter ML-based MRN on ID cards (PHI-BERT false positives)
+    if text:
+        deduped = filter_ml_mrn_on_id_cards(deduped, text)
 
     # Step 9: Sort by authority
     # Higher tier wins, then higher confidence, then longer span

@@ -13,7 +13,7 @@ from .patterns import PatternDetector
 from .ml import PHIBertDetector, PIIBertDetector
 from .ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
 from .dictionaries import DictionaryDetector
-from .structured import extract_structured_phi, StructuredExtractionResult
+from .structured import extract_structured_phi, StructuredExtractionResult, post_process_ocr, map_span_to_original
 
 
 logger = logging.getLogger(__name__)
@@ -135,21 +135,24 @@ class DetectorOrchestrator:
             timeout: Max seconds per detector
         
         Returns:
-            Combined spans from all detectors (may overlap)
+            Combined spans from all detectors (may overlap), in original text coordinates
         """
         if not text:
             return []
 
         all_spans: List[Span] = []
         processed_text = text
+        char_map: List[int] = []  # For mapping processed positions back to original
         
         # Step 1: Run structured extractor first (if enabled)
         # This does OCR post-processing and label-based extraction
         if self.enable_structured:
             try:
+                # Get the char_map for position mapping
+                processed_text, char_map = post_process_ocr(text)
+                
                 structured_result = extract_structured_phi(text)
                 all_spans.extend(structured_result.spans)
-                processed_text = structured_result.processed_text
                 
                 if structured_result.spans:
                     logger.info(
@@ -160,6 +163,7 @@ class DetectorOrchestrator:
                 logger.error(f"Structured extractor failed: {e}")
                 # Continue with original text
                 processed_text = text
+                char_map = []
 
         # Step 2: Run all other detectors on (possibly processed) text
         available = [d for d in self._detectors if d.is_available()]
@@ -173,7 +177,28 @@ class DetectorOrchestrator:
         else:
             other_spans = self._detect_sequential(processed_text, available)
         
-        all_spans.extend(other_spans)
+        # Step 3: Map pattern/ML spans back to original text coordinates
+        if char_map and processed_text != text:
+            mapped_spans = []
+            for span in other_spans:
+                orig_start, orig_end = map_span_to_original(
+                    span.start, span.end, span.text, char_map, text
+                )
+                # Get actual text at original position
+                orig_text = text[orig_start:orig_end] if orig_start < len(text) else span.text
+                
+                mapped_spans.append(Span(
+                    start=orig_start,
+                    end=orig_end,
+                    text=orig_text,
+                    entity_type=span.entity_type,
+                    confidence=span.confidence,
+                    detector=span.detector,
+                    tier=span.tier,
+                ))
+            all_spans.extend(mapped_spans)
+        else:
+            all_spans.extend(other_spans)
         
         return all_spans
 

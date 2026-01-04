@@ -11,11 +11,12 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, TYPE_CHECKING
+from typing import List, Optional, Dict, Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .ocr import OCREngine, OCRResult
     from .temp_storage import SecureTempDir
+    from .document_templates import DocumentType
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,13 @@ class ExtractionResult:
     # Temp directory containing rendered page images (for cleanup)
     temp_dir_path: Optional[str] = None
     
+    # Document intelligence (from EnhancedOCRProcessor)
+    document_type: Optional[str] = None  # e.g., "DRIVERS_LICENSE", "INSURANCE_MEDICARE"
+    is_id_document: bool = False  # True if ID card, insurance card, etc.
+    phi_fields: Optional[Dict[str, Any]] = None  # Pre-extracted PHI with categories
+    enhanced_text: Optional[str] = None  # Layout-improved text (if different from raw)
+    enhancements_applied: List[str] = field(default_factory=list)  # What processing was done
+    
     @property
     def has_scanned_pages(self) -> bool:
         """Check if any pages are scanned (need visual redaction)."""
@@ -56,6 +64,11 @@ class ExtractionResult:
     def scanned_page_count(self) -> int:
         """Count of scanned pages."""
         return sum(1 for p in self.page_infos if p.is_scanned)
+    
+    @property
+    def best_text(self) -> str:
+        """Return enhanced text if available, otherwise raw text."""
+        return self.enhanced_text if self.enhanced_text else self.text
 
 
 class BaseExtractor(ABC):
@@ -92,11 +105,12 @@ class BaseExtractor(ABC):
 
 class PDFExtractor(BaseExtractor):
     """
-    PDF text extractor using PyMuPDF.
+    PDF text extractor using PyMuPDF with document intelligence.
     
     Handles both text-layer PDFs and scanned documents:
     - Extracts text layer if available (native PDF)
     - Falls back to OCR for pages without text (scanned PDF)
+    - Uses EnhancedOCRProcessor for document type detection and PHI extraction
     
     For visual redaction support:
     - Renders scanned pages to temp files at 150 DPI
@@ -115,6 +129,7 @@ class PDFExtractor(BaseExtractor):
         self, 
         ocr_engine: Optional["OCREngine"] = None,
         temp_dir: Optional["SecureTempDir"] = None,
+        enable_enhanced_processing: bool = True,
     ):
         """
         Initialize PDF extractor.
@@ -122,9 +137,24 @@ class PDFExtractor(BaseExtractor):
         Args:
             ocr_engine: OCR engine for scanned pages
             temp_dir: Secure temp directory for page images (optional)
+            enable_enhanced_processing: Use EnhancedOCRProcessor for document intelligence
         """
         self.ocr_engine = ocr_engine
         self.temp_dir = temp_dir
+        self.enable_enhanced_processing = enable_enhanced_processing
+        self._enhanced_processor = None
+    
+    @property
+    def enhanced_processor(self):
+        """Lazy-load EnhancedOCRProcessor."""
+        if self._enhanced_processor is None and self.enable_enhanced_processing:
+            try:
+                from .enhanced_ocr import EnhancedOCRProcessor
+                self._enhanced_processor = EnhancedOCRProcessor()
+            except Exception as e:
+                logger.warning(f"Could not initialize EnhancedOCRProcessor: {e}")
+                self.enable_enhanced_processing = False
+        return self._enhanced_processor
     
     def can_handle(self, content_type: str, extension: str) -> bool:
         return (
@@ -139,7 +169,7 @@ class PDFExtractor(BaseExtractor):
         save_scanned_pages: bool = True,
     ) -> ExtractionResult:
         """
-        Extract text from PDF.
+        Extract text from PDF with document intelligence for scanned pages.
         
         Args:
             content: PDF bytes
@@ -148,7 +178,7 @@ class PDFExtractor(BaseExtractor):
                                to temp directory for visual redaction
                                
         Returns:
-            ExtractionResult with per-page info
+            ExtractionResult with per-page info and document intelligence
         """
         try:
             import fitz  # PyMuPDF
@@ -164,6 +194,14 @@ class PDFExtractor(BaseExtractor):
         ocr_confidences = []
         warnings = []
         
+        # Document intelligence (from first scanned page)
+        document_type = None
+        is_id_document = False
+        phi_fields = None
+        enhanced_texts = []
+        enhancements = []
+        first_scanned_processed = False
+        
         try:
             for i, page in enumerate(doc):
                 # Try to extract text layer
@@ -175,6 +213,7 @@ class PDFExtractor(BaseExtractor):
                 if has_native_text:
                     # Native text page - no visual redaction needed
                     pages_text.append(native_text)
+                    enhanced_texts.append(native_text)
                     page_infos.append(PageInfo(
                         page_num=i,
                         text=native_text,
@@ -192,13 +231,16 @@ class PDFExtractor(BaseExtractor):
                         # Render page to image
                         pix = page.get_pixmap(dpi=self.RENDER_DPI)
                         
-                        # Convert to PIL Image
+                        # Convert to PIL Image and numpy array
                         from PIL import Image
+                        import numpy as np
+                        
                         img = Image.frombytes(
                             "RGB", 
                             [pix.width, pix.height], 
                             pix.samples
                         )
+                        img_array = np.array(img)
                         
                         # Save to temp file if requested
                         temp_path = None
@@ -212,17 +254,48 @@ class PDFExtractor(BaseExtractor):
                             temp_path_obj = self.temp_dir.write_page(i, img_bytes)
                             temp_path = str(temp_path_obj)
                         
-                        # Run OCR with layout processing for visual redaction
-                        ocr_result = self.ocr_engine.extract_with_layout(img)
+                        # Get raw OCR with coordinates
+                        ocr_result = self.ocr_engine.extract_with_coordinates(img)
+                        
+                        # Apply enhanced processing
+                        enhanced_text = ocr_result.full_text
+                        
+                        if self.enable_enhanced_processing and self.enhanced_processor and ocr_result.blocks:
+                            try:
+                                enhanced_result = self.enhanced_processor.process(
+                                    image=img_array,
+                                    ocr_result=ocr_result,
+                                    apply_document_cleaning=True,
+                                )
+                                
+                                enhanced_text = enhanced_result.enhanced_text
+                                
+                                # Capture document type from first scanned page
+                                if not first_scanned_processed:
+                                    document_type = enhanced_result.document_type.name
+                                    is_id_document = enhanced_result.is_id_card
+                                    phi_fields = enhanced_result.phi_fields
+                                    enhancements = enhanced_result.enhancements_applied
+                                    first_scanned_processed = True
+                                    
+                                    logger.info(
+                                        f"PDF document intelligence (page {i+1}): "
+                                        f"type={document_type}, is_id={is_id_document}, "
+                                        f"phi_fields={len(phi_fields) if phi_fields else 0}"
+                                    )
+                                
+                            except Exception as e:
+                                logger.warning(f"Enhanced processing failed for page {i+1}: {e}")
                         
                         pages_text.append(ocr_result.full_text)
+                        enhanced_texts.append(enhanced_text)
                         ocr_pages.append(i)
                         ocr_results.append(ocr_result)
                         ocr_confidences.append(ocr_result.confidence)
                         
                         page_infos.append(PageInfo(
                             page_num=i,
-                            text=ocr_result.full_text,
+                            text=enhanced_text,
                             is_scanned=True,
                             ocr_result=ocr_result,
                             temp_image_path=temp_path,
@@ -231,6 +304,7 @@ class PDFExtractor(BaseExtractor):
                     except Exception as e:
                         logger.warning(f"OCR failed for page {i+1}: {e}")
                         pages_text.append("")
+                        enhanced_texts.append("")
                         warnings.append(f"OCR failed for page {i+1}: {e}")
                         page_infos.append(PageInfo(
                             page_num=i,
@@ -242,6 +316,7 @@ class PDFExtractor(BaseExtractor):
                 else:
                     # No OCR available
                     pages_text.append("")
+                    enhanced_texts.append("")
                     page_infos.append(PageInfo(
                         page_num=i,
                         text="",
@@ -267,6 +342,12 @@ class PDFExtractor(BaseExtractor):
                 ocr_results=ocr_results,
                 page_infos=page_infos,
                 temp_dir_path=str(self.temp_dir.path) if self.temp_dir and self.temp_dir.path else None,
+                # Document intelligence
+                document_type=document_type,
+                is_id_document=is_id_document,
+                phi_fields=phi_fields,
+                enhanced_text="\n\n".join(enhanced_texts) if enhanced_texts else None,
+                enhancements_applied=enhancements,
             )
             
         finally:
@@ -471,16 +552,22 @@ class XLSXExtractor(BaseExtractor):
 
 class ImageExtractor(BaseExtractor):
     """
-    Image text extractor using OCR.
+    Image text extractor using OCR with document intelligence.
     
     Handles JPEG, PNG, TIFF, HEIC, GIF, BMP, WebP.
     For multi-page TIFFs, saves individual pages to temp files.
+    
+    Uses EnhancedOCRProcessor for:
+    - Document type detection (driver's license, insurance card, etc.)
+    - Layout-aware text spacing
+    - Pre-extraction of PHI fields with HIPAA categories
     """
     
     def __init__(
         self, 
         ocr_engine: Optional["OCREngine"] = None,
         temp_dir: Optional["SecureTempDir"] = None,
+        enable_enhanced_processing: bool = True,
     ):
         """
         Initialize image extractor.
@@ -488,9 +575,25 @@ class ImageExtractor(BaseExtractor):
         Args:
             ocr_engine: OCR engine for text extraction
             temp_dir: Secure temp directory for page images (optional)
+            enable_enhanced_processing: Use EnhancedOCRProcessor for document intelligence
         """
         self.ocr_engine = ocr_engine
         self.temp_dir = temp_dir
+        self.enable_enhanced_processing = enable_enhanced_processing
+        self._enhanced_processor = None
+    
+    @property
+    def enhanced_processor(self):
+        """Lazy-load EnhancedOCRProcessor."""
+        if self._enhanced_processor is None and self.enable_enhanced_processing:
+            try:
+                from .enhanced_ocr import EnhancedOCRProcessor
+                self._enhanced_processor = EnhancedOCRProcessor()
+                logger.info("EnhancedOCRProcessor initialized for document intelligence")
+            except Exception as e:
+                logger.warning(f"Could not initialize EnhancedOCRProcessor: {e}")
+                self.enable_enhanced_processing = False
+        return self._enhanced_processor
     
     def can_handle(self, content_type: str, extension: str) -> bool:
         return (
@@ -506,7 +609,7 @@ class ImageExtractor(BaseExtractor):
         save_pages: bool = True,
     ) -> ExtractionResult:
         """
-        Extract text from image.
+        Extract text from image with document intelligence.
         
         Args:
             content: Image bytes
@@ -514,7 +617,7 @@ class ImageExtractor(BaseExtractor):
             save_pages: If True, save page images to temp directory
                        
         Returns:
-            ExtractionResult with OCR data and page info
+            ExtractionResult with OCR data, document type, and pre-extracted PHI
         """
         if not self.ocr_engine or not self.ocr_engine.is_available:
             return ExtractionResult(
@@ -528,6 +631,7 @@ class ImageExtractor(BaseExtractor):
         
         try:
             from PIL import Image
+            import numpy as np
             
             # Handle HEIC format
             if ext in (".heic", ".heif"):
@@ -552,6 +656,9 @@ class ImageExtractor(BaseExtractor):
             if img.mode not in ("RGB", "L"):
                 img = img.convert("RGB")
             
+            # Convert to numpy array for enhanced processing
+            img_array = np.array(img)
+            
             # Save to temp if requested
             temp_path = None
             if save_pages and self.temp_dir:
@@ -560,19 +667,51 @@ class ImageExtractor(BaseExtractor):
                 temp_path_obj = self.temp_dir.write_page(0, img_buffer.getvalue())
                 temp_path = str(temp_path_obj)
             
-            # OCR with coordinates and layout processing
-            ocr_result = self.ocr_engine.extract_with_layout(img)
+            # Get raw OCR with coordinates
+            ocr_result = self.ocr_engine.extract_with_coordinates(img)
+            
+            # Apply enhanced processing for document intelligence
+            document_type = None
+            is_id_document = False
+            phi_fields = None
+            enhanced_text = None
+            enhancements = []
+            
+            if self.enable_enhanced_processing and self.enhanced_processor and ocr_result.blocks:
+                try:
+                    enhanced_result = self.enhanced_processor.process(
+                        image=img_array,
+                        ocr_result=ocr_result,
+                        apply_document_cleaning=True,
+                    )
+                    
+                    document_type = enhanced_result.document_type.name
+                    is_id_document = enhanced_result.is_id_card
+                    phi_fields = enhanced_result.phi_fields
+                    enhanced_text = enhanced_result.enhanced_text
+                    enhancements = enhanced_result.enhancements_applied
+                    
+                    logger.info(
+                        f"Document intelligence: type={document_type}, "
+                        f"is_id={is_id_document}, "
+                        f"phi_fields={len(phi_fields) if phi_fields else 0}, "
+                        f"enhancements={enhancements}"
+                    )
+                    
+                except Exception as e:
+                    logger.warning(f"Enhanced OCR processing failed, using raw OCR: {e}")
+                    enhancements.append(f"enhanced_failed:{str(e)[:50]}")
             
             page_info = PageInfo(
                 page_num=0,
-                text=ocr_result.full_text,
+                text=enhanced_text or ocr_result.full_text,
                 is_scanned=True,
                 ocr_result=ocr_result,
                 temp_image_path=temp_path,
             )
             
             return ExtractionResult(
-                text=ocr_result.full_text,
+                text=ocr_result.full_text,  # Raw text for offset mapping
                 pages=1,
                 needs_ocr=True,
                 ocr_pages=[0],
@@ -580,6 +719,12 @@ class ImageExtractor(BaseExtractor):
                 ocr_results=[ocr_result],
                 page_infos=[page_info],
                 temp_dir_path=str(self.temp_dir.path) if self.temp_dir and self.temp_dir.path else None,
+                # Document intelligence
+                document_type=document_type,
+                is_id_document=is_id_document,
+                phi_fields=phi_fields,
+                enhanced_text=enhanced_text,
+                enhancements_applied=enhancements,
             )
             
         except Exception as e:
@@ -596,8 +741,9 @@ class ImageExtractor(BaseExtractor):
         filename: str,
         save_pages: bool = True,
     ) -> ExtractionResult:
-        """Extract text from multi-page TIFF with temp file storage."""
+        """Extract text from multi-page TIFF with document intelligence."""
         from PIL import Image
+        import numpy as np
         
         img = Image.open(io.BytesIO(content))
         
@@ -606,6 +752,13 @@ class ImageExtractor(BaseExtractor):
         ocr_results = []
         confidences = []
         
+        # Document intelligence (from first page)
+        document_type = None
+        is_id_document = False
+        phi_fields = None
+        enhanced_texts = []
+        enhancements = []
+        
         try:
             page_num = 0
             while True:
@@ -613,6 +766,7 @@ class ImageExtractor(BaseExtractor):
                 
                 # Convert to RGB
                 frame = img.convert("RGB")
+                frame_array = np.array(frame)
                 
                 # Save to temp if requested
                 temp_path = None
@@ -622,16 +776,40 @@ class ImageExtractor(BaseExtractor):
                     temp_path_obj = self.temp_dir.write_page(page_num, img_buffer.getvalue())
                     temp_path = str(temp_path_obj)
                 
-                # OCR with layout processing
-                ocr_result = self.ocr_engine.extract_with_layout(frame)
+                # Get raw OCR with coordinates
+                ocr_result = self.ocr_engine.extract_with_coordinates(frame)
+                
+                # Apply enhanced processing (document detection on first page)
+                enhanced_text = ocr_result.full_text
+                
+                if self.enable_enhanced_processing and self.enhanced_processor and ocr_result.blocks:
+                    try:
+                        enhanced_result = self.enhanced_processor.process(
+                            image=frame_array,
+                            ocr_result=ocr_result,
+                            apply_document_cleaning=True,
+                        )
+                        
+                        enhanced_text = enhanced_result.enhanced_text
+                        
+                        # Capture document type from first page
+                        if page_num == 0:
+                            document_type = enhanced_result.document_type.name
+                            is_id_document = enhanced_result.is_id_card
+                            phi_fields = enhanced_result.phi_fields
+                            enhancements = enhanced_result.enhancements_applied
+                        
+                    except Exception as e:
+                        logger.warning(f"Enhanced processing failed for page {page_num}: {e}")
                 
                 pages_text.append(ocr_result.full_text)
+                enhanced_texts.append(enhanced_text)
                 ocr_results.append(ocr_result)
                 confidences.append(ocr_result.confidence)
                 
                 page_infos.append(PageInfo(
                     page_num=page_num,
-                    text=ocr_result.full_text,
+                    text=enhanced_text,
                     is_scanned=True,
                     ocr_result=ocr_result,
                     temp_image_path=temp_path,
@@ -654,6 +832,12 @@ class ImageExtractor(BaseExtractor):
             ocr_results=ocr_results,
             page_infos=page_infos,
             temp_dir_path=str(self.temp_dir.path) if self.temp_dir and self.temp_dir.path else None,
+            # Document intelligence (from first page)
+            document_type=document_type,
+            is_id_document=is_id_document,
+            phi_fields=phi_fields,
+            enhanced_text="\n\n".join(enhanced_texts) if enhanced_texts else None,
+            enhancements_applied=enhancements,
         )
 
 

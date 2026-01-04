@@ -21,10 +21,11 @@ The order matters:
 
 import io
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List, Optional, TYPE_CHECKING
+from typing import List, Optional, Dict, Any, TYPE_CHECKING
 
 from .ocr import OCREngine, OCRResult
 from .extractor import (
@@ -35,6 +36,7 @@ from .extractor import (
     ImageExtractor,
     TextExtractor,
     RTFExtractor,
+    ExtractionResult,
 )
 from .validators import infer_content_type
 from .jobs import FileJob, JobStatus, JobManager
@@ -65,6 +67,105 @@ IMAGE_MIME_TYPES = {
 
 # MIME types that can produce visual redaction output
 VISUAL_REDACTION_MIME_TYPES = IMAGE_MIME_TYPES | {'application/pdf'}
+
+
+# Mapping from document_templates PHICategory to Span entity_type
+PHI_CATEGORY_TO_ENTITY_TYPE = {
+    'name': 'NAME',
+    'address': 'ADDRESS',
+    'date': 'DATE',
+    'phone': 'PHONE',
+    'fax': 'FAX',
+    'email': 'EMAIL',
+    'ssn': 'SSN',
+    'mrn': 'MRN',
+    'health_plan_id': 'HEALTH_PLAN_ID',
+    'account_number': 'ACCOUNT_NUMBER',
+    'license_number': 'DRIVER_LICENSE',
+    'vehicle_id': 'VIN',
+    'device_id': 'DEVICE_ID',
+    'url': 'URL',
+    'ip_address': 'IP_ADDRESS',
+    'biometric': 'BIOMETRIC_ID',
+    'photo': 'PHOTO_ID',
+    'other_unique_id': 'UNIQUE_ID',
+}
+
+
+def phi_fields_to_spans(
+    text: str, 
+    phi_fields: Dict[str, Any],
+    detector_name: str = "document_template"
+) -> List["Span"]:
+    """
+    Convert pre-extracted PHI fields to Span objects by finding them in text.
+    
+    This enables document-aware PHI detection to feed directly into the
+    detection pipeline as high-confidence, pre-validated spans.
+    
+    Args:
+        text: The text to search for PHI values
+        phi_fields: Dict from EnhancedOCRProcessor with structure:
+            {field_name: {value, phi_category, confidence, validated}}
+        detector_name: Name to use for detector attribution
+        
+    Returns:
+        List of Span objects for detected PHI values
+    """
+    from ..types import Span, Tier
+    
+    if not phi_fields or not text:
+        return []
+    
+    spans = []
+    
+    for field_name, field_data in phi_fields.items():
+        value = field_data.get('value')
+        phi_category = field_data.get('phi_category')
+        confidence = field_data.get('confidence', 0.9)
+        validated = field_data.get('validated', False)
+        
+        if not value or not phi_category:
+            continue
+        
+        # Map PHI category to entity type
+        entity_type = PHI_CATEGORY_TO_ENTITY_TYPE.get(phi_category, 'UNIQUE_ID')
+        
+        # Boost confidence if field was validated (checksum, format check, etc.)
+        if validated:
+            confidence = min(1.0, confidence + 0.1)
+        
+        # Find all occurrences of this value in the text
+        # Use word boundaries to avoid partial matches
+        try:
+            # Escape special regex characters in value
+            escaped_value = re.escape(value)
+            pattern = rf'\b{escaped_value}\b'
+            
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                # Create span with STRUCTURED tier (high authority)
+                span = Span(
+                    start=match.start(),
+                    end=match.end(),
+                    text=match.group(),
+                    entity_type=entity_type,
+                    confidence=confidence,
+                    detector=f"{detector_name}:{field_name}",
+                    tier=Tier.STRUCTURED,  # High authority - from document parsing
+                )
+                spans.append(span)
+                
+                logger.debug(
+                    f"PHI field '{field_name}' ({phi_category}) found at "
+                    f"{match.start()}-{match.end()}: {entity_type}"
+                )
+                
+        except re.error as e:
+            logger.warning(f"Regex error for PHI field '{field_name}': {e}")
+            continue
+    
+    logger.info(f"Converted {len(spans)} PHI fields to spans from document parsing")
+    return spans
 
 
 class FileProcessor:
@@ -725,7 +826,46 @@ class FileProcessor:
             )
             
             logger.info(f"Running PHI detection on {job.filename}")
+            
+            # Get pre-extracted PHI from document parsing (if available)
+            pre_extracted_spans = []
+            if extraction.phi_fields:
+                logger.info(
+                    f"Document intelligence: type={extraction.document_type}, "
+                    f"is_id={extraction.is_id_document}, "
+                    f"phi_fields={len(extraction.phi_fields)}"
+                )
+                pre_extracted_spans = phi_fields_to_spans(
+                    extraction.text,
+                    extraction.phi_fields,
+                    detector_name=f"doc_template:{extraction.document_type or 'unknown'}"
+                )
+            
+            # Run standard detection pipeline
             detection_spans = self.cr.detect_for_visual_redaction(extraction.text)
+            
+            # Merge pre-extracted spans with detected spans
+            # Pre-extracted spans have STRUCTURED tier (high authority)
+            if pre_extracted_spans:
+                # Add pre-extracted spans that don't overlap with existing detections
+                existing_ranges = set()
+                for span in detection_spans:
+                    existing_ranges.add((span.start, span.end))
+                
+                for span in pre_extracted_spans:
+                    # Check if this span overlaps with any existing detection
+                    overlaps = any(
+                        not (span.end <= existing[0] or span.start >= existing[1])
+                        for existing in existing_ranges
+                    )
+                    if not overlaps:
+                        detection_spans.append(span)
+                        existing_ranges.add((span.start, span.end))
+                
+                logger.info(
+                    f"Merged {len(pre_extracted_spans)} pre-extracted spans, "
+                    f"total spans: {len(detection_spans)}"
+                )
             
             # 6. Visual redaction (face blur + PHI redaction for images/scanned PDFs)
             has_redacted_image = False

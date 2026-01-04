@@ -11,6 +11,7 @@ Models required in models_dir/rapidocr/:
 """
 
 import logging
+import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,27 @@ if TYPE_CHECKING:
     from PIL import Image
 
 logger = logging.getLogger(__name__)
+
+
+def _clean_ocr_text(text: str) -> str:
+    """
+    Clean up common OCR artifacts from structured documents.
+    
+    Fixes:
+    - Stuck field codes: "15SEX:M" → "15 SEX: M"  
+    - Missing spaces after colons: "DOB:01/01/90" → "DOB: 01/01/90"
+    - Numbers stuck to words: "18EYES" → "18 EYES"
+    - Field codes with letters: "4dDLN" → "4d DLN"
+    """
+    # Add space between digits (optionally followed by lowercase) and uppercase letters
+    # 15SEX → 15 SEX, 18EYES → 18 EYES, 4dDLN → 4d DLN
+    text = re.sub(r'(\d[a-z]?)([A-Z]{2,})', r'\1 \2', text)
+    
+    # Add space after colon if followed by letter/digit without space
+    # DOB:01/01 → DOB: 01/01, SEX:M → SEX: M  
+    text = re.sub(r':([A-Za-z0-9])', r': \1', text)
+    
+    return text
 
 
 @dataclass
@@ -307,9 +329,34 @@ class OCREngine:
         
         result.sort(key=sort_key)
         
-        # Extract text, joining with newlines
-        lines = [item[1] for item in result]
-        return "\n".join(lines)
+        # Group blocks into lines and join with proper spacing
+        lines = []
+        current_line_parts = []
+        current_line_group = None
+        
+        for item in result:
+            bbox = item[0]
+            text = item[1]
+            y_top = min(bbox[0][1], bbox[1][1], bbox[2][1], bbox[3][1])
+            line_group = int(y_top / 20)
+            
+            if current_line_group is None:
+                current_line_group = line_group
+                current_line_parts.append(text)
+            elif line_group == current_line_group:
+                # Same line - add with space
+                current_line_parts.append(text)
+            else:
+                # New line - flush current and start new
+                lines.append(' '.join(current_line_parts))
+                current_line_parts = [text]
+                current_line_group = line_group
+        
+        # Flush final line
+        if current_line_parts:
+            lines.append(' '.join(current_line_parts))
+        
+        return _clean_ocr_text('\n'.join(lines))
     
     def extract_text_with_confidence(
         self,
@@ -342,10 +389,33 @@ class OCREngine:
         
         result.sort(key=sort_key)
         
-        lines = [item[1] for item in result]
         confidences = [item[2] for item in result]
         
-        text = "\n".join(lines)
+        # Group blocks into lines and join with proper spacing
+        lines = []
+        current_line_parts = []
+        current_line_group = None
+        
+        for item in result:
+            bbox = item[0]
+            text = item[1]
+            y_top = min(bbox[0][1], bbox[1][1], bbox[2][1], bbox[3][1])
+            line_group = int(y_top / 20)
+            
+            if current_line_group is None:
+                current_line_group = line_group
+                current_line_parts.append(text)
+            elif line_group == current_line_group:
+                current_line_parts.append(text)
+            else:
+                lines.append(' '.join(current_line_parts))
+                current_line_parts = [text]
+                current_line_group = line_group
+        
+        if current_line_parts:
+            lines.append(' '.join(current_line_parts))
+        
+        text = _clean_ocr_text('\n'.join(lines))
         avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
         
         return text, avg_confidence
@@ -402,8 +472,6 @@ class OCREngine:
         # Build blocks and offset map
         blocks = []
         offset_map = []
-        text_parts = []
-        current_offset = 0
         confidences = []
         
         for i, (bbox, text, conf) in enumerate(result):
@@ -412,19 +480,72 @@ class OCREngine:
                 bbox=bbox,
                 confidence=conf,
             ))
+            confidences.append(conf)
+        
+        # Build text with proper spacing:
+        # - Same line (same line_group) → space between blocks
+        # - Different lines → newline between blocks
+        lines = []
+        current_line_parts = []
+        current_line_group = None
+        
+        for i, block in enumerate(blocks):
+            y_top = min(p[1] for p in block.bbox)
+            line_group = int(y_top / 20)
+            
+            if current_line_group is None:
+                current_line_group = line_group
+                current_line_parts.append(block.text)
+            elif line_group == current_line_group:
+                # Same line - add with space
+                current_line_parts.append(block.text)
+            else:
+                # New line - flush current line and start new
+                lines.append(' '.join(current_line_parts))
+                current_line_parts = [block.text]
+                current_line_group = line_group
+        
+        # Flush final line
+        if current_line_parts:
+            lines.append(' '.join(current_line_parts))
+        
+        # Join lines - DON'T apply _clean_ocr_text() here because it would
+        # break the offset_map alignment (it adds characters like "15SEX" → "15 SEX")
+        # The spacing fix between blocks is the important one for readability.
+        # OCR artifact cleanup happens elsewhere in the pipeline.
+        full_text = '\n'.join(lines)
+        
+        # Build offset map for the properly-spaced text
+        offset_map = []
+        current_offset = 0
+        line_idx = 0
+        block_in_line = 0
+        
+        for i, block in enumerate(blocks):
+            y_top = min(p[1] for p in block.bbox)
+            line_group = int(y_top / 20)
+            
+            # Check if we've moved to a new line
+            if i > 0:
+                prev_y_top = min(p[1] for p in blocks[i-1].bbox)
+                prev_line_group = int(prev_y_top / 20)
+                if line_group != prev_line_group:
+                    # New line - add newline offset
+                    current_offset += 1  # for \n
+                    block_in_line = 0
+                else:
+                    # Same line - add space offset
+                    current_offset += 1  # for space
             
             start = current_offset
-            end = current_offset + len(text)
+            end = current_offset + len(block.text)
             offset_map.append((start, end, i))
-            
-            text_parts.append(text)
-            current_offset = end + 1  # +1 for newline separator
-            confidences.append(conf)
+            current_offset = end
         
         avg_confidence = sum(confidences) / len(confidences) if confidences else 0.0
         
         return OCRResult(
-            full_text="\n".join(text_parts),
+            full_text=full_text,
             blocks=blocks,
             offset_map=offset_map,
             confidence=avg_confidence,
@@ -433,30 +554,41 @@ class OCREngine:
     def extract_with_layout(
         self,
         image: Union[str, Path, "np.ndarray", "Image.Image"],
-        apply_layout_processing: bool = False,  # Disabled by default until tuned
+        apply_layout_processing: bool = False,
     ) -> OCRResult:
         """
         Extract text with bounding boxes and optional layout processing.
         
-        For structured documents (driver's licenses, insurance cards),
-        layout processing groups label:value pairs and cleans field codes.
+        .. deprecated::
+            The apply_layout_processing parameter uses the deprecated layout.py.
+            For document intelligence, use EnhancedOCRProcessor directly in
+            your extraction pipeline, which is wired up in ImageExtractor
+            and PDFExtractor by default.
         
         Args:
             image: Image to process
             apply_layout_processing: Whether to apply layout-aware cleanup
+                (deprecated - use EnhancedOCRProcessor instead)
             
         Returns:
-            OCRResult with cleaned text and bounding boxes
+            OCRResult with text and bounding boxes
         """
-        # Get raw OCR result
+        # Get raw OCR result (with proper spacing from our fixed extract_with_coordinates)
         result = self.extract_with_coordinates(image)
         
         if not apply_layout_processing or not result.blocks:
             return result
         
-        # Apply layout processing
+        # Apply legacy layout processing (deprecated)
         try:
             from .layout import process_structured_document
+            import warnings
+            warnings.warn(
+                "apply_layout_processing=True uses deprecated layout.py. "
+                "Use EnhancedOCRProcessor for document intelligence.",
+                DeprecationWarning,
+                stacklevel=2
+            )
             return process_structured_document(result)
         except Exception as e:
             logger.warning(f"Layout processing failed, using raw OCR: {e}")

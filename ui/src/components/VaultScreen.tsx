@@ -63,11 +63,11 @@ export default function VaultScreen({
       <div className="w-full max-w-sm px-8">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700 flex items-center justify-center mb-4">
-            <Shield className="w-8 h-8 text-zinc-400" strokeWidth={1.5} />
+          <div className="w-16 h-16 rounded-2xl bg-zinc-800 border border-zinc-700 flex items-center justify-center mb-4">
+            <Shield className="w-8 h-8 text-amber-500" strokeWidth={1.5} />
           </div>
-          <h1 className="text-2xl font-semibold text-zinc-100">Chief Resident</h1>
-          <p className="text-sm text-zinc-500 mt-1">PHI Detection & Redaction</p>
+          <h1 className="text-2xl font-semibold text-white">Chief Resident</h1>
+          <p className="text-sm text-zinc-400 mt-1">PHI Detection & Redaction</p>
         </div>
 
         {/* Card */}

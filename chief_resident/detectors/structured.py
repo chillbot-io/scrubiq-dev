@@ -575,27 +575,202 @@ OCR_FIXES: List[OCRFix] = [
         "Split document discriminator (5DD:123 → 5 DD: 123)"
     ),
     
+    # -------------------------------------------------------------------------
+    # Split single digit field code + ALL CAPS name (ID cards)
+    # -------------------------------------------------------------------------
+    OCRFix(
+        re.compile(r'\b(\d)([A-Z]{2,})\b'),
+        r'\1 \2',
+        "Split field code from name (2ANDREW → 2 ANDREW, 1SAMPLE → 1 SAMPLE)"
+    ),
+    
     # NOTE: "Collapse multiple spaces" rule was REMOVED
     # It was causing position mapping bugs when other detectors run on
     # processed_text but return positions that get applied to original text.
 ]
 
 
-def post_process_ocr(text: str) -> Tuple[str, List[Tuple[int, int, int, int]]]:
+def post_process_ocr(text: str) -> Tuple[str, List[int]]:
     """
-    Apply OCR post-processing fixes.
+    Apply OCR post-processing fixes with position tracking.
     
     Returns:
-        Tuple of (fixed_text, offset_map) where offset_map tracks position changes
-        for span adjustment. Each entry is (old_start, old_end, new_start, new_end).
+        Tuple of (fixed_text, char_map) where char_map[i] gives the position
+        in original text that corresponds to position i in fixed_text.
+        Use char_map directly: original_pos = char_map[processed_pos]
     """
     result = text
-    # For now, simplified - we'll handle offset tracking if needed
     
+    # Apply all fixes
     for fix in OCR_FIXES:
         result = fix.pattern.sub(fix.replacement, result)
     
-    return result, []
+    # Build character-level mapping from processed -> original
+    # Using a simple alignment algorithm
+    char_map = _build_char_map(text, result)
+    
+    return result, char_map
+
+
+def _build_char_map(original: str, processed: str) -> List[int]:
+    """
+    Build a character-level map from processed positions to original positions.
+    
+    Uses a greedy alignment approach that handles insertions, deletions, and substitutions.
+    
+    Returns:
+        List where char_map[processed_pos] = original_pos
+    """
+    if original == processed:
+        return list(range(len(processed)))
+    
+    # Use dynamic programming to find alignment
+    # But for efficiency, use a simpler greedy approach with local matching
+    
+    char_map = []
+    orig_pos = 0
+    proc_pos = 0
+    
+    while proc_pos < len(processed):
+        if orig_pos < len(original) and processed[proc_pos] == original[orig_pos]:
+            # Characters match - direct mapping
+            char_map.append(orig_pos)
+            orig_pos += 1
+            proc_pos += 1
+        elif orig_pos < len(original) and processed[proc_pos] == ' ':
+            # Space in processed might be an insertion (from OCR fixes like "2ANDREW" -> "2 ANDREW")
+            # Check if skipping this space aligns better
+            if proc_pos + 1 < len(processed) and processed[proc_pos + 1] == original[orig_pos]:
+                # This space was inserted - map it to current original position
+                char_map.append(orig_pos)
+                proc_pos += 1
+            else:
+                # Space exists in both or is a replacement
+                char_map.append(orig_pos)
+                orig_pos += 1
+                proc_pos += 1
+        elif orig_pos < len(original):
+            # Characters don't match - try to find where they sync up
+            # Look ahead in original for current processed char
+            lookahead = original[orig_pos:orig_pos+10]
+            if processed[proc_pos] in lookahead:
+                # Skip chars in original until we match
+                skip = lookahead.index(processed[proc_pos])
+                orig_pos += skip
+                char_map.append(orig_pos)
+                orig_pos += 1
+                proc_pos += 1
+            else:
+                # No match found - this char was inserted in processed
+                # Map to current original position
+                char_map.append(orig_pos)
+                proc_pos += 1
+        else:
+            # Ran out of original text - map remaining to end
+            char_map.append(len(original) - 1)
+            proc_pos += 1
+    
+    return char_map
+
+
+def map_processed_to_original(processed_pos: int, char_map: List[int]) -> int:
+    """
+    Map a position in processed text back to position in original text.
+    
+    Args:
+        processed_pos: Position in processed (post-OCR-fix) text
+        char_map: Character map from post_process_ocr
+        
+    Returns:
+        Corresponding position in original text
+    """
+    if not char_map:
+        return processed_pos
+    
+    if processed_pos < 0:
+        return 0
+    
+    if processed_pos >= len(char_map):
+        # Beyond end of map - return last mapped position + offset
+        if char_map:
+            return char_map[-1] + (processed_pos - len(char_map) + 1)
+        return processed_pos
+    
+    return char_map[processed_pos]
+
+
+def map_span_to_original(
+    span_start: int, 
+    span_end: int, 
+    span_text: str,
+    char_map: List[int],
+    original_text: str
+) -> Tuple[int, int]:
+    """
+    Map a span from processed text coordinates to original text coordinates.
+    
+    Args:
+        span_start: Start position in processed text
+        span_end: End position in processed text  
+        span_text: The text content of the span
+        char_map: Character map from post_process_ocr
+        original_text: The original (pre-OCR-fix) text
+        
+    Returns:
+        Tuple of (original_start, original_end)
+    """
+    if not char_map:
+        return span_start, span_end
+    
+    # Map start and end positions
+    orig_start = map_processed_to_original(span_start, char_map)
+    
+    # For end position, we want the position AFTER the last character
+    # So map (span_end - 1) and add 1
+    if span_end > 0:
+        orig_end = map_processed_to_original(span_end - 1, char_map) + 1
+    else:
+        orig_end = orig_start
+    
+    # Ensure bounds are valid
+    orig_start = max(0, min(orig_start, len(original_text)))
+    orig_end = max(orig_start, min(orig_end, len(original_text)))
+    
+    # Verify the mapping by checking if original text at this position
+    # matches or is similar to span_text
+    orig_text_at_pos = original_text[orig_start:orig_end]
+    
+    # If texts don't match well, try to find span_text in original near this position
+    if not _texts_similar(orig_text_at_pos, span_text):
+        # Search nearby in original
+        search_start = max(0, orig_start - 20)
+        search_end = min(len(original_text), orig_end + 20)
+        
+        # Try to find exact match first
+        pos = original_text.find(span_text, search_start)
+        if pos >= 0 and pos < search_end:
+            return pos, pos + len(span_text)
+        
+        # Try to find compacted version (without spaces added by OCR fixes)
+        compact = span_text.replace(' ', '')
+        for i in range(search_start, min(search_end, len(original_text) - len(compact) + 1)):
+            if original_text[i:].replace(' ', '').startswith(compact):
+                # Found it - find the actual end position
+                chars_needed = len(compact)
+                end_pos = i
+                while chars_needed > 0 and end_pos < len(original_text):
+                    if original_text[end_pos] != ' ':
+                        chars_needed -= 1
+                    end_pos += 1
+                return i, end_pos
+    
+    return orig_start, orig_end
+
+
+def _texts_similar(text1: str, text2: str) -> bool:
+    """Check if two texts are similar (ignoring spacing differences from OCR fixes)."""
+    # Remove spaces and compare
+    return text1.replace(' ', '').upper() == text2.replace(' ', '').upper()
 
 
 # LABEL DETECTION
@@ -1161,10 +1336,10 @@ def extract_structured_phi(text: str) -> StructuredExtractionResult:
         text: OCR text from document
     
     Returns:
-        StructuredExtractionResult with detected PHI spans
+        StructuredExtractionResult with detected PHI spans (in original text coordinates)
     """
-    # Step 1: Post-process OCR
-    processed_text, _ = post_process_ocr(text)
+    # Step 1: Post-process OCR with edit tracking
+    processed_text, edits = post_process_ocr(text)
     
     # Step 2: Detect labels
     labels = detect_labels(processed_text)
@@ -1178,8 +1353,8 @@ def extract_structured_phi(text: str) -> StructuredExtractionResult:
         if field:
             fields.append(field)
     
-    # Step 4: Convert to spans
-    spans = []
+    # Step 4: Convert to spans (still in processed text coordinates)
+    processed_spans = []
     for field in fields:
         span = Span(
             start=field.value_start,
@@ -1190,19 +1365,39 @@ def extract_structured_phi(text: str) -> StructuredExtractionResult:
             detector="structured",
             tier=3,  # STRUCTURED tier - higher than PATTERN
         )
-        spans.append(span)
+        processed_spans.append(span)
     
-    # Step 5: Detect unlabeled addresses
-    address_spans = detect_unlabeled_addresses(processed_text, spans)
-    spans.extend(address_spans)
+    # Step 5: Detect unlabeled addresses (in processed text)
+    address_spans = detect_unlabeled_addresses(processed_text, processed_spans)
+    processed_spans.extend(address_spans)
+    
+    # Step 6: Map all spans back to original text coordinates
+    original_spans = []
+    for span in processed_spans:
+        orig_start, orig_end = map_span_to_original(
+            span.start, span.end, span.text, edits, text
+        )
+        
+        # Get the actual text from original at mapped position
+        orig_text = text[orig_start:orig_end] if orig_start < len(text) else span.text
+        
+        original_spans.append(Span(
+            start=orig_start,
+            end=orig_end,
+            text=orig_text,
+            entity_type=span.entity_type,
+            confidence=span.confidence,
+            detector=span.detector,
+            tier=span.tier,
+        ))
     
     logger.debug(
         f"Structured extraction: {len(labels)} labels found, "
-        f"{len(fields)} fields extracted, {len(spans)} spans"
+        f"{len(fields)} fields extracted, {len(original_spans)} spans"
     )
     
     return StructuredExtractionResult(
-        spans=spans,
+        spans=original_spans,
         processed_text=processed_text,
         labels_found=len(labels),
         fields_extracted=len(fields),

@@ -1,6 +1,20 @@
 """
 Layout-aware OCR post-processing for structured documents.
 
+.. deprecated::
+    This module is DEPRECATED in favor of the more comprehensive:
+    - document_templates.py: Full document parsers with HIPAA PHI categorization
+    - enhanced_ocr.py: EnhancedOCRProcessor orchestrating document intelligence
+    
+    The functionality here has been superseded by those modules which provide:
+    - 10+ document type parsers (DL, insurance, Medicare, passport, CMS-1500, etc.)
+    - Field-level PHI extraction with HIPAA Safe Harbor categories
+    - Validation (checksums, format verification)
+    - Better OCR cleanup and spacing
+    
+    This module is kept for backwards compatibility but should not be used
+    for new development. Use EnhancedOCRProcessor instead.
+
 Handles driver's licenses, insurance cards, and other form-style documents
 where field labels and values have spatial relationships.
 
@@ -15,12 +29,21 @@ This module uses bounding box coordinates to:
 
 import logging
 import re
+import warnings
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from .ocr import OCRBlock, OCRResult
 
 logger = logging.getLogger(__name__)
+
+# Emit deprecation warning on import
+warnings.warn(
+    "chief_resident.files.layout is deprecated. "
+    "Use enhanced_ocr.EnhancedOCRProcessor instead.",
+    DeprecationWarning,
+    stacklevel=2
+)
 
 
 # =============================================================================

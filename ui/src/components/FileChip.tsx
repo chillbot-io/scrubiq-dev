@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Eye, FileText, Image, FileSpreadsheet, File } from 'lucide-react';
+import { X, Eye, FileText, Image, FileSpreadsheet, File, Download } from 'lucide-react';
 import { getUploadStatus, getUploadResult, getRedactedImageUrl, UploadResultResponse } from '../api';
 import { usePollingEffect } from '../hooks/usePollingEffect';
 import { ImagePreviewModal } from './ImagePreviewModal';
@@ -37,6 +37,15 @@ const STATUS_CONFIG: Record<string, { colorClass: string; label: string }> = {
   complete: { colorClass: 'text-emerald-400', label: 'Ready' },
   failed: { colorClass: 'text-red-400', label: 'Failed' },
 };
+
+// File types that can be previewed
+const PREVIEWABLE_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'application/pdf',
+];
 
 export interface FileAttachment {
   id: string;
@@ -87,7 +96,10 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
 
   const phiCount = result?.spans?.length || 0;
   const isProcessing = !['complete', 'failed', 'pending'].includes(status);
+  const isImage = file.type.startsWith('image/');
+  const isPdf = file.type === 'application/pdf';
   const hasRedactedImage = status === 'complete' && result?.has_redacted_image && jobId && !imageError;
+  const canPreview = status === 'complete' && PREVIEWABLE_TYPES.includes(file.type) && jobId;
   const statusInfo = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
 
   const formatSize = (bytes: number) => {
@@ -162,11 +174,11 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
           )}
 
           {/* Preview button */}
-          {hasRedactedImage && (
+          {canPreview && (
             <button
               onClick={() => setShowPreview(true)}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700 rounded transition-colors"
-              title="Preview redacted image"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-white hover:bg-zinc-700 rounded transition-colors"
+              title={`Preview ${isPdf ? 'PDF' : 'image'}`}
             >
               <Eye className="w-3 h-3" />
               <span>Preview</span>
@@ -195,13 +207,15 @@ export default function FileChip({ attachment, onRemove, onStatusUpdate, onCompl
         </button>
       </div>
       
-      {/* Image Preview Modal */}
-      {showPreview && hasRedactedImage && (
+      {/* Image/PDF Preview Modal */}
+      {showPreview && canPreview && (
         <ImagePreviewModal
           jobId={jobId!}
           filename={file.name}
           phiCount={phiCount}
           onClose={() => setShowPreview(false)}
+          isPdf={isPdf}
+          hasRedactedImage={hasRedactedImage}
         />
       )}
     </>

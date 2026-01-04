@@ -78,10 +78,10 @@ export default function Header({
     <header className="h-14 border-b border-zinc-800 bg-zinc-900/50 flex items-center justify-between px-4">
       {/* Logo */}
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-zinc-700 to-zinc-800 flex items-center justify-center">
-          <span className="text-sm font-bold text-zinc-300">CR</span>
+        <div className="w-8 h-8 rounded-lg bg-amber-600 flex items-center justify-center">
+          <span className="text-sm font-bold text-white">CR</span>
         </div>
-        <span className="text-xl font-semibold text-zinc-300 hidden sm:block">
+        <span className="text-xl font-semibold text-white hidden sm:block">
           Chief Resident
         </span>
       </div>
@@ -89,13 +89,13 @@ export default function Header({
       {/* Center - Model selector */}
       <div className="flex-1 flex justify-center">
         <Select value={currentValue} onValueChange={handleValueChange}>
-          <SelectTrigger className="w-[200px] bg-zinc-800/50 border-zinc-700 text-zinc-200 focus:ring-zinc-600">
+          <SelectTrigger className="w-[200px] bg-zinc-800/50 border-zinc-700 text-white focus:ring-zinc-600">
             <SelectValue>{getDisplayName()}</SelectValue>
           </SelectTrigger>
           <SelectContent className="bg-zinc-900 border-zinc-700">
             {Object.entries(providers).map(([providerKey, provider]) => (
               <SelectGroup key={providerKey}>
-                <SelectLabel className="text-zinc-500 text-xs font-mono uppercase tracking-wider">
+                <SelectLabel className="text-zinc-400 text-xs font-mono uppercase tracking-wider">
                   {provider.name}
                   {!provider.available && (
                     <span className="ml-2 text-zinc-600">(no key)</span>
@@ -106,7 +106,7 @@ export default function Header({
                     key={`${providerKey}:${model}`}
                     value={`${providerKey}:${model}`}
                     disabled={!provider.available}
-                    className="text-zinc-300 focus:bg-zinc-800 focus:text-zinc-100"
+                    className="text-zinc-200 focus:bg-zinc-800 focus:text-white"
                   >
                     {formatModelName(model)}
                   </SelectItem>
