@@ -226,11 +226,11 @@ class JobManager:
     def update_job(
         self,
         job_id: str,
-        status: JobStatus = None,
-        progress: float = None,
-        pages_total: int = None,
-        pages_processed: int = None,
-        status_message: str = None,
+        status: Optional[JobStatus] = None,
+        progress: Optional[float] = None,
+        pages_total: Optional[int] = None,
+        pages_processed: Optional[int] = None,
+        status_message: Optional[str] = None,
     ) -> Optional[FileJob]:
         """
         Update job status.

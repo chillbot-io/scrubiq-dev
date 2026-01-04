@@ -41,6 +41,7 @@ from .extractor import (
 from .validators import infer_content_type
 from .jobs import FileJob, JobStatus, JobManager
 from .temp_storage import SecureTempDir
+from ..constants import MAX_DOCUMENT_PAGES, MAX_PAGE_WORKERS, MODEL_LOAD_TIMEOUT
 
 if TYPE_CHECKING:
     from ..core import ChiefResident
@@ -49,11 +50,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-
-# Processing limits
-MAX_PAGES = 50  # Maximum pages per document
-MAX_PAGE_WORKERS = 4  # Workers for parallel page processing
-MODEL_LOAD_TIMEOUT = 60.0  # Seconds to wait for model loading
 
 # Image MIME types that should have face detection applied
 IMAGE_MIME_TYPES = {
@@ -789,8 +785,8 @@ class FileProcessor:
             extraction = extractor.extract(content, job.filename)
             
             # Check page limit
-            if extraction.pages > MAX_PAGES:
-                job.set_error(f"Document exceeds {MAX_PAGES} page limit ({extraction.pages} pages)")
+            if extraction.pages > MAX_DOCUMENT_PAGES:
+                job.set_error(f"Document exceeds {MAX_DOCUMENT_PAGES} page limit ({extraction.pages} pages)")
                 return
             
             # Update page count

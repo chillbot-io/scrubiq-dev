@@ -14,6 +14,13 @@ from typing import Optional
 from contextlib import contextmanager
 import logging
 
+from ..constants import (
+    DATABASE_LOCK_TIMEOUT,
+    DB_MAX_RETRIES,
+    DB_RETRY_BASE_DELAY,
+    DB_RETRY_MAX_DELAY,
+)
+
 logger = logging.getLogger(__name__)
 
 # Try to import SQLCipher, fall back to regular sqlite3
@@ -136,11 +143,6 @@ CREATE TABLE IF NOT EXISTS auth_state (
 );
 """
 
-# Retry configuration for database locking
-MAX_RETRIES = 5
-RETRY_BASE_DELAY = 0.1  # seconds
-RETRY_MAX_DELAY = 2.0   # seconds
-
 
 class Database:
     """
@@ -186,7 +188,7 @@ class Database:
                 str(self.db_path),
                 check_same_thread=False,
                 isolation_level="DEFERRED",
-                timeout=30.0  # 30 second timeout for locks
+                timeout=DATABASE_LOCK_TIMEOUT
             )
             # Set encryption key (hex-encoded for safety)
             key_hex = self._encryption_key.hex()
@@ -198,7 +200,7 @@ class Database:
                 str(self.db_path),
                 check_same_thread=False,
                 isolation_level="DEFERRED",
-                timeout=30.0  # 30 second timeout for locks
+                timeout=DATABASE_LOCK_TIMEOUT
             )
             if self._encryption_key and not _SQLCIPHER_AVAILABLE:
                 logger.warning(
@@ -401,28 +403,28 @@ class Database:
     def _execute_with_retry(self, func, *args, **kwargs):
         """Execute a database operation with retry logic for locking errors."""
         last_error = None
-        delay = RETRY_BASE_DELAY
+        delay = DB_RETRY_BASE_DELAY
         
-        for attempt in range(MAX_RETRIES):
+        for attempt in range(DB_MAX_RETRIES):
             try:
                 return func(*args, **kwargs)
             except sqlite3.OperationalError as e:
                 error_msg = str(e).lower()
                 if "locked" in error_msg or "busy" in error_msg:
                     last_error = e
-                    if attempt < MAX_RETRIES - 1:
+                    if attempt < DB_MAX_RETRIES - 1:
                         logger.warning(
-                            f"Database locked, retry {attempt + 1}/{MAX_RETRIES} "
+                            f"Database locked, retry {attempt + 1}/{DB_MAX_RETRIES} "
                             f"after {delay:.2f}s"
                         )
                         time.sleep(delay)
-                        delay = min(delay * 2, RETRY_MAX_DELAY)  # Exponential backoff
+                        delay = min(delay * 2, DB_RETRY_MAX_DELAY)
                         continue
                 raise  # Re-raise non-locking errors immediately
         
         # All retries exhausted
         raise sqlite3.OperationalError(
-            f"Database locked after {MAX_RETRIES} retries: {last_error}"
+            f"Database locked after {DB_MAX_RETRIES} retries: {last_error}"
         )
 
     @contextmanager

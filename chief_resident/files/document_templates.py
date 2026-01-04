@@ -1780,7 +1780,7 @@ def get_parser(doc_type: DocumentType) -> Optional[DocumentParser]:
     return None
 
 
-def parse_document(text: str, doc_type: DocumentType = None, aspect_ratio: float = None) -> DocumentParseResult:
+def parse_document(text: str, doc_type: Optional[DocumentType] = None, aspect_ratio: Optional[float] = None) -> DocumentParseResult:
     """
     Parse a document, auto-detecting type if not specified.
     
@@ -1816,7 +1816,7 @@ def parse_document(text: str, doc_type: DocumentType = None, aspect_ratio: float
     )
 
 
-def clean_document_text(text: str, doc_type: DocumentType = None, aspect_ratio: float = None) -> str:
+def clean_document_text(text: str, doc_type: Optional[DocumentType] = None, aspect_ratio: Optional[float] = None) -> str:
     """
     Convenience function to clean document text by removing field labels.
     
@@ -1837,7 +1837,7 @@ def clean_document_text(text: str, doc_type: DocumentType = None, aspect_ratio: 
     return text
 
 
-def extract_phi_fields(text: str, doc_type: DocumentType = None) -> Dict[str, ExtractedField]:
+def extract_phi_fields(text: str, doc_type: Optional[DocumentType] = None) -> Dict[str, ExtractedField]:
     """
     Extract only PHI-classified fields from document.
     

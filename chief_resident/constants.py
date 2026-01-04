@@ -1,0 +1,114 @@
+"""
+Central constants for Chief Resident.
+
+All magic numbers, timeouts, and limits defined here.
+Import from this module rather than hardcoding values.
+"""
+
+__all__ = [
+    # Rate limiting
+    "UNLOCK_RATE_LIMIT",
+    "UNLOCK_RATE_WINDOW_SECONDS",
+    # Timeouts
+    "DATABASE_LOCK_TIMEOUT",
+    "MODEL_LOAD_TIMEOUT",
+    "DETECTOR_TIMEOUT",
+    "PRELOAD_WAIT_TIMEOUT",
+    "OCR_READY_TIMEOUT",
+    "LLM_REQUEST_TIMEOUT",
+    # Retry
+    "DB_MAX_RETRIES",
+    "DB_RETRY_BASE_DELAY",
+    "DB_RETRY_MAX_DELAY",
+    # Size limits
+    "MAX_TEXT_LENGTH",
+    "MAX_REQUEST_SIZE_MB",
+    "MAX_PIN_LENGTH",
+    "MIN_PIN_LENGTH",
+    "MAX_TOKEN_COUNT",
+    # Context limits
+    "MAX_CONTEXT_TOKENS",
+    "CHARS_PER_TOKEN",
+    "RESPONSE_TOKEN_RESERVE",
+    # Security
+    "MAX_LOCKOUT_MINUTES",
+    "MIN_RESPONSE_TIME_MS",
+    # File processing
+    "MAX_DOCUMENT_PAGES",
+    "MAX_PAGE_WORKERS",
+    "MIN_NATIVE_TEXT_LENGTH",
+    # Detection
+    "MAX_DETECTOR_WORKERS",
+    "MIN_NAME_LENGTH",
+    "MAX_STRUCTURED_VALUE_LENGTH",
+    # Pagination
+    "DEFAULT_CONVERSATION_LIMIT",
+    "DEFAULT_AUDIT_LIMIT",
+    "CROSS_CONVERSATION_CONTEXT_COUNT",
+]
+
+# =============================================================================
+# RATE LIMITING
+# =============================================================================
+UNLOCK_RATE_LIMIT = 5  # Max attempts per window
+UNLOCK_RATE_WINDOW_SECONDS = 60
+
+# =============================================================================
+# TIMEOUTS (seconds)
+# =============================================================================
+DATABASE_LOCK_TIMEOUT = 30.0
+MODEL_LOAD_TIMEOUT = 60.0
+DETECTOR_TIMEOUT = 120.0
+PRELOAD_WAIT_TIMEOUT = 10.0
+OCR_READY_TIMEOUT = 30.0
+LLM_REQUEST_TIMEOUT = 60.0
+
+# =============================================================================
+# RETRY CONFIGURATION
+# =============================================================================
+DB_MAX_RETRIES = 5
+DB_RETRY_BASE_DELAY = 0.1  # seconds
+DB_RETRY_MAX_DELAY = 2.0  # seconds
+
+# =============================================================================
+# SIZE LIMITS
+# =============================================================================
+MAX_TEXT_LENGTH = 1_000_000  # 1MB text input
+MAX_REQUEST_SIZE_MB = 10  # HTTP request body
+MAX_PIN_LENGTH = 128
+MIN_PIN_LENGTH = 4
+MAX_TOKEN_COUNT = 999_999  # Per type per conversation
+
+# =============================================================================
+# CONTEXT LIMITS (LLM)
+# =============================================================================
+MAX_CONTEXT_TOKENS = 100_000  # Reserve room from 200k limit
+CHARS_PER_TOKEN = 4  # Rough estimate
+RESPONSE_TOKEN_RESERVE = 4000
+
+# =============================================================================
+# SECURITY
+# =============================================================================
+MAX_LOCKOUT_MINUTES = 1440  # 24 hours
+MIN_RESPONSE_TIME_MS = 500  # Timing attack mitigation
+
+# =============================================================================
+# FILE PROCESSING
+# =============================================================================
+MAX_DOCUMENT_PAGES = 50
+MAX_PAGE_WORKERS = 4
+MIN_NATIVE_TEXT_LENGTH = 20  # Below this, assume scanned/image
+
+# =============================================================================
+# DETECTION
+# =============================================================================
+MAX_DETECTOR_WORKERS = 8
+MIN_NAME_LENGTH = 3  # "Al" valid, "K." not
+MAX_STRUCTURED_VALUE_LENGTH = 80
+
+# =============================================================================
+# PAGINATION DEFAULTS
+# =============================================================================
+DEFAULT_CONVERSATION_LIMIT = 50
+DEFAULT_AUDIT_LIMIT = 100
+CROSS_CONVERSATION_CONTEXT_COUNT = 0  # Disabled for now

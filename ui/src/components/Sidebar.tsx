@@ -147,8 +147,8 @@ export default function Sidebar({
 
   return (
     <>
-      <div className="w-64 border-r border-zinc-800 bg-zinc-900/30 flex flex-col">
-        <div className="p-3 flex items-center justify-between">
+      <div className="w-64 border-r border-zinc-800 bg-zinc-900/30 flex flex-col" style={{ overflow: 'hidden', maxWidth: '256px' }}>
+        <div className="p-3 flex items-center justify-between" style={{ flexShrink: 0 }}>
           <Button
             variant="ghost"
             size="sm"
@@ -207,15 +207,15 @@ export default function Sidebar({
 
         <Separator className="bg-zinc-800" />
 
-        <ScrollArea className="flex-1 px-2">
-          <div className="py-2">
+        <ScrollArea className="flex-1 px-2" style={{ overflow: 'hidden' }}>
+          <div className="py-2" style={{ maxWidth: '100%', overflow: 'hidden' }}>
             {filteredConversations.length === 0 && searchQuery && (
               <div className="text-center py-8">
                 <p className="text-sm text-zinc-500">No conversations found</p>
               </div>
             )}
             {groups.map((group) => (
-              <div key={group.label} className="mb-4">
+              <div key={group.label} className="mb-4" style={{ maxWidth: '100%', overflow: 'hidden' }}>
                 <p className="text-xs font-mono text-zinc-500 uppercase tracking-wider px-2 mb-2">
                   {group.label}
                 </p>
@@ -226,22 +226,27 @@ export default function Sidebar({
                     onMouseLeave={() => setHoveredId(null)}
                     onClick={() => onSelectConversation(conv.id)}
                     className={cn(
-                      'group flex items-center gap-2 px-2 py-2 rounded-md cursor-pointer transition-colors',
+                      'group px-2 py-2 rounded-md cursor-pointer transition-colors',
                       currentConversationId === conv.id
                         ? 'bg-zinc-800 text-white'
                         : 'text-zinc-300 hover:bg-zinc-800/50 hover:text-white'
                     )}
+                    style={{ maxWidth: '100%' }}
                   >
-                    <MessageSquare className="w-4 h-4 flex-shrink-0 text-zinc-500" />
-                    <span className="flex-1 truncate text-sm min-w-0">{conv.title}</span>
-                    {/* Delete button - flex-shrink-0 keeps it visible */}
-                    <button
-                      onClick={(e) => handleDeleteClick(e, conv)}
-                      className="flex-shrink-0 w-6 h-6 flex items-center justify-center rounded bg-red-600 text-white"
-                      title="Delete conversation"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2" style={{ maxWidth: '100%' }}>
+                      <MessageSquare className="w-4 h-4 text-zinc-500" style={{ flexShrink: 0 }} />
+                      <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="text-sm">
+                        {conv.title}
+                      </div>
+                      <button
+                        onClick={(e) => handleDeleteClick(e, conv)}
+                        className="w-6 h-6 flex items-center justify-center rounded bg-red-600 hover:bg-red-500 text-white"
+                        style={{ flexShrink: 0 }}
+                        title="Delete conversation"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

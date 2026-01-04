@@ -4,6 +4,9 @@ PHI-Safe Logging Utilities
 Provides logging wrappers that automatically redact potential PHI before logging.
 NEVER log raw user input or restored text - use these utilities instead.
 
+SECURITY FIX: DEBUG_PHI is now blocked in production mode to prevent
+accidental PHI exposure in production logs.
+
 Usage:
     from .logging_utils import get_phi_safe_logger
     
@@ -13,9 +16,41 @@ Usage:
 """
 
 import logging
+import os
 import re
 from typing import Any
 
+
+# =============================================================================
+# PRODUCTION MODE DETECTION
+# =============================================================================
+
+def _is_production_mode() -> bool:
+    """Check if running in production mode."""
+    # Check CHIEF_RESIDENT_ENV
+    cr_env = os.environ.get("CHIEF_RESIDENT_ENV", "").lower()
+    if cr_env == "production":
+        return True
+    
+    # Check PROD flag
+    prod_flag = os.environ.get("PROD", "").lower()
+    if prod_flag in ("1", "true", "yes"):
+        return True
+    
+    # Check NODE_ENV (common in containerized deployments)
+    node_env = os.environ.get("NODE_ENV", "").lower()
+    if node_env == "production":
+        return True
+    
+    return False
+
+
+_PRODUCTION_MODE = _is_production_mode()
+
+
+# =============================================================================
+# PHI PATTERNS FOR LOG SANITIZATION
+# =============================================================================
 
 # Patterns that indicate potential PHI - used for log sanitization
 _PHI_PATTERNS = [
@@ -176,14 +211,51 @@ def get_phi_safe_logger(name: str) -> PHISafeLogger:
     return PHISafeLogger(name)
 
 
-# Convenience for checking if DEBUG_PHI env var is set
-# NEVER enable in production - only for local development debugging
+# =============================================================================
+# DEBUG_PHI CHECK - SECURITY FIX
+# =============================================================================
+
+# Track if we've already warned about DEBUG_PHI being blocked
+_DEBUG_PHI_WARNED = False
+
+
 def is_phi_debug_enabled() -> bool:
     """
     Check if PHI debug mode is enabled.
     
+    SECURITY FIX: This function now returns False in production mode,
+    regardless of the DEBUG_PHI environment variable setting. This prevents
+    accidental PHI exposure in production logs.
+    
     WARNING: Only enable for local development. NEVER in production.
-    Set DEBUG_PHI=1 in environment to enable.
+    Set DEBUG_PHI=1 in environment to enable (development only).
+    
+    Returns:
+        True if PHI debug is enabled AND not in production mode
     """
-    import os
-    return os.environ.get("DEBUG_PHI", "").lower() in ("1", "true", "yes")
+    global _DEBUG_PHI_WARNED
+    
+    debug_requested = os.environ.get("DEBUG_PHI", "").lower() in ("1", "true", "yes")
+    
+    # SECURITY FIX: Block DEBUG_PHI in production mode
+    if _PRODUCTION_MODE:
+        if debug_requested and not _DEBUG_PHI_WARNED:
+            # Log warning once
+            logger = logging.getLogger(__name__)
+            logger.warning(
+                "=" * 60 + "\n"
+                "SECURITY: DEBUG_PHI=1 ignored in production mode!\n"
+                "PHI debug logging is disabled to protect patient data.\n"
+                "To enable PHI debugging, run in development mode\n"
+                "(unset CHIEF_RESIDENT_ENV, PROD, and NODE_ENV).\n" +
+                "=" * 60
+            )
+            _DEBUG_PHI_WARNED = True
+        return False
+    
+    return debug_requested
+
+
+def is_production_mode() -> bool:
+    """Check if running in production mode."""
+    return _PRODUCTION_MODE

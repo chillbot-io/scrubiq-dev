@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Dict, Any, TYPE_CHECKING
 
+from ..constants import MIN_NATIVE_TEXT_LENGTH
+
 if TYPE_CHECKING:
     from .ocr import OCREngine, OCRResult
     from .temp_storage import SecureTempDir
@@ -121,10 +123,6 @@ class PDFExtractor(BaseExtractor):
     # DPI for rendering scanned pages (150 = good balance of quality and size)
     RENDER_DPI = 150
     
-    # Minimum text length to consider a page as having native text
-    # Some scanned PDFs have tiny hidden text layer artifacts
-    MIN_TEXT_LENGTH = 20
-    
     def __init__(
         self, 
         ocr_engine: Optional["OCREngine"] = None,
@@ -208,7 +206,7 @@ class PDFExtractor(BaseExtractor):
                 native_text = page.get_text().strip()
                 
                 # Check if this page has meaningful native text
-                has_native_text = len(native_text) >= self.MIN_TEXT_LENGTH
+                has_native_text = len(native_text) >= MIN_NATIVE_TEXT_LENGTH
                 
                 if has_native_text:
                     # Native text page - no visual redaction needed

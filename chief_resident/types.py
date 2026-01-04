@@ -5,6 +5,22 @@ from datetime import datetime
 from enum import IntEnum, Enum
 from typing import Optional, List, Dict, Any
 
+__all__ = [
+    # Enums
+    "Tier",
+    "PrivacyMode",
+    "ReviewReason",
+    "AuditEventType",
+    # Constants
+    "KNOWN_ENTITY_TYPES",
+    # Data classes
+    "Span",
+    "TokenEntry",
+    "AuditEntry",
+    "ReviewItem",
+    "UploadResult",
+]
+
 
 class Tier(IntEnum):
     """Detection authority hierarchy. Higher tier = higher authority."""

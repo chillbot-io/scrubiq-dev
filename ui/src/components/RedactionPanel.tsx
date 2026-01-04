@@ -85,9 +85,9 @@ export default function RedactionPanel({
   }
 
   return (
-    <div className="w-72 border-l border-zinc-800 bg-zinc-900/30 flex flex-col">
+    <div className="w-72 border-l border-zinc-800 bg-zinc-900/30 flex flex-col" style={{ overflow: 'hidden', maxWidth: '288px' }}>
       {/* Header */}
-      <div className="p-4 border-b border-zinc-800 flex items-center justify-between">
+      <div className="p-4 border-b border-zinc-800 flex items-center justify-between" style={{ flexShrink: 0 }}>
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-mono text-zinc-300 uppercase tracking-wider">
             Redaction Index
@@ -107,8 +107,8 @@ export default function RedactionPanel({
       </div>
 
       {/* Redaction list */}
-      <ScrollArea className="flex-1">
-        <div className="p-3 space-y-2">
+      <ScrollArea className="flex-1" style={{ overflow: 'hidden' }}>
+        <div className="p-3 space-y-2" style={{ maxWidth: '100%', overflow: 'hidden' }}>
           {spanList.length === 0 ? (
             <div className="text-center py-8">
               <Shield className="w-8 h-8 text-zinc-700 mx-auto mb-3" strokeWidth={1.5} />
@@ -119,22 +119,30 @@ export default function RedactionPanel({
               <div
                 key={span.token || idx}
                 className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50"
+                style={{ overflow: 'hidden', maxWidth: '100%' }}
               >
-                {/* Token */}
-                <div className="flex items-center justify-between mb-2">
-                  <code className="text-sm font-mono text-emerald-400">
+                {/* Token and Type row */}
+                <div className="flex items-center gap-2 mb-2" style={{ maxWidth: '100%' }}>
+                  <code 
+                    className="text-sm font-mono text-emerald-400"
+                    style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  >
                     {span.token || `[${span.entity_type}]`}
                   </code>
                   <Badge
                     variant="outline"
                     className="text-xs font-mono border-zinc-600 text-zinc-400"
+                    style={{ flexShrink: 0 }}
                   >
                     {getTypeLabel(span.entity_type)}
                   </Badge>
                 </div>
 
                 {/* Original value */}
-                <div className="text-sm text-zinc-400 mb-2 font-mono truncate">
+                <div 
+                  className="text-sm text-zinc-400 mb-2 font-mono"
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}
+                >
                   {privacyMode ? (
                     <span className="text-zinc-600">██████████</span>
                   ) : (
@@ -144,13 +152,13 @@ export default function RedactionPanel({
 
                 {/* Confidence bar */}
                 <div className="flex items-center gap-2">
-                  <div className="flex-1 h-1.5 bg-zinc-700 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-zinc-700 rounded-full overflow-hidden" style={{ flex: 1 }}>
                     <div
                       className={cn('h-full rounded-full transition-all', getConfidenceColor(span.confidence))}
                       style={{ width: `${span.confidence * 100}%` }}
                     />
                   </div>
-                  <span className="text-xs font-mono text-zinc-500 w-8 text-right">
+                  <span className="text-xs font-mono text-zinc-500 text-right" style={{ flexShrink: 0, width: '32px' }}>
                     {(span.confidence * 100).toFixed(0)}%
                   </span>
                 </div>

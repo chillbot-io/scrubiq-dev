@@ -7,6 +7,7 @@ import logging
 
 from ..types import Span
 from ..config import Config
+from ..constants import DETECTOR_TIMEOUT, MAX_DETECTOR_WORKERS
 from .base import BaseDetector
 from .checksum import ChecksumDetector
 from .patterns import PatternDetector
@@ -18,14 +19,9 @@ from .structured import extract_structured_phi, StructuredExtractionResult, post
 
 logger = logging.getLogger(__name__)
 
-# Default timeout per detector (seconds)
-# ONNX models are fast, but keep high for PyTorch fallback
-DETECTOR_TIMEOUT = 120.0
-
 # Module-level thread pool for reuse
 # Created lazily on first use, shared across all DetectorOrchestrator instances
 _SHARED_EXECUTOR: Optional[ThreadPoolExecutor] = None
-_MAX_WORKERS = 8  # Cap workers regardless of detector count
 
 
 def _get_executor() -> ThreadPoolExecutor:
@@ -33,7 +29,7 @@ def _get_executor() -> ThreadPoolExecutor:
     global _SHARED_EXECUTOR
     if _SHARED_EXECUTOR is None:
         _SHARED_EXECUTOR = ThreadPoolExecutor(
-            max_workers=_MAX_WORKERS,
+            max_workers=MAX_DETECTOR_WORKERS,
             thread_name_prefix="detector_"
         )
         # Ensure cleanup on process exit

@@ -11,6 +11,7 @@ except ImportError:
     _INTERVALTREE_AVAILABLE = False
 
 from ..types import Span
+from ..constants import MIN_NAME_LENGTH
 
 
 # TYPE COMPATIBILITY
@@ -161,8 +162,6 @@ def filter_short_names(spans: List[Span]) -> List[Span]:
     Returns:
         Spans with short names removed
     """
-    MIN_NAME_LENGTH = 3  # "Al" is a valid short name, "K." is not
-    
     result = []
     for span in spans:
         # Only filter NAME-type spans

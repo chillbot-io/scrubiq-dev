@@ -1,6 +1,8 @@
 """FastAPI dependencies for Chief Resident API."""
 
 from typing import Optional
+from fastapi import Depends, HTTPException
+
 from ..core import ChiefResident
 
 # Global instance (set by app lifespan)
@@ -18,3 +20,10 @@ def get_chief_resident() -> ChiefResident:
     if _cr is None:
         raise RuntimeError("ChiefResident not initialized")
     return _cr
+
+
+def require_unlocked(cr: ChiefResident = Depends(get_chief_resident)) -> ChiefResident:
+    """Dependency that requires an unlocked session."""
+    if not cr.is_unlocked:
+        raise HTTPException(status_code=401, detail="Session not unlocked")
+    return cr

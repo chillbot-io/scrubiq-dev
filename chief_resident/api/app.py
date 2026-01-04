@@ -7,6 +7,7 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 import logging
+from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 
@@ -308,7 +309,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
 # APPLICATION FACTORY
 
 # Track instance for cleanup
-_cr_instance: ChiefResident = None
+_cr_instance: Optional[ChiefResident] = None
 
 
 def get_cors_origins() -> list[str]:

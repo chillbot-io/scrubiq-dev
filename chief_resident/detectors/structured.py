@@ -19,6 +19,7 @@ from typing import List, Dict, Optional, Tuple, Set
 from enum import Enum
 
 from ..types import Span
+from ..constants import MAX_STRUCTURED_VALUE_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -963,9 +964,6 @@ def normalize_label(label: str) -> str:
 
 # VALUE EXTRACTION
 
-# Maximum value length (characters) to prevent runaway extraction
-MAX_VALUE_LENGTH = 80
-
 # Type-specific value patterns
 # These patterns define what a valid value looks like for each PHI type
 VALUE_PATTERNS: Dict[str, re.Pattern] = {
@@ -1062,7 +1060,7 @@ def extract_value(text: str, label: DetectedLabel, next_label: Optional[Detected
         # Don't go past next label
         max_end = next_label.label_start
     else:
-        max_end = min(start + MAX_VALUE_LENGTH, len(text))
+        max_end = min(start + MAX_STRUCTURED_VALUE_LENGTH, len(text))
     
     # Extract candidate text
     candidate = text[start:max_end]

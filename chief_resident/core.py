@@ -12,6 +12,11 @@ from typing import Optional, List, Dict
 
 from .config import Config
 from .types import Span, PrivacyMode, AuditEventType, UploadResult
+from .constants import (
+    CROSS_CONVERSATION_CONTEXT_COUNT,
+    MIN_RESPONSE_TIME_MS,
+    PRELOAD_WAIT_TIMEOUT,
+)
 from .crypto import KeyManager
 from .crypto.kdf import SCRYPT_N_MAX
 from .storage import Database, TokenStore, AuditLog, ConversationStore, Conversation, Message
@@ -54,9 +59,6 @@ Important guidelines:
 - Be concise, accurate, and professional.
 
 You may be provided with context from previous conversations to help maintain continuity."""
-
-# Number of messages to include from previous conversations for context
-CROSS_CONVERSATION_CONTEXT_COUNT = 0
 
 
 @dataclass
@@ -450,10 +452,6 @@ class ChiefResident:
         # Record start time for timing normalization
         start_time = time.monotonic()
         
-        # Minimum response time (prevents fast failure from leaking info)
-        # Set to slightly longer than worst-case scrypt derivation
-        MIN_RESPONSE_TIME_MS = 500
-        
         def _add_timing_jitter():
             """Add random jitter to normalize response time."""
             elapsed_ms = (time.monotonic() - start_time) * 1000
@@ -656,7 +654,7 @@ class ChiefResident:
         # Wait briefly for preloading to complete
         if ChiefResident._preload_started and not ChiefResident._preload_complete.is_set():
             logger.debug("Waiting for model preload to complete...")
-            if ChiefResident._preload_complete.wait(timeout=10.0):
+            if ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT):
                 if ChiefResident._preloaded_detectors is not None:
                     logger.info("Using preloaded detectors (waited)")
                     self._detectors = ChiefResident._preloaded_detectors
@@ -701,7 +699,7 @@ class ChiefResident:
             # Wait briefly for preloading to complete
             if ChiefResident._preload_started and not ChiefResident._preload_complete.is_set():
                 logger.debug("Waiting for OCR preload to complete...")
-                ChiefResident._preload_complete.wait(timeout=10.0)
+                ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT)
                 if ChiefResident._preloaded_ocr is not None:
                     logger.info("Using preloaded OCR engine (waited)")
                     self._ocr_engine = ChiefResident._preloaded_ocr

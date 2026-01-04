@@ -10,6 +10,7 @@ from .database import Database
 from ..crypto import KeyManager
 from ..crypto.aes import CryptoError
 from ..types import TokenEntry
+from ..constants import MAX_TOKEN_COUNT
 
 
 logger = logging.getLogger(__name__)
@@ -113,18 +114,15 @@ class TokenStore:
         """Get token prefix for entity type."""
         return TOKEN_PREFIX.get(entity_type, entity_type.upper())
 
-    # Maximum tokens per prefix to prevent integer overflow in downstream systems
-    MAX_TOKEN_COUNT = 999_999
-
     def _next_token(self, entity_type: str) -> str:
         """Generate next token for entity type (thread-safe)."""
         prefix = self._get_prefix(entity_type)
         with self._counter_lock:
             current = self._counters.get(prefix, 0)
-            if current >= self.MAX_TOKEN_COUNT:
+            if current >= MAX_TOKEN_COUNT:
                 raise RuntimeError(
                     f"Token counter exhausted for {prefix}. "
-                    f"Maximum {self.MAX_TOKEN_COUNT} tokens per type per conversation."
+                    f"Maximum {MAX_TOKEN_COUNT} tokens per type per conversation."
                 )
             self._counters[prefix] = current + 1
             return f"[{prefix}_{self._counters[prefix]}]"

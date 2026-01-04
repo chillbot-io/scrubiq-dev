@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from typing import Optional, Tuple
 
 from ..storage.database import Database
+from ..constants import MAX_LOCKOUT_MINUTES, MAX_PIN_LENGTH
 
 
 class PinManager:
@@ -16,9 +17,6 @@ class PinManager:
     - H1 FIX: Rejects weak PINs (sequential, repeated digits)
     - FIX: Format validation failures count toward lockout
     """
-
-    MAX_LOCKOUT_MINUTES = 1440  # 24 hours
-    MAX_PIN_LENGTH = 128  # Prevent DoS via huge PINs
 
     def __init__(
         self,
@@ -136,8 +134,8 @@ class PinManager:
         if len(pin) < self._min_length:
             return False, f"PIN must be at least {self._min_length} characters"
         
-        if len(pin) > self.MAX_PIN_LENGTH:
-            return False, f"PIN must be at most {self.MAX_PIN_LENGTH} characters"
+        if len(pin) > MAX_PIN_LENGTH:
+            return False, f"PIN must be at most {MAX_PIN_LENGTH} characters"
 
         # ASCII digits only - isdigit() accepts Unicode digits like ١٢٣٤
         if not pin.isascii() or not pin.isdigit():
@@ -181,7 +179,7 @@ class PinManager:
             multiplier = 2 ** (attempts - self._max_attempts)
             lock_duration = min(
                 self._lockout_minutes * multiplier,
-                self.MAX_LOCKOUT_MINUTES
+                MAX_LOCKOUT_MINUTES
             )
             locked_until = datetime.now() + timedelta(minutes=lock_duration)
             self._update_state(attempts, locked_until)

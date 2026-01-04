@@ -1,14 +1,18 @@
 """
 File validation for uploads.
 
-Validates file types, sizes, and extensions before processing.
+Validates file types, sizes, extensions, AND magic bytes before processing.
+
+SECURITY FIX: Added magic byte validation to prevent attackers from
+uploading malicious files by simply renaming extensions or spoofing
+Content-Type headers.
 """
 
 import logging
 import os
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +64,267 @@ def sanitize_filename(filename: str) -> str:
     
     return filename or "unknown"
 
+
+# =============================================================================
+# MAGIC BYTE SIGNATURES
+# =============================================================================
+# File format magic bytes for content validation.
+# Each entry: (byte_sequence, offset) - offset is typically 0 for header magic
+#
+# Sources:
+# - https://en.wikipedia.org/wiki/List_of_file_signatures
+# - https://www.garykessler.net/library/file_sigs.html
+# =============================================================================
+
+MAGIC_SIGNATURES = {
+    # PDF: "%PDF" at start
+    "application/pdf": [
+        (b"%PDF", 0),
+    ],
+    
+    # Office Open XML (DOCX, XLSX) - ZIP format with specific structure
+    # All are ZIP files starting with PK\x03\x04
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+        (b"PK\x03\x04", 0),
+    ],
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+        (b"PK\x03\x04", 0),
+    ],
+    
+    # Legacy Office formats - OLE Compound Document
+    "application/msword": [
+        (b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 0),  # OLE2 header
+    ],
+    "application/vnd.ms-excel": [
+        (b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 0),  # OLE2 header
+    ],
+    
+    # RTF: "{\rtf" at start
+    "application/rtf": [
+        (b"{\\rtf", 0),
+    ],
+    
+    # Plain text - no magic bytes, but must be valid UTF-8/ASCII
+    # Handled specially in validate_magic_bytes()
+    "text/plain": [],
+    
+    # CSV - no magic bytes, text format
+    # Handled specially in validate_magic_bytes()
+    "text/csv": [],
+    
+    # Images
+    "image/jpeg": [
+        (b"\xFF\xD8\xFF", 0),  # JPEG SOI marker
+    ],
+    "image/png": [
+        (b"\x89PNG\r\n\x1a\n", 0),  # PNG signature
+    ],
+    "image/gif": [
+        (b"GIF87a", 0),
+        (b"GIF89a", 0),
+    ],
+    "image/tiff": [
+        (b"II\x2A\x00", 0),  # Little-endian TIFF
+        (b"MM\x00\x2A", 0),  # Big-endian TIFF
+    ],
+    "image/bmp": [
+        (b"BM", 0),  # BMP header
+    ],
+    "image/webp": [
+        (b"RIFF", 0),  # WebP is RIFF container (also check for WEBP at offset 8)
+    ],
+    # HEIC/HEIF - ISO Base Media File Format (ftyp box)
+    "image/heic": [
+        (b"ftyp", 4),  # ftyp box identifier at offset 4
+    ],
+}
+
+# Additional check for WebP - must have "WEBP" at offset 8
+WEBP_SECONDARY_CHECK = (b"WEBP", 8)
+
+
+def validate_magic_bytes(
+    expected_mime: str,
+    file_path: Optional[Union[str, Path]] = None,
+    file_content: Optional[bytes] = None,
+) -> bool:
+    """
+    Validate file content matches expected MIME type via magic bytes.
+    
+    This prevents attacks where malicious files are renamed to bypass
+    extension/MIME checks.
+    
+    Args:
+        expected_mime: Expected MIME type based on extension/Content-Type
+        file_path: Path to the file to validate (reads from disk)
+        file_content: Raw file bytes to validate (in-memory validation)
+        
+    Note: Provide either file_path OR file_content, not both.
+        
+    Returns:
+        True if magic bytes match expected type, False otherwise
+        
+    Raises:
+        FileValidationError: If file cannot be read or is invalid
+        ValueError: If neither file_path nor file_content provided
+    """
+    # Get the header bytes to check
+    if file_content is not None:
+        header = file_content[:64]  # First 64 bytes is enough for all signatures
+        source_name = "<memory>"
+    elif file_path is not None:
+        file_path = Path(file_path)
+        if not file_path.exists():
+            raise FileValidationError(f"File not found: {file_path}")
+        try:
+            with open(file_path, "rb") as f:
+                header = f.read(64)
+        except IOError as e:
+            raise FileValidationError(f"Cannot read file for validation: {e}")
+        source_name = file_path.name
+    else:
+        raise ValueError("Must provide either file_path or file_content")
+    
+    if len(header) == 0:
+        raise FileValidationError("File is empty")
+    
+    # Get expected signatures
+    signatures = MAGIC_SIGNATURES.get(expected_mime)
+    
+    if signatures is None:
+        # Unknown MIME type - log warning but allow (fail open for unknown types)
+        logger.warning(f"No magic signature defined for MIME type: {expected_mime}")
+        return True
+    
+    # Special handling for text formats (no magic bytes)
+    if expected_mime in ("text/plain", "text/csv"):
+        if file_content is not None:
+            return _validate_text_content(file_content)
+        else:
+            return _validate_text_file(file_path)
+    
+    # Empty signature list means type has no magic bytes but isn't text
+    if not signatures:
+        logger.warning(f"No magic signatures for {expected_mime}, skipping validation")
+        return True
+    
+    # Check each possible signature
+    for signature, offset in signatures:
+        if len(header) >= offset + len(signature):
+            if header[offset:offset + len(signature)] == signature:
+                # Additional check for WebP
+                if expected_mime == "image/webp":
+                    webp_sig, webp_offset = WEBP_SECONDARY_CHECK
+                    if len(header) >= webp_offset + len(webp_sig):
+                        if header[webp_offset:webp_offset + len(webp_sig)] != webp_sig:
+                            continue  # Not actually WebP
+                return True
+    
+    # No signature matched
+    logger.warning(
+        f"Magic byte mismatch for {source_name}: "
+        f"expected {expected_mime}, got header {header[:16].hex()}"
+    )
+    return False
+
+
+def _validate_text_content(content: bytes, sample_size: int = 8192) -> bool:
+    """
+    Validate that bytes content is actually text (UTF-8 or ASCII).
+    
+    Checks for:
+    - Valid UTF-8 encoding
+    - No null bytes (binary indicator)
+    - Reasonable character distribution
+    
+    Args:
+        content: Raw bytes to validate
+        sample_size: Bytes to sample for validation
+        
+    Returns:
+        True if content appears to be valid text
+    """
+    sample = content[:sample_size]
+    
+    if not sample:
+        return True  # Empty content is valid text
+    
+    # Check for null bytes (strong binary indicator)
+    if b"\x00" in sample:
+        logger.warning("Null bytes found in alleged text content")
+        return False
+    
+    # Try to decode as UTF-8
+    try:
+        sample.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        # Try Latin-1 as fallback (accepts any byte sequence)
+        try:
+            sample.decode("latin-1")
+            # Check for high ratio of non-printable characters
+            non_printable = sum(1 for b in sample if b < 32 and b not in (9, 10, 13))
+            if non_printable / len(sample) > 0.1:  # >10% non-printable
+                logger.warning("High non-printable ratio in text content")
+                return False
+            return True
+        except Exception:
+            return False
+
+
+def _validate_text_file(file_path: Path, sample_size: int = 8192) -> bool:
+    """
+    Validate that a file is actually text (UTF-8 or ASCII).
+    
+    Reads a sample of the file and checks for:
+    - Valid UTF-8 encoding
+    - No null bytes (binary indicator)
+    - Reasonable character distribution
+    
+    Args:
+        file_path: Path to file
+        sample_size: Bytes to sample for validation
+        
+    Returns:
+        True if file appears to be valid text
+    """
+    try:
+        with open(file_path, "rb") as f:
+            sample = f.read(sample_size)
+        
+        if not sample:
+            return True  # Empty file is valid text
+        
+        # Check for null bytes (strong binary indicator)
+        if b"\x00" in sample:
+            logger.warning(f"Null bytes found in alleged text file: {file_path.name}")
+            return False
+        
+        # Try to decode as UTF-8
+        try:
+            sample.decode("utf-8")
+            return True
+        except UnicodeDecodeError:
+            # Try Latin-1 as fallback (accepts any byte sequence)
+            # But warn - could be binary
+            try:
+                sample.decode("latin-1")
+                # Check for high ratio of non-printable characters
+                non_printable = sum(1 for b in sample if b < 32 and b not in (9, 10, 13))
+                if non_printable / len(sample) > 0.1:  # >10% non-printable
+                    logger.warning(f"High non-printable ratio in text file: {file_path.name}")
+                    return False
+                return True
+            except Exception:
+                return False
+                
+    except IOError as e:
+        raise FileValidationError(f"Cannot read file for text validation: {e}")
+
+
+# =============================================================================
+# ALLOWED FILE TYPES
+# =============================================================================
 
 # Allowed file types with constraints
 # Format: MIME type -> {extensions, max size in MB, optional page/row limits}
@@ -172,14 +437,26 @@ def validate_file(
     filename: str,
     content_type: Optional[str],
     size_bytes: int,
+    file_path: Optional[Union[str, Path]] = None,
+    file_content: Optional[bytes] = None,
 ) -> None:
     """
     Validate file before processing.
+    
+    Performs three-layer validation:
+    1. Extension check - is the file type allowed?
+    2. MIME type check - does Content-Type match extension?
+    3. Magic byte check - does file content match claimed type?
     
     Args:
         filename: Original filename
         content_type: MIME type from upload
         size_bytes: File size in bytes
+        file_path: Path to saved file for magic byte validation (optional)
+        file_content: Raw file bytes for magic byte validation (optional)
+        
+    Note: For magic byte validation, provide either file_path OR file_content.
+          If neither is provided, magic byte validation is skipped.
         
     Raises:
         FileValidationError: If validation fails
@@ -214,6 +491,9 @@ def validate_file(
         # Use MIME-specific size limit
         max_bytes = config["max_mb"] * 1024 * 1024
     else:
+        # Infer MIME from extension
+        mime = EXTENSION_TO_MIME.get(ext, [None])[0]
+        
         # Fall back to extension-based limits
         possible_mimes = EXTENSION_TO_MIME.get(ext, [])
         if possible_mimes:
@@ -236,8 +516,56 @@ def validate_file(
     if size_bytes == 0:
         raise FileValidationError("File is empty")
     
+    # 4. SECURITY: Validate magic bytes if file path or content provided
+    if file_path is not None or file_content is not None:
+        expected_mime = mime if content_type else EXTENSION_TO_MIME.get(ext, [None])[0]
+        
+        if expected_mime:
+            if not validate_magic_bytes(
+                expected_mime=expected_mime,
+                file_path=file_path,
+                file_content=file_content,
+            ):
+                raise FileValidationError(
+                    f"File content does not match expected type '{expected_mime}'. "
+                    f"Possible file type spoofing detected."
+                )
+    
     logger.debug(
         f"File validated: {filename} ({size_bytes} bytes, {content_type})"
+    )
+
+
+def validate_uploaded_file(
+    filename: str,
+    content_type: Optional[str],
+    file_path: Union[str, Path],
+) -> None:
+    """
+    Convenience function to validate an uploaded file that's already saved.
+    
+    Combines size check with magic byte validation.
+    
+    Args:
+        filename: Original filename
+        content_type: MIME type from upload
+        file_path: Path where file is saved
+        
+    Raises:
+        FileValidationError: If validation fails
+    """
+    file_path = Path(file_path)
+    
+    if not file_path.exists():
+        raise FileValidationError(f"File not found: {file_path}")
+    
+    size_bytes = file_path.stat().st_size
+    
+    validate_file(
+        filename=filename,
+        content_type=content_type,
+        size_bytes=size_bytes,
+        file_path=file_path,
     )
 
 

@@ -197,8 +197,8 @@ class AuditLog:
         self,
         limit: int = 100,
         offset: int = 0,
-        event_type: AuditEventType = None,
-        since: datetime = None
+        event_type: Optional[AuditEventType] = None,
+        since: Optional[datetime] = None
     ) -> List[AuditEntry]:
         """
         Get audit entries with filtering.
