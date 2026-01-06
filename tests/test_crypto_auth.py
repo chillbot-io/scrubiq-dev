@@ -26,7 +26,7 @@ from chief_resident.storage.database import Database
 # =============================================================================
 
 TEST_PIN = "642864"
-WRONG_PIN = "000000"
+WRONG_PIN = "999999"  # Different from TEST_PIN but still valid format
 
 
 # =============================================================================
@@ -34,22 +34,32 @@ WRONG_PIN = "000000"
 # =============================================================================
 
 class TestKeyManager:
-    """Test cryptographic key management - SECURITY CRITICAL."""
+    """Test cryptographic key management - SECURITY CRITICAL.
+    
+    Note: KeyManager uses a KEK/DEK hierarchy:
+    - KEK (Key Encryption Key): Derived from PIN via scrypt
+    - DEK (Data Encryption Key): Random 32-byte key for actual encryption
+    
+    The internal attribute is `_dek`, not `_data_key`.
+    """
     
     @pytest.fixture
     def key_manager(self):
-        """Create key manager with PIN."""
-        return KeyManager(pin=TEST_PIN)
+        """Create key manager with PIN and generated DEK."""
+        km = KeyManager(pin=TEST_PIN)
+        km.generate_dek()  # Required for encrypt/decrypt to work
+        return km
     
-    def test_key_manager_creation_succeeds(self, key_manager):
+    def test_key_manager_creation_succeeds(self):
         """KeyManager must be creatable with valid PIN."""
-        assert key_manager is not None
+        km = KeyManager(pin=TEST_PIN)
+        assert km is not None
     
-    def test_key_manager_has_32_byte_key(self, key_manager):
-        """Derived key must be exactly 32 bytes (256 bits for AES-256)."""
-        assert key_manager._data_key is not None
-        assert len(key_manager._data_key) == 32, (
-            f"Key must be 32 bytes, got {len(key_manager._data_key)}"
+    def test_key_manager_has_32_byte_dek(self, key_manager):
+        """DEK must be exactly 32 bytes (256 bits for AES-256)."""
+        assert key_manager._dek is not None
+        assert len(key_manager._dek) == 32, (
+            f"DEK must be 32 bytes, got {len(key_manager._dek)}"
         )
     
     def test_key_manager_rejects_none_pin(self):
@@ -98,27 +108,28 @@ class TestKeyManager:
         
         assert decrypted == plaintext
     
-    def test_different_pins_produce_different_keys(self):
-        """Different PINs must produce different keys."""
+    def test_different_pins_produce_different_keks(self):
+        """Different PINs must produce different KEKs."""
         # Use same salt to isolate PIN effect
         salt = b"fixed_salt_1234!"
         
         km1 = KeyManager(pin="111111", salt=salt)
         km2 = KeyManager(pin="222222", salt=salt)
         
-        assert km1._data_key != km2._data_key, (
-            "SECURITY BUG: Different PINs produced same key!"
+        # KEK is stored in _kek
+        assert km1._kek != km2._kek, (
+            "SECURITY BUG: Different PINs produced same KEK!"
         )
     
-    def test_same_pin_and_salt_produce_same_key(self):
-        """Same PIN + salt must produce deterministic key."""
+    def test_same_pin_and_salt_produce_same_kek(self):
+        """Same PIN + salt must produce deterministic KEK."""
         salt = b"fixed_salt_1234!"
         
         km1 = KeyManager(pin=TEST_PIN, salt=salt)
         km2 = KeyManager(pin=TEST_PIN, salt=salt)
         
-        assert km1._data_key == km2._data_key, (
-            "Same PIN/salt should produce same key for deterministic decryption"
+        assert bytes(km1._kek) == bytes(km2._kek), (
+            "Same PIN/salt should produce same KEK for deterministic decryption"
         )
     
     def test_ciphertext_not_plaintext(self, key_manager):
@@ -134,7 +145,9 @@ class TestKeyManager:
     def test_decrypt_wrong_key_fails(self):
         """Decrypting with wrong key MUST fail."""
         km1 = KeyManager(pin="111111")
+        km1.generate_dek()
         km2 = KeyManager(pin="222222")
+        km2.generate_dek()
         
         plaintext = b"secret data"
         ciphertext = km1.encrypt(plaintext)
@@ -177,6 +190,30 @@ class TestKeyManager:
         
         with pytest.raises((CryptoError, ValueError, Exception)):
             key_manager.decrypt(garbage)
+    
+    def test_lock_clears_dek(self):
+        """lock() must clear DEK from memory."""
+        km = KeyManager(pin=TEST_PIN)
+        km.generate_dek()
+        
+        assert km._dek is not None
+        
+        km.lock()
+        
+        assert km._dek is None, "DEK not cleared after lock()"
+    
+    def test_decrypt_after_lock_fails(self):
+        """Decrypt after lock must fail (DEK cleared)."""
+        km = KeyManager(pin=TEST_PIN)
+        km.generate_dek()
+        
+        plaintext = b"secret"
+        ciphertext = km.encrypt(plaintext)
+        
+        km.lock()
+        
+        with pytest.raises(CryptoError):
+            km.decrypt(ciphertext)
 
 
 # =============================================================================
@@ -342,7 +379,15 @@ class TestCryptoError:
 # =============================================================================
 
 class TestPinManager:
-    """Test PIN authentication - SECURITY CRITICAL."""
+    """Test PIN validation and lockout - SECURITY CRITICAL.
+    
+    Note: PinManager does NOT verify PINs against stored values.
+    It handles:
+    - PIN format validation (length, complexity)
+    - Brute-force protection (attempt tracking, lockout)
+    
+    Actual PIN verification happens in KeyManager (KEK derivation + DEK decryption).
+    """
     
     @pytest.fixture
     def db(self):
@@ -365,90 +410,97 @@ class TestPinManager:
         from chief_resident.auth.pin import PinManager
         assert PinManager is not None
     
-    def test_needs_setup_initially_true(self, pin_manager):
-        """Fresh PIN manager must need setup."""
-        assert pin_manager.needs_setup() is True
+    def test_validate_format_correct_pin(self, pin_manager):
+        """Valid PIN format should pass validation."""
+        valid, error = pin_manager.validate_format(TEST_PIN)
+        
+        assert valid is True
+        assert error is None
     
-    def test_setup_pin_works(self, pin_manager):
-        """Setting up PIN must work."""
-        result = pin_manager.setup(TEST_PIN)
-        
-        assert result is True
-        assert pin_manager.needs_setup() is False
-    
-    def test_verify_correct_pin_returns_true(self, pin_manager):
-        """Correct PIN verification must return True."""
-        pin_manager.setup(TEST_PIN)
-        
-        result = pin_manager.verify(TEST_PIN)
-        
-        assert result is True
-    
-    def test_verify_wrong_pin_returns_false(self, pin_manager):
-        """Wrong PIN verification MUST return False."""
-        pin_manager.setup(TEST_PIN)
-        
-        result = pin_manager.verify(WRONG_PIN)
-        
-        assert result is False, "SECURITY BUG: Wrong PIN verified as correct!"
-    
-    def test_verify_empty_pin_returns_false(self, pin_manager):
-        """Empty PIN verification MUST return False."""
-        pin_manager.setup(TEST_PIN)
-        
-        result = pin_manager.verify("")
-        
-        assert result is False
-    
-    def test_verify_similar_pin_returns_false(self, pin_manager):
-        """Similar but different PIN MUST return False."""
-        pin_manager.setup(TEST_PIN)
-        
-        # Off by one digit
-        similar_pin = TEST_PIN[:-1] + str((int(TEST_PIN[-1]) + 1) % 10)
-        result = pin_manager.verify(similar_pin)
-        
-        assert result is False
-    
-    def test_pin_not_stored_plaintext(self, pin_manager, db):
-        """PIN must not be stored in plaintext in database."""
-        pin_manager.setup(TEST_PIN)
-        
-        # Query the database directly to check storage
-        cursor = db._conn.execute("SELECT * FROM pin_auth")
-        rows = cursor.fetchall()
-        
-        # Convert all values to string and check
-        for row in rows:
-            row_str = str(row)
-            assert TEST_PIN not in row_str, (
-                f"SECURITY BUG: PIN stored in plaintext! Found in: {row_str}"
-            )
-    
-    def test_setup_short_pin_rejected(self, pin_manager):
+    def test_validate_format_short_pin_rejected(self, pin_manager):
         """PIN shorter than minimum must be rejected."""
-        with pytest.raises((ValueError, Exception)):
-            pin_manager.setup("123")  # Too short
-    
-    def test_setup_pin_twice_fails_or_requires_change(self, pin_manager):
-        """Setting up PIN twice should fail or require change flow."""
-        pin_manager.setup(TEST_PIN)
+        valid, error = pin_manager.validate_format("123")  # Too short
         
-        # Second setup should either fail or use change flow
-        try:
-            result = pin_manager.setup("newpin123")
-            # If it succeeds, old PIN should be invalidated
-            assert pin_manager.verify("newpin123") is True
-        except (ValueError, Exception):
-            # Failing is also acceptable
-            pass
+        assert valid is False
+        assert error is not None
+        assert "at least" in error.lower()
     
-    def test_verify_before_setup_returns_false(self, pin_manager):
-        """Verifying before setup should return False."""
-        # Don't set up PIN
-        result = pin_manager.verify(TEST_PIN)
+    def test_validate_format_empty_pin_rejected(self, pin_manager):
+        """Empty PIN must be rejected."""
+        valid, error = pin_manager.validate_format("")
         
-        assert result is False
+        assert valid is False
+    
+    def test_validate_format_weak_pin_all_same_rejected(self, pin_manager):
+        """PIN with all same digits must be rejected."""
+        valid, error = pin_manager.validate_format("111111")
+        
+        assert valid is False
+        assert "same digit" in error.lower()
+    
+    def test_validate_format_weak_pin_sequential_rejected(self, pin_manager):
+        """Sequential PIN must be rejected."""
+        valid, error = pin_manager.validate_format("123456")
+        
+        assert valid is False
+        assert "sequential" in error.lower()
+    
+    def test_validate_format_weak_pin_descending_rejected(self, pin_manager):
+        """Descending sequential PIN must be rejected."""
+        valid, error = pin_manager.validate_format("654321")
+        
+        assert valid is False
+        assert "sequential" in error.lower()
+    
+    def test_is_locked_initially_false(self, pin_manager):
+        """Fresh PIN manager should not be locked."""
+        is_locked, remaining = pin_manager.is_locked()
+        
+        assert is_locked is False
+    
+    def test_record_failure_tracks_attempts(self, pin_manager):
+        """record_failure should track failed attempts."""
+        initial_remaining = pin_manager.get_attempts_remaining()
+        
+        pin_manager.record_failure()
+        
+        new_remaining = pin_manager.get_attempts_remaining()
+        assert new_remaining == initial_remaining - 1
+    
+    def test_record_failure_causes_lockout(self, pin_manager):
+        """Enough failures should cause lockout."""
+        # Exhaust all attempts
+        for _ in range(10):  # More than max attempts
+            is_locked, _ = pin_manager.record_failure()
+            if is_locked:
+                break
+        
+        is_locked, remaining = pin_manager.is_locked()
+        assert is_locked is True
+        assert remaining > 0
+    
+    def test_record_success_resets_failures(self, pin_manager):
+        """record_success should reset failed attempts."""
+        # Create some failures
+        pin_manager.record_failure()
+        pin_manager.record_failure()
+        
+        # Record success
+        pin_manager.record_success()
+        
+        # Should be back to full attempts
+        remaining = pin_manager.get_attempts_remaining()
+        assert remaining == 5  # Default max_attempts
+    
+    def test_validate_and_record_counts_failures(self, pin_manager):
+        """validate_and_record should count format errors as failures."""
+        initial = pin_manager.get_attempts_remaining()
+        
+        # Invalid format should count as failure
+        valid, error = pin_manager.validate_and_record("123")  # Too short
+        
+        assert valid is False
+        assert pin_manager.get_attempts_remaining() < initial
 
 
 # =============================================================================
@@ -456,7 +508,11 @@ class TestPinManager:
 # =============================================================================
 
 class TestSessionTimeout:
-    """Test session timeout functionality."""
+    """Test session timeout functionality.
+    
+    Note: SessionTimeout operates on a singleton auth_state row,
+    not per-session-id. Methods take no session_id parameter.
+    """
     
     @pytest.fixture
     def db(self):
@@ -479,82 +535,55 @@ class TestSessionTimeout:
         from chief_resident.auth.timeout import SessionTimeout
         assert SessionTimeout is not None
     
-    def test_touch_creates_session(self, timeout):
-        """touch() must create a valid session."""
-        session_id = "test-session-123"
+    def test_touch_creates_activity(self, timeout):
+        """touch() must update activity timestamp."""
+        timeout.touch()
         
-        timeout.touch(session_id)
-        
-        assert not timeout.is_expired(session_id)
+        assert not timeout.is_expired()
     
     def test_fresh_session_not_expired(self, timeout):
         """Fresh session must not be expired."""
-        session_id = "fresh-session"
-        timeout.touch(session_id)
+        timeout.touch()
         
-        is_expired = timeout.is_expired(session_id)
+        is_expired = timeout.is_expired()
         
         assert is_expired is False
     
-    def test_get_remaining_returns_positive(self, timeout):
-        """get_remaining() must return positive value for fresh session."""
-        session_id = "test-session"
-        timeout.touch(session_id)
+    def test_get_remaining_seconds_returns_positive(self, timeout):
+        """get_remaining_seconds() must return positive value for fresh session."""
+        timeout.touch()
         
-        remaining = timeout.get_remaining(session_id)
+        remaining = timeout.get_remaining_seconds()
         
+        assert remaining is not None
         assert remaining > 0
         assert remaining <= 300  # 5 minutes = 300 seconds
     
-    def test_nonexistent_session_is_expired(self, timeout):
-        """Nonexistent session must be treated as expired."""
-        is_expired = timeout.is_expired("nonexistent-session-id")
+    def test_no_activity_is_expired(self, timeout):
+        """Session with no activity should be treated as expired."""
+        # Don't call touch()
+        is_expired = timeout.is_expired()
         
         assert is_expired is True
     
     def test_touch_resets_timeout(self, timeout):
         """touch() must reset the timeout countdown."""
-        session_id = "reset-test"
-        
-        timeout.touch(session_id)
+        timeout.touch()
         time.sleep(0.1)  # Small delay
-        remaining1 = timeout.get_remaining(session_id)
+        remaining1 = timeout.get_remaining_seconds()
         
-        timeout.touch(session_id)  # Reset
-        remaining2 = timeout.get_remaining(session_id)
+        timeout.touch()  # Reset
+        remaining2 = timeout.get_remaining_seconds()
         
         # After reset, remaining should be >= what it was
         assert remaining2 >= remaining1 - 1  # Allow 1 second tolerance
     
-    def test_invalidate_session(self, timeout):
-        """Should be able to invalidate a session."""
-        session_id = "to-invalidate"
-        timeout.touch(session_id)
+    def test_reset_is_same_as_touch(self, timeout):
+        """reset() should behave same as touch()."""
+        timeout.reset()
         
-        assert not timeout.is_expired(session_id)
-        
-        # Invalidate
-        if hasattr(timeout, 'invalidate'):
-            timeout.invalidate(session_id)
-            assert timeout.is_expired(session_id)
-    
-    def test_multiple_sessions_independent(self, timeout):
-        """Multiple sessions should be independent."""
-        session1 = "session-1"
-        session2 = "session-2"
-        
-        timeout.touch(session1)
-        timeout.touch(session2)
-        
-        # Both should be valid
-        assert not timeout.is_expired(session1)
-        assert not timeout.is_expired(session2)
-        
-        # Invalidating one shouldn't affect the other
-        if hasattr(timeout, 'invalidate'):
-            timeout.invalidate(session1)
-            assert timeout.is_expired(session1)
-            assert not timeout.is_expired(session2)
+        assert not timeout.is_expired()
+        assert timeout.get_remaining_seconds() > 0
 
 
 # =============================================================================
@@ -564,14 +593,14 @@ class TestSessionTimeout:
 class TestKeyDerivationSecurity:
     """Test key derivation security properties."""
     
-    def test_different_salts_produce_different_keys(self):
-        """Different salts must produce different keys."""
+    def test_different_salts_produce_different_keks(self):
+        """Different salts must produce different KEKs."""
         pin = TEST_PIN
         
         km1 = KeyManager(pin=pin, salt=b"salt_one_1234567")
         km2 = KeyManager(pin=pin, salt=b"salt_two_1234567")
         
-        assert km1._data_key != km2._data_key
+        assert bytes(km1._kek) != bytes(km2._kek)
     
     def test_key_derivation_is_slow_enough(self):
         """Key derivation should take non-trivial time (brute-force protection)."""
@@ -579,45 +608,45 @@ class TestKeyDerivationSecurity:
         KeyManager(pin=TEST_PIN)
         elapsed = time.time() - start
         
-        # Should take at least a few milliseconds (depends on PBKDF2 iterations)
+        # Should take at least a few milliseconds (depends on scrypt params)
         # This is a rough check - adjust threshold based on implementation
         assert elapsed > 0.001, (
             f"Key derivation too fast ({elapsed:.4f}s) - may be vulnerable to brute force"
         )
     
-    def test_key_is_full_entropy(self):
-        """Derived key should use full 256 bits."""
+    def test_kek_is_full_entropy(self):
+        """Derived KEK should use full 256 bits."""
         km = KeyManager(pin=TEST_PIN)
-        key = km._data_key
+        kek = bytes(km._kek)
         
         # Key should not have obvious patterns
-        assert key != b"\x00" * 32, "Key is all zeros"
-        assert key != b"\xff" * 32, "Key is all ones"
+        assert kek != b"\x00" * 32, "KEK is all zeros"
+        assert kek != b"\xff" * 32, "KEK is all ones"
         
         # Should have good byte distribution (rough entropy check)
-        unique_bytes = len(set(key))
-        assert unique_bytes >= 10, f"Key has low entropy: only {unique_bytes} unique bytes"
+        unique_bytes = len(set(kek))
+        assert unique_bytes >= 10, f"KEK has low entropy: only {unique_bytes} unique bytes"
     
-    def test_key_not_predictable_from_pin(self):
-        """Key should not be a simple hash of PIN."""
+    def test_kek_not_predictable_from_pin(self):
+        """KEK should not be a simple hash of PIN."""
         km = KeyManager(pin=TEST_PIN)
-        key = km._data_key
+        kek = bytes(km._kek)
         
         # Key should not be PIN repeated
         pin_bytes = TEST_PIN.encode()
-        assert key != (pin_bytes * 10)[:32]
+        assert kek != (pin_bytes * 10)[:32]
         
         # Key should not be simple hash (this is rough check)
         import hashlib
         simple_hash = hashlib.sha256(pin_bytes).digest()
-        # Note: If using PBKDF2 with salt, this should always be different
-        # This test documents expected behavior
+        # With scrypt + salt, this should always be different
+        assert kek != simple_hash
     
-    def test_short_pin_still_produces_full_key(self):
-        """Even short PIN should produce full 32-byte key."""
-        km = KeyManager(pin="1234")  # 4-digit PIN
+    def test_short_pin_still_produces_full_kek(self):
+        """Even short PIN should produce full 32-byte KEK."""
+        km = KeyManager(pin="123456")  # 6-digit PIN (minimum)
         
-        assert len(km._data_key) == 32
+        assert len(km._kek) == 32
 
 
 # =============================================================================
@@ -625,76 +654,82 @@ class TestKeyDerivationSecurity:
 # =============================================================================
 
 class TestCryptoAuthIntegration:
-    """Integration tests for crypto + auth."""
+    """Integration tests for crypto + auth.
     
-    def test_full_auth_flow(self):
-        """Test complete PIN setup → verify → encrypt → decrypt flow."""
-        with tempfile.TemporaryDirectory() as td:
-            from chief_resident.auth.pin import PinManager
-            
-            db_path = Path(td) / "test.db"
-            db = Database(db_path)
-            db.connect()
-            
-            try:
-                # Setup PIN
-                pm = PinManager(db)
-                pm.setup(TEST_PIN)
-                
-                # Verify PIN
-                assert pm.verify(TEST_PIN) is True
-                assert pm.verify(WRONG_PIN) is False
-                
-                # Create key manager with same PIN
-                km = KeyManager(pin=TEST_PIN)
-                
-                # Encrypt/decrypt
-                plaintext = b"Patient: John Smith, SSN: 123-45-6789"
-                ciphertext = km.encrypt(plaintext)
-                decrypted = km.decrypt(ciphertext)
-                
-                assert decrypted == plaintext
-            finally:
-                db.close()
+    Note: PIN verification happens through KeyManager's ability to
+    decrypt the encrypted DEK, not through PinManager.
+    """
     
-    def test_wrong_pin_cannot_decrypt(self):
-        """Data encrypted with one PIN cannot be decrypted with wrong PIN."""
+    def test_full_encrypt_decrypt_flow(self):
+        """Test complete encrypt → decrypt flow with same PIN."""
         with tempfile.TemporaryDirectory() as td:
-            from chief_resident.auth.pin import PinManager
+            salt = b"integration_salt!"
+            plaintext = b"Patient: John Smith, SSN: 123-45-6789"
             
-            db_path = Path(td) / "test.db"
-            db = Database(db_path)
-            db.connect()
+            # Create key manager, generate DEK, encrypt
+            km = KeyManager(pin=TEST_PIN, salt=salt)
+            encrypted_dek = km.generate_dek()
+            ciphertext = km.encrypt(plaintext)
             
-            try:
-                pm = PinManager(db)
-                pm.setup(TEST_PIN)
-                
-                # Encrypt with correct PIN
-                km_correct = KeyManager(pin=TEST_PIN)
-                plaintext = b"secret data"
-                ciphertext = km_correct.encrypt(plaintext)
-                
-                # Try to decrypt with wrong PIN
-                km_wrong = KeyManager(pin=WRONG_PIN)
-                
-                with pytest.raises((CryptoError, ValueError, Exception)):
-                    km_wrong.decrypt(ciphertext)
-            finally:
-                db.close()
-    
-    def test_data_persists_across_sessions(self):
-        """Encrypted data can be decrypted in new session with same PIN."""
-        with tempfile.TemporaryDirectory() as td:
-            salt = b"persistent_salt!"
-            plaintext = b"data to persist"
-            
-            # Session 1: encrypt
-            km1 = KeyManager(pin=TEST_PIN, salt=salt)
-            ciphertext = km1.encrypt(plaintext)
-            
-            # Session 2: decrypt (simulating new session)
+            # Simulate new session with same PIN
             km2 = KeyManager(pin=TEST_PIN, salt=salt)
+            km2.load_dek(encrypted_dek)
             decrypted = km2.decrypt(ciphertext)
             
             assert decrypted == plaintext
+    
+    def test_wrong_pin_cannot_decrypt(self):
+        """Data encrypted with one PIN cannot be decrypted with wrong PIN."""
+        salt = b"integration_salt!"
+        plaintext = b"secret data"
+        
+        # Encrypt with correct PIN
+        km_correct = KeyManager(pin=TEST_PIN, salt=salt)
+        encrypted_dek = km_correct.generate_dek()
+        ciphertext = km_correct.encrypt(plaintext)
+        
+        # Try to load DEK with wrong PIN - should fail
+        km_wrong = KeyManager(pin=WRONG_PIN, salt=salt)
+        
+        with pytest.raises((CryptoError, ValueError, Exception)):
+            km_wrong.load_dek(encrypted_dek)
+    
+    def test_data_persists_across_sessions(self):
+        """Encrypted data can be decrypted in new session with same PIN."""
+        salt = b"persistent_salt!"
+        plaintext = b"data to persist"
+        
+        # Session 1: create keys, encrypt
+        km1 = KeyManager(pin=TEST_PIN, salt=salt)
+        encrypted_dek = km1.generate_dek()
+        ciphertext = km1.encrypt(plaintext)
+        
+        # Session 2: load existing keys, decrypt
+        km2 = KeyManager(pin=TEST_PIN, salt=salt)
+        km2.load_dek(encrypted_dek)
+        decrypted = km2.decrypt(ciphertext)
+        
+        assert decrypted == plaintext
+    
+    def test_pin_manager_lockout_integration(self):
+        """Test that lockout prevents further attempts."""
+        with tempfile.TemporaryDirectory() as td:
+            from chief_resident.auth.pin import PinManager
+            
+            db_path = Path(td) / "test.db"
+            db = Database(db_path)
+            db.connect()
+            
+            try:
+                pm = PinManager(db, max_attempts=3, lockout_minutes=15)
+                
+                # Exhaust attempts
+                for _ in range(5):
+                    pm.record_failure()
+                
+                # Should be locked
+                is_locked, remaining = pm.is_locked()
+                assert is_locked is True
+                assert remaining > 0
+            finally:
+                db.close()

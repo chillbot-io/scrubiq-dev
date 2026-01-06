@@ -289,6 +289,7 @@ class ChecksumDetector(BaseDetector):
 
     def detect(self, text: str) -> List[Span]:
         spans = []
+        seen = set()  # (start, end, text) to avoid duplicates from overlapping patterns
 
         for pattern, entity_type, validator in CHECKSUM_PATTERNS:
             for match in pattern.finditer(text):
@@ -296,6 +297,11 @@ class ChecksumDetector(BaseDetector):
                 is_valid, confidence = validator(value)
 
                 if is_valid:
+                    key = (match.start(1), match.end(1), value)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    
                     span = Span(
                         start=match.start(1),
                         end=match.end(1),

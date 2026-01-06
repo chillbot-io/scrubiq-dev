@@ -387,29 +387,31 @@ class TestErrorPaths:
         # Error should be clear
         assert exc_info.value is not None
     
-    def test_restore_with_invalid_mapping(self, chief_resident):
-        """Invalid mapping should be handled gracefully."""
-        result = chief_resident.redact("Patient John Smith")
+    def test_restore_with_invalid_text_type(self, chief_resident):
+        """Invalid text type should be handled gracefully.
         
-        invalid_mappings = [
+        Note: ChiefResident.restore() uses internal token store, not external mapping.
+        Signature: restore(text: str, mode: Optional[PrivacyMode] = None)
+        """
+        invalid_texts = [
             None,
-            "not a dict",
-            {"invalid": "mapping"},
-            {123: "numeric key"},
+            123,
+            [],
+            {},
         ]
         
         rejection_count = 0
-        for invalid in invalid_mappings:
+        for invalid in invalid_texts:
             try:
-                chief_resident.restore(result.redacted, invalid)
+                chief_resident.restore(invalid)
             except (TypeError, ValueError, AttributeError) as e:
                 rejection_count += 1
                 # Verify error is meaningful
                 assert str(e), "Error should have a message"
         
-        # Should reject at least some invalid mappings
-        assert rejection_count >= 2, (
-            f"Expected to reject invalid mappings, only got {rejection_count} rejections"
+        # Should reject invalid text types
+        assert rejection_count >= 3, (
+            f"Expected to reject invalid text types, only got {rejection_count} rejections"
         )
     
     def test_token_store_with_empty_value(self, temp_data_dir):

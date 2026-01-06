@@ -50,16 +50,16 @@ class TestInterfaceVerification:
         assert not missing, f"RedactionResult missing: {missing}"
     
     def test_restore_result_interface(self):
-        """RestoreResult must have expected attributes."""
-        from chief_resident.core import RestoreResult
+        """RestorationResult must have expected attributes."""
+        from chief_resident.core import RestorationResult
         import dataclasses
         
-        required_attrs = {'restored', 'tokens_restored', 'unknown_tokens'}
+        required_attrs = {'original', 'restored', 'tokens_found', 'tokens_unknown'}
         
-        actual_attrs = {f.name for f in dataclasses.fields(RestoreResult)}
+        actual_attrs = {f.name for f in dataclasses.fields(RestorationResult)}
         
         missing = required_attrs - actual_attrs
-        assert not missing, f"RestoreResult missing: {missing}"
+        assert not missing, f"RestorationResult missing: {missing}"
 
 
 # =============================================================================

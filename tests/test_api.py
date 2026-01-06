@@ -27,13 +27,23 @@ from chief_resident.config import Config
 @pytest.fixture
 def app():
     """Create fresh app instance for testing."""
+    from chief_resident.api.dependencies import set_chief_resident
+    # Ensure clean state before creating app
+    set_chief_resident(None)
     return create_app()
 
 
 @pytest.fixture
 def client(app):
-    """Create test client with exception handling disabled for accurate status codes."""
-    return TestClient(app, raise_server_exceptions=False)
+    """Create test client with exception handling disabled for accurate status codes.
+    
+    Uses context manager to ensure lifespan runs (initializes ChiefResident).
+    """
+    from chief_resident.api.dependencies import set_chief_resident
+    with TestClient(app, raise_server_exceptions=False) as c:
+        yield c
+    # Clean up after test
+    set_chief_resident(None)
 
 
 @pytest.fixture

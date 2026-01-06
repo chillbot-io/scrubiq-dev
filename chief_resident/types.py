@@ -19,6 +19,10 @@ __all__ = [
     "AuditEntry",
     "ReviewItem",
     "UploadResult",
+    # Result types
+    "RedactionResult",
+    "RestorationResult",
+    "ChatResult",
 ]
 
 
@@ -269,3 +273,69 @@ class UploadResult:
     pages: int = 1
     processing_time_ms: float = 0.0
     created_at: datetime = field(default_factory=datetime.now)
+
+
+@dataclass
+class RedactionResult:
+    """Result of redacting text.
+    
+    NOTE: Original text intentionally NOT stored here (C2 FIX).
+    Use input_hash for correlation if needed.
+    """
+    redacted: str
+    spans: List["Span"]
+    tokens_created: List[str]
+    needs_review: List[dict]
+    processing_time_ms: float
+    input_hash: str = ""  # SHA256 hash for correlation (first 32 chars)
+    normalized_input: str = ""  # Normalized text (spans reference this)
+
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI in normalized_input."""
+        return (
+            f"RedactionResult(redacted=<{len(self.redacted)} chars>, "
+            f"spans={len(self.spans)}, tokens={len(self.tokens_created)}, "
+            f"processing_time_ms={self.processing_time_ms:.2f})"
+        )
+
+
+@dataclass
+class RestorationResult:
+    """Result of restoring tokens."""
+    original: str
+    restored: str
+    tokens_found: List[str]
+    tokens_unknown: List[str]
+
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI in original/restored text."""
+        return (
+            f"RestorationResult(original=<{len(self.original)} chars>, "
+            f"restored=<{len(self.restored)} chars>, "
+            f"tokens_found={len(self.tokens_found)}, tokens_unknown={len(self.tokens_unknown)})"
+        )
+
+
+@dataclass
+class ChatResult:
+    """Result of end-to-end chat."""
+    request_text: str
+    redacted_request: str
+    response_text: str
+    restored_response: str
+    model: str
+    provider: str
+    tokens_used: int
+    latency_ms: float
+    spans: List["Span"]  # Detected PHI spans in user message
+    conversation_id: Optional[str] = None
+    error: Optional[str] = None
+    normalized_input: str = ""  # Normalized text (spans reference this)
+
+    def __repr__(self) -> str:
+        """Safe repr that doesn't expose PHI in request/response text."""
+        return (
+            f"ChatResult(model={self.model!r}, provider={self.provider!r}, "
+            f"tokens_used={self.tokens_used}, latency_ms={self.latency_ms:.2f}, "
+            f"spans={len(self.spans)}, error={self.error!r})"
+        )

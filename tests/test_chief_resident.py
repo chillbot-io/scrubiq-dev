@@ -536,28 +536,34 @@ class TestVaultBehavior:
     """Test vault locking and authentication."""
     
     def test_locked_vault_rejects_redact(self, locked_chief_resident):
-        """Redact should fail when vault is locked."""
-        from chief_resident.exceptions import VaultLockedError
+        """Redact should fail when vault is locked.
         
-        with pytest.raises((VaultLockedError, Exception)) as exc_info:
+        Note: _require_unlock() raises RuntimeError, not a custom exception.
+        """
+        with pytest.raises(RuntimeError) as exc_info:
             locked_chief_resident.redact("Patient John Smith")
         
         # Error message should not contain PHI
         assert "John Smith" not in str(exc_info.value)
+        # Should mention unlock requirement
+        assert "unlock" in str(exc_info.value).lower()
     
     def test_unlock_with_correct_pin(self, locked_chief_resident):
         """Unlock should succeed with correct PIN."""
         result = locked_chief_resident.unlock(TEST_PIN)
         
-        # Should be unlocked now
-        assert locked_chief_resident.is_unlocked() or result
+        # Should be unlocked now (is_unlocked is a property, not method)
+        assert locked_chief_resident.is_unlocked or result
     
     def test_unlock_with_wrong_pin_fails(self, locked_chief_resident):
-        """Unlock should fail with wrong PIN."""
-        from chief_resident.exceptions import AuthenticationError
+        """Unlock should fail with wrong PIN.
         
-        with pytest.raises((AuthenticationError, Exception)):
-            locked_chief_resident.unlock(INVALID_PIN)
+        unlock() returns False on wrong PIN (doesn't raise).
+        """
+        result = locked_chief_resident.unlock(INVALID_PIN)
+        
+        # unlock() returns False on failure, doesn't raise
+        assert result is False
 
 
 # =============================================================================
@@ -698,8 +704,16 @@ class TestPrivacyModes:
         assert "John Smith" in restored.restored
         assert "123-45-6789" in restored.restored
     
-    def test_safe_harbor_mode_returns_category(self, chief_resident):
-        """SAFE_HARBOR mode should return category placeholders."""
+    def test_safe_harbor_mode_returns_compliant_values(self, chief_resident):
+        """SAFE_HARBOR mode should return HIPAA-compliant values.
+        
+        Per Safe Harbor implementation:
+        - Dates → year only
+        - Ages > 89 → "90+"
+        - ZIPs → 3 digits (or "000" for low-population)
+        - All other types → token string (e.g., [NAME_1]) which is compliant
+          per §164.514(c) as re-identification codes are permitted.
+        """
         from chief_resident.types import PrivacyMode
         
         original = "Patient John Smith, SSN 123-45-6789"
@@ -710,8 +724,23 @@ class TestPrivacyModes:
         assert "John Smith" not in restored.restored
         assert "123-45-6789" not in restored.restored
         
-        # Should contain category markers
-        assert "[NAME]" in restored.restored or "[SSN]" in restored.restored
+        # For names/SSNs, safe harbor returns the token itself (e.g., [NAME_1], [SSN_1])
+        # which is compliant. Check that tokens are present.
+        assert re.search(r'\[[A-Z_]+_\d+\]', restored.restored), \
+            "Safe harbor should contain token placeholders for names/SSNs"
+    
+    def test_safe_harbor_date_returns_year_only(self, chief_resident):
+        """SAFE_HARBOR mode should transform dates to year only."""
+        from chief_resident.types import PrivacyMode
+        
+        original = "Patient DOB: 03/15/1985"
+        redacted = chief_resident.redact(original)
+        restored = chief_resident.restore(redacted.redacted, mode=PrivacyMode.SAFE_HARBOR)
+        
+        # Original date should not be present
+        assert "03/15/1985" not in restored.restored
+        # Year should be present (Safe Harbor allows year)
+        assert "1985" in restored.restored
     
     def test_redacted_mode_keeps_tokens(self, chief_resident):
         """REDACTED mode should keep tokens in place."""

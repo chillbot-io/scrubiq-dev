@@ -537,10 +537,10 @@ class TestAuditLog:
     
     def test_log_detection(self, audit_log):
         """log_detection should log PHI detection event."""
-        from chief_resident.types import Span
+        from chief_resident.types import Span, Tier
         
         spans = [
-            Span(start=0, end=10, text="John Smith", entity_type="NAME", confidence=0.95, detector="ml"),
+            Span(start=0, end=10, text="John Smith", entity_type="NAME", confidence=0.95, detector="ml", tier=Tier.ML),
         ]
         
         entry = audit_log.log_detection(

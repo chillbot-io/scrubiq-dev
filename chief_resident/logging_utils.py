@@ -150,10 +150,13 @@ class PHISafeLogger:
     
     def _format_safe_message(self, message: str, **kwargs) -> str:
         """Format message with sanitized kwargs."""
-        if not kwargs:
-            return message
+        # SECURITY: Always sanitize the message itself
+        sanitized_message = sanitize_for_logging(message, max_length=0)
         
-        parts = [message]
+        if not kwargs:
+            return sanitized_message
+        
+        parts = [sanitized_message]
         for key, value in kwargs.items():
             parts.append(f"{key}={safe_repr(value)}")
         
@@ -174,6 +177,10 @@ class PHISafeLogger:
     def error(self, message: str, exc_info: bool = False, **kwargs):
         """Error log with auto-sanitization of kwargs."""
         self._logger.error(self._format_safe_message(message, **kwargs), exc_info=exc_info)
+    
+    def exception(self, message: str, **kwargs):
+        """Exception log with auto-sanitization of kwargs. Includes traceback."""
+        self._logger.exception(self._format_safe_message(message, **kwargs))
     
     def debug_safe(self, message: str, **kwargs):
         """

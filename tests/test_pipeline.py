@@ -493,7 +493,7 @@ class TestMergerEmailReclassification:
     def test_email_misclassified_as_name_fixed(self, merger, span_factory):
         """Email detected as NAME should be reclassified to EMAIL."""
         spans = [
-            span_factory(0, 22, "john.smith@hospital.org", "NAME"),
+            span_factory(0, 23, "john.smith@hospital.org", "NAME"),
         ]
         
         result = merger["fix_misclassified_emails"](spans)
@@ -586,7 +586,7 @@ class TestMergerContainedSpans:
     def test_incompatible_types_both_kept(self, merger, span_factory):
         """Contained span of different type should be kept."""
         spans = [
-            span_factory(0, 20, "123 Main St, Boston", "ADDRESS"),
+            span_factory(0, 19, "123 Main St, Boston", "ADDRESS"),
             span_factory(13, 19, "Boston", "NAME"),  # NAME inside ADDRESS
         ]
         
@@ -675,7 +675,7 @@ class TestMergerCityAsName:
     def test_city_state_pattern_reclassified(self, merger, span_factory):
         """'CITY, STATE' pattern should be reclassified from NAME to ADDRESS."""
         spans = [
-            span_factory(0, 15, "HARRISBURG, PA", "NAME_PROVIDER"),
+            span_factory(0, 14, "HARRISBURG, PA", "NAME_PROVIDER"),
         ]
         
         result = merger["filter_city_as_name"](spans)
@@ -1413,8 +1413,8 @@ class TestFullPipeline:
         assert "123-45-6789" not in result.redacted, "SSN should be redacted"
         assert "01/15/1985" not in result.redacted, "DOB should be redacted"
         
-        # Verify tokens present
-        assert "[NAME" in result.redacted, "NAME token should be present"
+        # Verify tokens present (token format may be [NAME_n] or [PATIENT_n])
+        assert "[NAME" in result.redacted or "[PATIENT" in result.redacted, "NAME/PATIENT token should be present"
         assert "[SSN" in result.redacted, "SSN token should be present"
     
     def test_roundtrip_restore(self, chief_resident):

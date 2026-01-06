@@ -474,6 +474,20 @@ class Redactor:
             if allowlist:
                 call_allowlist.update(allowlist)
             
+            # First pass: identify text ranges to exclude based on type
+            excluded_ranges = []
+            if types_exclude:
+                for span in spans:
+                    if span.entity_type in types_exclude:
+                        excluded_ranges.append((span.start, span.end))
+            
+            def overlaps_excluded(span):
+                """Check if span overlaps with any excluded range."""
+                for start, end in excluded_ranges:
+                    if not (span.end <= start or span.start >= end):
+                        return True
+                return False
+            
             # Filter spans
             filtered_spans = []
             for span in spans:
@@ -485,12 +499,19 @@ class Redactor:
                 if types_filter and span.entity_type not in types_filter:
                     continue
                 
-                # Type filter (exclude)
-                if types_exclude and span.entity_type in types_exclude:
-                    continue
+                # Type filter (exclude) - skip if type excluded OR overlaps excluded range
+                if types_exclude:
+                    if span.entity_type in types_exclude:
+                        continue
+                    if overlaps_excluded(span):
+                        continue
                 
-                # Allowlist filter
-                if span.text.lower() in {a.lower() for a in call_allowlist}:
+                # Allowlist filter - check exact match AND containment
+                span_lower = span.text.lower()
+                allowlist_lower = {a.lower() for a in call_allowlist}
+                if span_lower in allowlist_lower:
+                    continue
+                if any(term in span_lower for term in allowlist_lower):
                     continue
                 
                 # Per-type threshold

@@ -196,7 +196,8 @@ class DetectorOrchestrator:
         else:
             all_spans.extend(other_spans)
         
-        return all_spans
+        # Deduplicate spans (same position + text = duplicate)
+        return self._dedupe_spans(all_spans)
 
     def detect_with_processed_text(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> Tuple[List[Span], str]:
         """
@@ -232,7 +233,36 @@ class DetectorOrchestrator:
                 other_spans = self._detect_sequential(processed_text, available)
             all_spans.extend(other_spans)
         
-        return all_spans, processed_text
+        return self._dedupe_spans(all_spans), processed_text
+
+    def _dedupe_spans(self, spans: List[Span]) -> List[Span]:
+        """
+        Remove duplicate spans (same position and text).
+        
+        When multiple detectors find the same span, keep the one with:
+        1. Higher tier (more authoritative)
+        2. Higher confidence (if same tier)
+        """
+        if not spans:
+            return spans
+        
+        # Group by (start, end, text)
+        seen: Dict[Tuple[int, int, str], Span] = {}
+        
+        for span in spans:
+            key = (span.start, span.end, span.text)
+            
+            if key not in seen:
+                seen[key] = span
+            else:
+                existing = seen[key]
+                # Prefer higher tier, then higher confidence
+                if (span.tier.value > existing.tier.value or 
+                    (span.tier.value == existing.tier.value and 
+                     span.confidence > existing.confidence)):
+                    seen[key] = span
+        
+        return list(seen.values())
 
     def _detect_sequential(self, text: str, detectors: List[BaseDetector]) -> List[Span]:
         """Run detectors sequentially."""

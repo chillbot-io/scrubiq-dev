@@ -99,3 +99,13 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = [
+    "slow: marks tests as slow",
+    "security: security-related tests",
+    "adversarial: adversarial input tests",
+    "ui: UI/browser tests",
+    "api: API integration tests",
+    "unit: unit tests",
+    "regression: regression tests",
+    "asyncio: async tests",
+]

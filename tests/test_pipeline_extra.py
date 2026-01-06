@@ -289,7 +289,7 @@ class TestFilterSpans:
     def test_allowlist_case_insensitive(self, span_factory):
         """Allowlist should be case-insensitive."""
         spans = [
-            span_factory(0, 10, "DR. SMITH", "NAME", confidence=0.9),
+            span_factory(0, 9, "DR. SMITH", "NAME", confidence=0.9),
         ]
         config = PipelineConfig(allowlist={"dr. smith"})  # lowercase
         
@@ -479,7 +479,7 @@ class TestRunFullPipeline:
             mock_detector,
             config=config,
             session_id="test-123",
-            dictionaries_dir=str(temp_geo_dir),
+            dictionaries_dir=temp_geo_dir,
         )
         
         assert isinstance(normalized, str)

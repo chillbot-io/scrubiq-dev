@@ -39,7 +39,7 @@ def config():
 @pytest.fixture(scope="module")
 def onnx_detector(config):
     """Create ONNX detector, skip if unavailable."""
-    detector = ONNXDetector(config)
+    detector = ONNXDetector(config.models_dir)
     if not detector.is_available():
         pytest.skip("ONNX detector not available (models not loaded)")
     return detector
@@ -48,7 +48,7 @@ def onnx_detector(config):
 @pytest.fixture(scope="module")
 def phi_bert_detector(config):
     """Create PHI-BERT ONNX detector, skip if unavailable."""
-    detector = PHIBertONNXDetector(config)
+    detector = PHIBertONNXDetector(config.models_dir)
     if not detector.is_available():
         pytest.skip("PHI-BERT ONNX detector not available")
     return detector
@@ -57,7 +57,7 @@ def phi_bert_detector(config):
 @pytest.fixture(scope="module")
 def pii_bert_detector(config):
     """Create PII-BERT ONNX detector, skip if unavailable."""
-    detector = PIIBertONNXDetector(config)
+    detector = PIIBertONNXDetector(config.models_dir)
     if not detector.is_available():
         pytest.skip("PII-BERT ONNX detector not available")
     return detector
@@ -66,11 +66,7 @@ def pii_bert_detector(config):
 @pytest.fixture(scope="module")
 def dictionary_detector(config):
     """Create dictionary detector, skip if unavailable."""
-    # DictionaryDetector may take config or config.dictionaries_dir depending on implementation
-    try:
-        detector = DictionaryDetector(config)
-    except TypeError:
-        detector = DictionaryDetector(config.dictionaries_dir)
+    detector = DictionaryDetector(config.dictionaries_dir)
     if not detector.is_available():
         pytest.skip("Dictionary detector not available")
     return detector
@@ -85,20 +81,20 @@ class TestONNXDetectorCore:
     
     def test_detector_name_not_empty(self, config):
         """Detector name must be a non-empty string."""
-        detector = ONNXDetector(config)
+        detector = ONNXDetector(config.models_dir)
         assert isinstance(detector.name, str)
         assert len(detector.name) > 0, "Detector name cannot be empty"
     
     def test_detector_tier_is_ml(self, config):
         """ONNX detector must be ML tier (not CHECKSUM or PATTERN)."""
-        detector = ONNXDetector(config)
+        detector = ONNXDetector(config.models_dir)
         assert detector.tier == Tier.ML, f"Expected ML tier, got {detector.tier}"
         # ML tier should be lower priority than CHECKSUM
         assert detector.tier.value < Tier.CHECKSUM.value
     
     def test_is_available_returns_bool(self, config):
         """is_available must return boolean, not None or raise."""
-        detector = ONNXDetector(config)
+        detector = ONNXDetector(config.models_dir)
         result = detector.is_available()
         assert isinstance(result, bool), f"Expected bool, got {type(result)}"
     
@@ -347,10 +343,9 @@ class TestPIIBertDetection:
 class TestDictionaryDetector:
     """Test dictionary-based detector with actual drug/diagnosis detection."""
     
-    def test_detector_tier_is_structured(self, dictionary_detector):
-        """Dictionary detector should be STRUCTURED tier."""
-        # Based on the tier hierarchy: CHECKSUM > ML > PATTERN > STRUCTURED
-        assert dictionary_detector.tier == Tier.STRUCTURED
+    def test_detector_tier_is_ml(self, dictionary_detector):
+        """Dictionary detector should be ML tier (lowest authority)."""
+        assert dictionary_detector.tier == Tier.ML
     
     def test_detector_name_exists(self, dictionary_detector):
         """Detector must have a name."""
@@ -577,7 +572,7 @@ class TestMLDetectorPyTorch:
     
     def test_detector_creation_and_attributes(self, config):
         """Should create detector with proper attributes."""
-        detector = MLDetector(config)
+        detector = MLDetector(config.models_dir)
         assert detector is not None
         # Must have name and tier
         assert hasattr(detector, 'name'), "Detector missing name attribute"
@@ -586,7 +581,7 @@ class TestMLDetectorPyTorch:
     
     def test_detector_tier_is_ml(self, config):
         """PyTorch detector must also be ML tier."""
-        detector = MLDetector(config)
+        detector = MLDetector(config.models_dir)
         assert detector.tier == Tier.ML, f"Expected ML tier, got {detector.tier}"
 
 
@@ -595,7 +590,7 @@ class TestPHIBertPyTorch:
     
     def test_detector_creation_with_attributes(self, config):
         """Should create PHIBertDetector with proper attributes."""
-        detector = PHIBertDetector(config)
+        detector = PHIBertDetector(config.phi_bert_path)
         assert detector is not None
         assert hasattr(detector, 'name')
         assert hasattr(detector, 'tier')
@@ -604,7 +599,7 @@ class TestPHIBertPyTorch:
     
     def test_is_available_returns_bool(self, config):
         """is_available must return boolean."""
-        detector = PHIBertDetector(config)
+        detector = PHIBertDetector(config.phi_bert_path)
         result = detector.is_available()
         assert isinstance(result, bool), f"Expected bool, got {type(result)}"
 
@@ -614,14 +609,14 @@ class TestPIIBertPyTorch:
     
     def test_detector_creation_with_attributes(self, config):
         """Should create PIIBertDetector with proper attributes."""
-        detector = PIIBertDetector(config)
+        detector = PIIBertDetector(config.pii_bert_path)
         assert detector is not None
         assert hasattr(detector, 'name')
         assert hasattr(detector, 'tier')
     
     def test_is_available_returns_bool(self, config):
         """is_available must return boolean."""
-        detector = PIIBertDetector(config)
+        detector = PIIBertDetector(config.pii_bert_path)
         result = detector.is_available()
         assert isinstance(result, bool)
 
@@ -782,8 +777,8 @@ class TestDetectorIntegration:
         """Multiple detectors should produce consistent results."""
         text = "Patient John Smith SSN 123-45-6789"
         
-        onnx = ONNXDetector(config)
-        ml = MLDetector(config)
+        onnx = ONNXDetector(config.models_dir)
+        ml = MLDetector(config.models_dir)
         
         onnx_available = onnx.is_available()
         ml_available = ml.is_available()
@@ -830,10 +825,10 @@ class TestDetectorIntegration:
         text = "Patient John Smith"
         
         detectors = [
-            ONNXDetector(config),
-            MLDetector(config),
-            PHIBertONNXDetector(config),
-            PIIBertONNXDetector(config),
+            ONNXDetector(config.models_dir),
+            MLDetector(config.models_dir),
+            PHIBertONNXDetector(config.models_dir),
+            PIIBertONNXDetector(config.models_dir),
         ]
         
         for detector in detectors:

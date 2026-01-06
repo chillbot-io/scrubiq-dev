@@ -615,18 +615,26 @@ class TestAuthenticationSecurity:
         from chief_resident.core import ChiefResident
         from chief_resident.config import Config
         
-        config = Config(data_dir=temp_data_dir)
-        cr = ChiefResident(config=config, pin="642864")
-        cr.lock()
+        # Test 1: Weak PIN raises ValueError
+        config1 = Config(data_dir=temp_data_dir / "test1")
+        cr1 = ChiefResident(config=config1, pin="642864")
+        cr1.lock()
         
-        wrong_pins = ["000000", "111111", "642865", "999999"]
+        with pytest.raises(ValueError):
+            cr1.unlock("000000")  # All same digit - weak
         
-        for wrong_pin in wrong_pins:
-            try:
-                cr.unlock(wrong_pin)
-                pytest.fail(f"Wrong PIN '{wrong_pin}' should be rejected")
-            except Exception:
-                pass
+        cr1.close()
+        
+        # Test 2: Valid format but wrong PIN returns False
+        # Use fresh instance to avoid lockout from previous test
+        config2 = Config(data_dir=temp_data_dir / "test2")
+        cr2 = ChiefResident(config=config2, pin="642864")
+        cr2.lock()
+        
+        result = cr2.unlock("642865")  # Valid format, wrong PIN
+        assert result is False, "Wrong PIN should return False"
+        
+        cr2.close()
 
 
 # =============================================================================
@@ -802,10 +810,11 @@ class TestZeroLeakGuarantees:
     
     def test_phi_not_in_audit_log(self, audit_log):
         """Audit log should not contain actual PHI values."""
+        from chief_resident.storage.audit import AuditEventType
+        
         audit_log.log(
-            operation="redact",
-            entity_count=3,
-            details={"types_found": ["NAME", "SSN", "DOB"]},
+            AuditEventType.PHI_REDACTED,
+            {"entity_count": 3, "types_found": ["NAME", "SSN", "DOB"]},
         )
         
         entries = audit_log.get_entries()
@@ -989,8 +998,10 @@ class TestAuditLogIntegrity:
     
     def test_audit_log_timestamps_monotonic(self, audit_log):
         """Audit log timestamps should be monotonically increasing."""
+        from chief_resident.storage.audit import AuditEventType
+        
         for i in range(5):
-            audit_log.log(operation="redact", entity_count=i)
+            audit_log.log(AuditEventType.PHI_REDACTED, {"entity_count": i})
             time.sleep(0.01)
         
         entries = audit_log.get_entries()
@@ -1011,7 +1022,7 @@ class TestAuditLogIntegrity:
     def test_audit_log_survives_restart(self, temp_data_dir):
         """Audit log should persist across database reopens."""
         from chief_resident.storage.database import Database
-        from chief_resident.storage.audit import AuditLog
+        from chief_resident.storage.audit import AuditLog, AuditEventType
         
         db_path = temp_data_dir / "test.db"
         
@@ -1020,7 +1031,7 @@ class TestAuditLogIntegrity:
         db.connect()
         log = AuditLog(db, session_id="test_session")
         for i in range(3):
-            log.log(operation="redact", entity_count=i)
+            log.log(AuditEventType.PHI_REDACTED, {"entity_count": i})
         db.close()
         
         # Reopen and verify

@@ -246,7 +246,7 @@ class TestAuthSecurity:
         cr.lock()
     
     def test_weak_pins_rejected_at_setup(self, chief_resident_class, temp_data_dir):
-        """Weak PINs should be rejected during setup."""
+        """Weak PINs should be rejected during initial unlock (first-time setup)."""
         from chief_resident.config import Config
         
         config = Config(data_dir=temp_data_dir)
@@ -257,7 +257,7 @@ class TestAuthSecurity:
         rejected_count = 0
         for weak_pin in weak_pins:
             try:
-                result = cr.setup_pin(weak_pin)
+                result = cr.unlock(weak_pin)
                 if not result:
                     rejected_count += 1  # Returned False = rejected
                 else:

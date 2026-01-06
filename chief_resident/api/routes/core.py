@@ -9,7 +9,8 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from ...core import ChiefResident, SYSTEM_PROMPT
+from ...core import ChiefResident
+from ...prompts import SYSTEM_PROMPT
 from ...types import PrivacyMode
 from ...constants import MAX_CONTEXT_TOKENS, CHARS_PER_TOKEN, RESPONSE_TOKEN_RESERVE
 from ..dependencies import require_unlocked

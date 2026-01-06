@@ -31,8 +31,10 @@ __all__ = [
     "redact",
     "restore", 
     "scan",
+    "chat",
     # Full API
     "Redactor",
+    "RedactorConfig",
     "RedactionResult",
     "ScanResult",
     "ChatResult",
@@ -53,16 +55,22 @@ __all__ = [
 def __getattr__(name):
     """Lazy import for heavy modules."""
     # SDK classes and functions
-    if name in ("Redactor", "RedactionResult", "ScanResult", "ChatResult", "redact", "restore", "scan"):
-        from .sdk import Redactor, RedactionResult, ScanResult, ChatResult, redact, restore, scan
+    if name in ("Redactor", "RedactorConfig", "RedactionResult", "ScanResult", "ChatResult", 
+                "redact", "restore", "scan", "chat"):
+        from .sdk import (
+            Redactor, RedactorConfig, RedactionResult, ScanResult, ChatResult, 
+            redact, restore, scan, chat
+        )
         return {
             "Redactor": Redactor,
+            "RedactorConfig": RedactorConfig,
             "RedactionResult": RedactionResult, 
             "ScanResult": ScanResult,
             "ChatResult": ChatResult,
             "redact": redact,
             "restore": restore,
             "scan": scan,
+            "chat": chat,
         }[name]
     
     # Server class
