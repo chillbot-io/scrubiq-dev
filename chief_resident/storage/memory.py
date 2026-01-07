@@ -8,14 +8,75 @@ Implements:
 
 import json
 import logging
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 
 from .database import Database
 
 logger = logging.getLogger(__name__)
+
+
+# =============================================================================
+# PHI VALIDATION - Prevent raw PHI from being stored in memories
+# =============================================================================
+
+# Patterns for obvious PHI that should NEVER appear in stored memories
+_PHI_PATTERNS: List[Tuple[re.Pattern, str]] = [
+    # SSN - various formats
+    (re.compile(r'\b\d{3}-\d{2}-\d{4}\b'), "SSN"),
+    (re.compile(r'\b\d{3}\s\d{2}\s\d{4}\b'), "SSN"),
+    (re.compile(r'\b\d{9}\b(?=.*(?:ssn|social|security))', re.I), "SSN"),
+    
+    # Email addresses
+    (re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'), "EMAIL"),
+    
+    # Credit card numbers (basic Luhn-checkable patterns)
+    (re.compile(r'\b(?:4\d{3}|5[1-5]\d{2}|3[47]\d{2}|6(?:011|5\d{2}))[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b'), "CREDIT_CARD"),
+    
+    # Phone numbers (US formats)
+    (re.compile(r'\b\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b'), "PHONE"),
+    
+    # MRN patterns
+    (re.compile(r'\bMRN[:\s#]*\d{6,12}\b', re.I), "MRN"),
+]
+
+
+def _contains_raw_phi(text: str) -> Optional[str]:
+    """
+    Check if text contains obvious raw PHI.
+    
+    Returns the PHI type if found, None otherwise.
+    Used to prevent accidental storage of unredacted PHI in memories.
+    """
+    for pattern, phi_type in _PHI_PATTERNS:
+        if pattern.search(text):
+            return phi_type
+    return None
+
+
+def _validate_memory_fact(fact: str) -> None:
+    """
+    Validate that a memory fact is valid and doesn't contain raw PHI.
+    
+    Raises:
+        ValueError: If fact is empty, whitespace-only, or contains raw PHI
+    
+    Memories should only contain tokenized references like [SSN_1], not raw values.
+    """
+    # Check for empty or whitespace-only facts
+    if not fact or not fact.strip():
+        raise ValueError("Memory fact cannot be empty or whitespace-only")
+    
+    # Check for raw PHI
+    phi_type = _contains_raw_phi(fact)
+    if phi_type:
+        raise ValueError(
+            f"Memory fact contains raw {phi_type}. "
+            f"Facts must use tokens (e.g., [SSN_1]) instead of raw PHI values."
+        )
 
 
 @dataclass
@@ -127,7 +188,14 @@ class MemoryStore:
         confidence: float = 0.9,
         source_message_id: Optional[str] = None,
     ) -> Memory:
-        """Store an extracted memory."""
+        """Store an extracted memory.
+        
+        Raises:
+            ValueError: If fact contains raw PHI (must use tokens instead)
+        """
+        # SECURITY: Validate no raw PHI in fact
+        _validate_memory_fact(fact)
+        
         memory_id = str(uuid.uuid4())
         now = datetime.utcnow().isoformat()
         
@@ -151,9 +219,17 @@ class MemoryStore:
         )
     
     def add_memories_batch(self, memories: List[Dict[str, Any]]) -> int:
-        """Store multiple memories at once."""
+        """Store multiple memories at once.
+        
+        Raises:
+            ValueError: If any fact contains raw PHI
+        """
         if not memories:
             return 0
+        
+        # SECURITY: Validate no raw PHI in any fact
+        for m in memories:
+            _validate_memory_fact(m["fact"])
         
         now = datetime.utcnow().isoformat()
         rows = [

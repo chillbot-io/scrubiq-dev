@@ -47,7 +47,7 @@ import pytest
 # =============================================================================
 
 TEST_PIN = "642864"  # Must be 6+ chars per config validation
-INVALID_PIN = "000000"  # Known wrong PIN for testing
+INVALID_PIN = "123789"  # Known wrong PIN for testing (format-valid but incorrect)
 MODELS_TIMEOUT = 120  # seconds
 
 # Thresholds - used in corpus-based recall tests

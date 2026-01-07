@@ -38,6 +38,10 @@ class KeyManager:
         memory_mb: int = 16,
         scrypt_n: int = None,  # Override n directly (for loading existing vaults)
     ):
+        # Validate PIN
+        if not pin or not pin.strip():
+            raise ValueError("PIN cannot be empty or whitespace-only")
+        
         kek, self._salt, self._scrypt_n = derive_key(pin, salt, memory_mb, scrypt_n)
         # Store KEK in mutable bytearray for zeroing
         self._kek = bytearray(kek)

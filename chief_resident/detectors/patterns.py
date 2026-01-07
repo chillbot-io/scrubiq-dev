@@ -238,8 +238,8 @@ add_pattern(r'\b(\d{1,2}-\d{1,2}-\d{2})\b', 'DATE', 0.65)
 add_pattern(r'(?:DOB|Date)[:\s]+(\d{1,2}\.\d{1,2}\.\d{4})', 'DATE', 0.85, 1, re.I)
 add_pattern(r'\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
 add_pattern(r'\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
-# Abbreviated month names: "Oct 11, 1984", "Mar 19, 1988"
-add_pattern(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2},?\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
+# Abbreviated month names: "Oct 11, 1984", "Mar 19, 1988", "Jan 15th, 1980"
+add_pattern(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
 add_pattern(r'\b\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{4}\b', 'DATE', 0.75, 0, re.I)
 # DOB with abbreviated months
 add_pattern(r'(?:DOB|Date\s+of\s+Birth|Birth\s*date)[:\s]+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2},?\s+\d{4})', 'DATE_DOB', 0.95, 1, re.I)
@@ -485,7 +485,7 @@ add_pattern(rf'\b(?:mother|father|spouse|partner|guardian)(?:\'s[ \t]+name)?[ \t
 # MEDICAL IDENTIFIERS
 
 # === Medical Record Numbers ===
-add_pattern(r'(?:MRN|Medical\s+Record)[:\s#]+([A-Z]*-?\d{6,12}[A-Z]*)', 'MRN', 0.95, 1, re.I)
+add_pattern(r'(?:MRN|Medical\s+Record(?:\s+Number)?)[:\s#]+([A-Z]*-?\d{6,12}[A-Z]*)', 'MRN', 0.95, 1, re.I)
 add_pattern(r'\b(MRN-\d{6,12})\b', 'MRN', 0.92, 1, re.I)  # Bare MRN-1234567 format
 add_pattern(r'(?:patient\s+ID|patient\s*#|pt\s+ID)[:\s#]+([A-Z]*-?\d{6,12}[A-Z]*)', 'MRN', 0.88, 1, re.I)  # "patient ID" variant
 add_pattern(r'(?:Encounter|Visit)[:\s#]+([A-Z]*\d{6,12}[A-Z]*)', 'ENCOUNTER_ID', 0.90, 1, re.I)
@@ -599,6 +599,15 @@ add_pattern(
     rf'\s*,\s*{_STATE_ABBREV}'
     rf'\s+\d{{5}}(?:-\d{{4}})?)',
     'ADDRESS', 0.94, 1, re.I
+)
+
+# Full address without comma before state: "123 Main St, Boston MA 02101"
+add_pattern(
+    rf'(\d+[A-Za-z]?\s+[A-Za-z]+(?:\s+[A-Za-z]+)*\s+(?:{_STREET_SUFFIXES})\.?'
+    rf'\s*,\s*{_CITY_NAME}'
+    rf'\s+{_STATE_ABBREV}'  # No comma, just space before state
+    rf'\s+\d{{5}}(?:-\d{{4}})?)',
+    'ADDRESS', 0.93, 1, re.I
 )
 
 # Address without ZIP: "123 Main St, Springfield, IL"

@@ -25,7 +25,7 @@ from chief_resident.types import PrivacyMode
 # =============================================================================
 
 TEST_PIN = "642864"
-WRONG_PIN = "000000"
+WRONG_PIN = "123789"  # Format-valid but incorrect PIN
 
 
 @pytest.fixture

@@ -615,6 +615,7 @@ class TestPartialCorruptionDetection:
         ]
         
         detected_count = 0
+        undetected = []
         for ssn in truncated_ssns:
             result = chief_resident.redact(f"SSN: {ssn}")
             
@@ -624,30 +625,43 @@ class TestPartialCorruptionDetection:
             elif any("SSN" in s.entity_type.upper() or "PARTIAL" in s.entity_type.upper() 
                     for s in result.spans):
                 detected_count += 1
+            else:
+                undetected.append(ssn)
         
-        # Should detect at least half of truncated patterns
-        assert detected_count >= len(truncated_ssns) // 2, (
-            f"Only detected {detected_count}/{len(truncated_ssns)} truncated SSNs"
+        # Should detect at least 3 out of 5 (60%) - half is too lenient for HIPAA
+        min_required = 3
+        assert detected_count >= min_required, (
+            f"Only detected {detected_count}/{len(truncated_ssns)} truncated SSNs. "
+            f"Undetected: {undetected}"
         )
     
     def test_ocr_corrupted_text(self, chief_resident):
         """Common OCR errors should not prevent detection."""
         # Common OCR substitutions: 0/O, 1/l/I, 5/S, 8/B
         ocr_corrupted = [
-            "l23-45-6789",     # 1 -> l
-            "I23-45-6789",     # 1 -> I
-            "123-4S-6789",     # 5 -> S
-            "12B-45-6789",     # 3 -> B
-            "O55-123-4567",    # 0 -> O in phone
+            ("l23-45-6789", "123-45-6789"),     # 1 -> l
+            ("I23-45-6789", "123-45-6789"),     # 1 -> I
+            ("123-4S-6789", "123-45-6789"),     # 5 -> S
+            ("12B-45-6789", "123-45-6789"),     # 3 -> B
+            ("O55-123-4567", "055-123-4567"),   # 0 -> O in phone
         ]
         
-        for corrupted in ocr_corrupted:
+        detected_count = 0
+        for corrupted, original in ocr_corrupted:
             result = chief_resident.redact(f"Data: {corrupted}")
             
-            # Should either detect or normalize
-            # At minimum, should not crash
-            assert result is not None
-            assert isinstance(result.redacted, str)
+            # Either the corrupted version should be redacted, 
+            # or it should be normalized and then redacted
+            if corrupted not in result.redacted:
+                detected_count += 1
+            elif len(result.spans) > 0:
+                detected_count += 1
+        
+        # Should detect at least 3/5 - OCR normalization is critical for scanned docs
+        assert detected_count >= 3, (
+            f"Only detected {detected_count}/5 OCR-corrupted patterns. "
+            "OCR normalization may be broken."
+        )
     
     def test_mixed_corruption_document(self, chief_resident):
         """Document with multiple corruption types should still catch most PHI."""

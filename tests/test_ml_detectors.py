@@ -444,33 +444,35 @@ class TestLabelMappings:
         assert has_b_tags, "No B- (begin) tags found in PII_BERT_LABELS"
         assert has_i_tags, "No I- (inside) tags found in PII_BERT_LABELS"
     
-    def test_pii_bert_has_person_label(self):
-        """PII_BERT should have PERSON or PER entity type."""
-        has_person = any(
-            "PERSON" in k.upper() or "PER" in k.upper() 
+    def test_pii_bert_has_name_label(self):
+        """PII_BERT should have NAME entity type (for detecting persons)."""
+        has_name = any(
+            "NAME" in k.upper() 
             for k in PII_BERT_LABELS.keys()
         )
-        assert has_person, f"PERSON/PER not found: {list(PII_BERT_LABELS.keys())[:10]}"
+        assert has_name, f"NAME not found: {list(PII_BERT_LABELS.keys())[:10]}"
     
-    def test_label_values_are_integers(self):
-        """Label values should be integer indices for model output."""
-        for label, idx in PHI_BERT_LABELS.items():
-            assert isinstance(idx, int), f"Label '{label}' has non-int value: {idx}"
+    def test_label_values_are_strings(self):
+        """Label values should be entity type strings."""
+        for label, entity_type in PHI_BERT_LABELS.items():
+            assert isinstance(entity_type, str), f"Label '{label}' has non-str value: {entity_type}"
+            assert entity_type, f"Label '{label}' has empty entity type"
         
-        for label, idx in PII_BERT_LABELS.items():
-            assert isinstance(idx, int), f"Label '{label}' has non-int value: {idx}"
+        for label, entity_type in PII_BERT_LABELS.items():
+            assert isinstance(entity_type, str), f"Label '{label}' has non-str value: {entity_type}"
+            assert entity_type, f"Label '{label}' has empty entity type"
     
-    def test_label_indices_are_unique(self):
-        """Label indices should be unique within each mapping."""
-        phi_indices = list(PHI_BERT_LABELS.values())
-        assert len(phi_indices) == len(set(phi_indices)), (
-            "Duplicate indices in PHI_BERT_LABELS"
-        )
+    def test_bio_tags_consistent(self):
+        """B- and I- versions of the same tag should map to the same entity type."""
+        # For PII_BERT which uses BIO scheme
+        b_tags = {k[2:]: v for k, v in PII_BERT_LABELS.items() if k.startswith("B-")}
+        i_tags = {k[2:]: v for k, v in PII_BERT_LABELS.items() if k.startswith("I-")}
         
-        pii_indices = list(PII_BERT_LABELS.values())
-        assert len(pii_indices) == len(set(pii_indices)), (
-            "Duplicate indices in PII_BERT_LABELS"
-        )
+        for tag, entity_type in b_tags.items():
+            if tag in i_tags:
+                assert i_tags[tag] == entity_type, (
+                    f"Inconsistent mapping: B-{tag} -> {entity_type}, I-{tag} -> {i_tags[tag]}"
+                )
 
 
 # =============================================================================

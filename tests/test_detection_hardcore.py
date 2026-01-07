@@ -21,28 +21,31 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 # IMPORT ACTUAL CODE - FAIL IF NOT AVAILABLE
 # ============================================================================
 
+# Preferred: SDK Redactor (no unlock required, simple API)
+try:
+    from chief_resident.sdk import Redactor
+    HAS_SDK = True
+except ImportError:
+    HAS_SDK = False
+
+# Fallback: DetectorOrchestrator (detection only, no tokenization)
+try:
+    from chief_resident.detectors.orchestrator import DetectorOrchestrator
+    HAS_ORCHESTRATOR = True
+except ImportError:
+    HAS_ORCHESTRATOR = False
+
+# Last resort: ChiefResident (requires unlock)
 try:
     from chief_resident.core import ChiefResident
     HAS_CORE = True
 except ImportError:
     HAS_CORE = False
 
-try:
-    from chief_resident.pipeline.orchestrator import DetectionOrchestrator
-    HAS_ORCHESTRATOR = True
-except ImportError:
-    HAS_ORCHESTRATOR = False
-
-try:
-    from chief_resident.pipeline.core import RedactionPipeline
-    HAS_PIPELINE = True
-except ImportError:
-    HAS_PIPELINE = False
-
-if not any([HAS_CORE, HAS_ORCHESTRATOR, HAS_PIPELINE]):
+if not any([HAS_SDK, HAS_ORCHESTRATOR, HAS_CORE]):
     raise ImportError(
         "Cannot import detection code.\n"
-        "Tried: ChiefResident, DetectionOrchestrator, RedactionPipeline\n"
+        "Tried: Redactor (SDK), DetectorOrchestrator, ChiefResident\n"
         "Install the package: pip install -e ."
     )
 
@@ -55,13 +58,19 @@ if not any([HAS_CORE, HAS_ORCHESTRATOR, HAS_PIPELINE]):
 def detector():
     """
     Create actual detector. Module-scoped for performance.
+    Prefers SDK Redactor (simplest API, no unlock required).
     """
-    if HAS_PIPELINE:
-        return RedactionPipeline()
+    if HAS_SDK:
+        return Redactor()
     elif HAS_ORCHESTRATOR:
-        return DetectionOrchestrator()
+        return DetectorOrchestrator()
     elif HAS_CORE:
-        return ChiefResident()
+        # ChiefResident requires unlock - use temp dir and PIN
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        cr = ChiefResident(data_dir=tmp, pin="283746")
+        cr.unlock("283746")
+        return cr
     else:
         raise RuntimeError("No detector available")
 

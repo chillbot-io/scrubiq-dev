@@ -54,6 +54,7 @@ def db_path(tmp_path):
 def db(db_path):
     """Real database instance."""
     database = Database(db_path, encryption_key=None)
+    database.connect()
     yield database
     database.close()
 
@@ -62,6 +63,29 @@ def db(db_path):
 def store(db):
     """Real memory store."""
     return MemoryStore(db)
+
+
+@pytest.fixture
+def conv_id(db):
+    """Create a valid conversation and return its ID."""
+    cid = "conv_" + uuid.uuid4().hex[:8]
+    db.execute(
+        "INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?, ?, datetime('now'), datetime('now'))",
+        (cid, "Test Conversation")
+    )
+    db.conn.commit()
+    return cid
+
+
+def create_conversation(db, conv_id: str = None) -> str:
+    """Helper to create a conversation in the database."""
+    cid = conv_id or ("conv_" + uuid.uuid4().hex[:8])
+    db.execute(
+        "INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?, ?, datetime('now'), datetime('now'))",
+        (cid, "Test Conversation")
+    )
+    db.conn.commit()
+    return cid
 
 
 # ============================================================================
@@ -73,7 +97,7 @@ class TestMemoryCRUDHardcore:
     
     def test_add_memory_creates_row_with_exact_values(self, store, db):
         """Verify EXACT values written to database."""
-        conv_id = "conv_" + uuid.uuid4().hex[:8]
+        conv_id = create_conversation(db)
         fact = "Test fact with specific content 12345"
         category = "test_category"
         entity = "[TEST_ENTITY_1]"
@@ -97,10 +121,11 @@ class TestMemoryCRUDHardcore:
         assert row["entity_token"] == entity, f"entity_token mismatch: {row['entity_token']} != {entity}"
         assert abs(row["confidence"] - confidence) < 0.0001, f"confidence mismatch: {row['confidence']} != {confidence}"
     
-    def test_add_memory_id_is_valid_uuid(self, store):
+    def test_add_memory_id_is_valid_uuid(self, store, db):
         """Memory ID must be valid UUID format."""
+        conv_id = create_conversation(db)
         memory = store.add_memory(
-            conversation_id="test",
+            conversation_id=conv_id,
             fact="test fact",
         )
         
@@ -110,10 +135,11 @@ class TestMemoryCRUDHardcore:
         except ValueError:
             pytest.fail(f"Memory ID is not valid UUID: {memory.id}")
     
-    def test_add_memory_created_at_is_recent(self, store):
+    def test_add_memory_created_at_is_recent(self, store, db):
         """created_at should be within last 5 seconds."""
+        conv_id = create_conversation(db)
         before = datetime.utcnow()
-        memory = store.add_memory(conversation_id="test", fact="test")
+        memory = store.add_memory(conversation_id=conv_id, fact="test")
         after = datetime.utcnow()
         
         # Parse created_at
@@ -124,9 +150,9 @@ class TestMemoryCRUDHardcore:
         
         assert before <= created <= after, f"created_at {created} not between {before} and {after}"
     
-    def test_get_memories_returns_all_inserted(self, store):
+    def test_get_memories_returns_all_inserted(self, store, db):
         """get_memories must return ALL memories we inserted."""
-        conv_id = str(uuid.uuid4())
+        conv_id = create_conversation(db)
         inserted_ids = set()
         
         for i in range(10):
@@ -139,9 +165,9 @@ class TestMemoryCRUDHardcore:
         missing = inserted_ids - retrieved_ids
         assert not missing, f"Missing memories: {missing}"
     
-    def test_get_memories_entity_filter_exact_match(self, store):
+    def test_get_memories_entity_filter_exact_match(self, store, db):
         """Entity filter must be EXACT match, not substring."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         
         store.add_memory(conversation_id=conv, fact="Fact 1", entity_token="[PATIENT_1]")
         store.add_memory(conversation_id=conv, fact="Fact 2", entity_token="[PATIENT_10]")
@@ -156,7 +182,8 @@ class TestMemoryCRUDHardcore:
     
     def test_delete_memory_removes_from_database(self, store, db):
         """Delete must remove row from database, not just mark inactive."""
-        mem = store.add_memory(conversation_id="test", fact="to delete")
+        conv_id = create_conversation(db)
+        mem = store.add_memory(conversation_id=conv_id, fact="to delete")
         mem_id = mem.id
         
         # Verify exists
@@ -170,7 +197,7 @@ class TestMemoryCRUDHardcore:
         row = db.fetchone("SELECT * FROM memories WHERE id = ?", (mem_id,))
         assert row is None, f"Memory still exists after delete: {row}"
     
-    def test_delete_nonexistent_returns_false_not_exception(self, store):
+    def test_delete_nonexistent_returns_false_not_exception(self, store, db):
         """Deleting nonexistent ID returns False, doesn't crash."""
         result = store.delete_memory("nonexistent-" + uuid.uuid4().hex)
         assert result is False, "delete_memory should return False for nonexistent ID"
@@ -207,7 +234,7 @@ class TestMemoryPHISecurityHardcore:
         this test documents it as a failure.
         """
         # First, insert some memories (they might come from anywhere)
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         store.add_memory(conversation_id=conv, fact="[PATIENT_1] information", entity_token="[PATIENT_1]")
         store.add_memory(conversation_id=conv, fact="Medical history note", category="medical")
         
@@ -240,7 +267,7 @@ class TestMemoryPHISecurityHardcore:
         
         Silently storing raw PHI is a FAILURE.
         """
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         raw_ssn = "123-45-6789"
         fact_with_phi = f"Patient SSN is {raw_ssn}"
         
@@ -278,7 +305,7 @@ class TestMemoryPHISecurityHardcore:
     
     def test_adding_raw_email_is_blocked_or_flagged(self, store, db):
         """Same test for email addresses."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         raw_email = "patient@hospital.com"
         fact_with_phi = f"Contact at {raw_email}"
         
@@ -301,7 +328,7 @@ class TestMemoryPHISecurityHardcore:
         SQL injection in fact should be ESCAPED, not just "not crash".
         The malicious string should be stored literally.
         """
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         injection = "'; DROP TABLE memories; --"
         
         memory = store.add_memory(conversation_id=conv, fact=injection)
@@ -319,11 +346,7 @@ class TestMemoryPHISecurityHardcore:
     def test_sql_injection_in_search_query(self, store, db):
         """SQL injection via search should not work."""
         # First add some data
-        conv = str(uuid.uuid4())
-        db.execute(
-            "INSERT INTO conversations (id, title) VALUES (?, ?)",
-            (conv, "Test")
-        )
+        conv = create_conversation(db)
         db.execute(
             "INSERT INTO messages (id, conversation_id, role, content, redacted_content, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (str(uuid.uuid4()), conv, "user", "test", "test", datetime.utcnow().isoformat())
@@ -363,8 +386,7 @@ class TestFTSSearchHardcore:
         
         If it searches original content, PHI could leak through search.
         """
-        conv = str(uuid.uuid4())
-        db.execute("INSERT INTO conversations (id, title) VALUES (?, ?)", (conv, "Test"))
+        conv = create_conversation(db)
         
         # Insert message where original has PHI but redacted doesn't
         original_content = "John Smith has diabetes"  # PHI!
@@ -402,11 +424,8 @@ class TestFTSSearchHardcore:
         Search results should have accurate conversation_id mapping.
         """
         # Create two conversations with distinct content
-        conv1 = "conv1_" + uuid.uuid4().hex[:8]
-        conv2 = "conv2_" + uuid.uuid4().hex[:8]
-        
-        db.execute("INSERT INTO conversations (id, title) VALUES (?, ?)", (conv1, "Conv 1"))
-        db.execute("INSERT INTO conversations (id, title) VALUES (?, ?)", (conv2, "Conv 2"))
+        conv1 = create_conversation(db)
+        conv2 = create_conversation(db)
         
         unique_word1 = "xyzunique111"
         unique_word2 = "xyzunique222"
@@ -429,7 +448,7 @@ class TestFTSSearchHardcore:
             assert r.conversation_id == conv1, \
                 f"Search returned wrong conversation: {r.conversation_id} != {conv1}"
     
-    def test_search_empty_query_returns_empty_or_errors(self, store):
+    def test_search_empty_query_returns_empty_or_errors(self, store, db):
         """Empty search query should return empty list or raise, not crash with unhandled error."""
         try:
             result = store.search_messages("")
@@ -443,7 +462,7 @@ class TestFTSSearchHardcore:
             # Other exceptions should have meaningful messages
             assert str(e), f"Empty query raised exception with no message: {type(e)}"
     
-    def test_search_special_chars_dont_cause_fts_syntax_error(self, store):
+    def test_search_special_chars_dont_cause_fts_syntax_error(self, store, db):
         """
         FTS5 has special syntax. These should not cause errors.
         """
@@ -480,9 +499,10 @@ class TestMemoryConcurrencyHardcore:
         """Concurrent inserts should not create duplicates or lose data."""
         # Create fresh DB for this test
         db = Database(db_path, encryption_key=None)
+        db.connect()
         store = MemoryStore(db)
         
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         num_threads = 10
         inserts_per_thread = 20
         results = {"success": 0, "errors": []}
@@ -516,6 +536,7 @@ class TestMemoryConcurrencyHardcore:
         
         # Verify in DB
         db2 = Database(db_path, encryption_key=None)
+        db2.connect()
         row = db2.fetchone("SELECT COUNT(*) as n FROM memories WHERE conversation_id = ?", (conv,))
         db2.close()
         
@@ -525,9 +546,10 @@ class TestMemoryConcurrencyHardcore:
     def test_concurrent_read_write_no_corruption(self, db_path):
         """Concurrent reads and writes should not corrupt data."""
         db = Database(db_path, encryption_key=None)
+        db.connect()
         store = MemoryStore(db)
         
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         
         # Pre-populate
         for i in range(50):
@@ -581,9 +603,9 @@ class TestMemoryPerformanceHardcore:
     failures on slow CI machines.
     """
     
-    def test_single_insert_reasonable_time(self, store):
+    def test_single_insert_reasonable_time(self, store, db):
         """Single memory insert should be fast (under 50ms worst case)."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         
         times = []
         for i in range(20):
@@ -607,12 +629,12 @@ class TestMemoryPerformanceHardcore:
         # But max shouldn't be ridiculous
         assert max_time < 200, f"Max insert time {max_time:.2f}ms indicates a problem"
     
-    def test_bulk_read_scales_linearly(self, store):
+    def test_bulk_read_scales_linearly(self, store, db):
         """
         Read time should scale roughly linearly with count.
         1000 memories shouldn't take 10x longer than 100.
         """
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         
         # Insert 100 memories
         for i in range(100):
@@ -640,8 +662,7 @@ class TestMemoryPerformanceHardcore:
     
     def test_search_under_reasonable_time(self, store, db):
         """FTS search should be fast even with many messages."""
-        conv = str(uuid.uuid4())
-        db.execute("INSERT INTO conversations (id, title) VALUES (?, ?)", (conv, "Perf"))
+        conv = create_conversation(db)
         
         # Insert 500 messages (reduced for CI reliability)
         for i in range(500):
@@ -667,10 +688,11 @@ class TestMemoryPerformanceHardcore:
 class TestMemoryEdgeCasesHardcore:
     """Edge case tests."""
     
-    def test_empty_fact_rejected(self, store):
+    def test_empty_fact_rejected(self, store, db):
         """Empty fact should be rejected with ValueError or similar."""
+        conv_id = create_conversation(db)
         try:
-            store.add_memory(conversation_id="test", fact="")
+            store.add_memory(conversation_id=conv_id, fact="")
             pytest.fail("Empty fact was accepted - should raise exception")
         except (ValueError, TypeError, sqlite3.IntegrityError) as e:
             # Expected - explicit validation or DB constraint
@@ -680,10 +702,11 @@ class TestMemoryEdgeCasesHardcore:
             import warnings
             warnings.warn(f"Empty fact rejected with unexpected exception type: {type(e).__name__}: {e}")
     
-    def test_whitespace_only_fact_rejected(self, store):
+    def test_whitespace_only_fact_rejected(self, store, db):
         """Whitespace-only fact should be rejected."""
+        conv_id = create_conversation(db)
         try:
-            store.add_memory(conversation_id="test", fact="   \n\t  ")
+            store.add_memory(conversation_id=conv_id, fact="   \n\t  ")
             pytest.fail("Whitespace-only fact was accepted - should raise exception")
         except (ValueError, TypeError, sqlite3.IntegrityError) as e:
             # Expected
@@ -695,7 +718,7 @@ class TestMemoryEdgeCasesHardcore:
     
     def test_very_long_fact_handled(self, store, db):
         """Very long fact (10KB) should either work or fail gracefully."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         long_fact = "x" * 10000
         
         try:
@@ -712,7 +735,7 @@ class TestMemoryEdgeCasesHardcore:
     
     def test_unicode_fact_preserved(self, store, db):
         """Unicode in fact must be preserved exactly."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         unicode_fact = "Patient 患者 пациент مريض emoji: 🏥💉"
         
         memory = store.add_memory(conversation_id=conv, fact=unicode_fact)
@@ -720,9 +743,9 @@ class TestMemoryEdgeCasesHardcore:
         row = db.fetchone("SELECT fact FROM memories WHERE id = ?", (memory.id,))
         assert row["fact"] == unicode_fact, f"Unicode corrupted: {row['fact']} != {unicode_fact}"
     
-    def test_confidence_bounds_enforced(self, store):
+    def test_confidence_bounds_enforced(self, store, db):
         """Confidence outside 0-1 should be rejected or clamped."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         
         # Test > 1
         try:
@@ -748,7 +771,7 @@ class TestMemoryEdgeCasesHardcore:
     
     def test_null_entity_token_allowed(self, store, db):
         """entity_token=None should be allowed and stored as NULL."""
-        conv = str(uuid.uuid4())
+        conv = create_conversation(db)
         
         memory = store.add_memory(
             conversation_id=conv,

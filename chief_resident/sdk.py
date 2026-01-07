@@ -597,8 +597,11 @@ class Redactor:
         if not text:
             return ""
         
-        # Use provided mapping or fall back to internal store
-        token_map = mapping or {t: d["original"] for t, d in self._tokens.items()}
+        # Use provided mapping (even if empty) or fall back to internal store
+        if mapping is not None:
+            token_map = mapping
+        else:
+            token_map = {t: d["original"] for t, d in self._tokens.items()}
         
         result = text
         for token, value in token_map.items():

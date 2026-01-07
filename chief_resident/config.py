@@ -98,8 +98,15 @@ class Config:
 
     @property
     def models_dir(self) -> Path:
+        # Priority: explicit override > env var > default (data_dir/models)
         if self._models_dir_override is not None:
             return self._models_dir_override
+        
+        # Check env var (useful for tests to share models while isolating data)
+        env_models = os.environ.get("CHIEF_RESIDENT_MODELS_DIR")
+        if env_models:
+            return Path(env_models)
+        
         return self.data_dir / "models"
 
     @property

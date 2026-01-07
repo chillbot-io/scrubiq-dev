@@ -370,9 +370,13 @@ class TestOCRNormalization:
     
     def test_ocr_date_with_errors(self, normalize_ocr):
         """Date with OCR errors should be fixed."""
-        text = "DOB: Ol/l5/l985"  # O, l errors
+        text = "DOB: Ol/l5/l985"  # O, l errors -> should become 01/15/1985
         result = normalize_ocr(text)
-        assert "01" in result or "15" in result
+        
+        # Should fix ALL OCR errors, not just some
+        assert "01" in result, f"'Ol' should normalize to '01', got: {result}"
+        assert "15" in result, f"'l5' should normalize to '15', got: {result}"
+        assert "1985" in result, f"'l985' should normalize to '1985', got: {result}"
 
 
 @pytest.mark.normalizer
@@ -1443,23 +1447,32 @@ class TestFullPipeline:
         result = chief_resident.redact(text)
         
         # Verify John Smith is redacted
-        assert "John Smith" not in result.redacted
+        assert "John Smith" not in result.redacted, "Name should be redacted"
         
-        # Find all NAME tokens
-        tokens = re.findall(r'\[NAME[^\]]*\]', result.redacted)
+        # Find all tokens in the redacted text
+        all_tokens = re.findall(r'\[[A-Z_]+_\d+\]', result.redacted)
         
-        # Get tokens for "John Smith" occurrences
-        # Filter to find tokens that appear twice (same name = same token)
+        # The text has "John Smith" twice - they MUST map to the same token
+        # Count occurrences of each unique token
         from collections import Counter
-        token_counts = Counter(tokens)
+        token_counts = Counter(all_tokens)
         
-        # At least one token should appear twice (both "John Smith" instances)
-        repeated = [t for t, c in token_counts.items() if c >= 2]
-        # Note: Wilson is different, so shouldn't repeat
+        # At least one token should appear exactly twice (for the two "John Smith" instances)
+        # Wilson is different, so it gets its own token
+        has_repeated_token = any(count >= 2 for count in token_counts.values())
         
-        # The test is: same name gets same token
-        # Since we can't know which token is which, verify count pattern
-        assert len(tokens) >= 2, f"Should have tokens for both names: {result.redacted}"
+        assert has_repeated_token, (
+            f"Same name 'John Smith' should get same token. "
+            f"Tokens found: {token_counts}, redacted: {result.redacted}"
+        )
+        
+        # Verify by restoring - both positions should restore to same value
+        from chief_resident.types import PrivacyMode
+        restored = chief_resident.restore(result.redacted, mode=PrivacyMode.RESEARCH)
+        john_smith_count = restored.restored.count("John Smith")
+        assert john_smith_count == 2, (
+            f"Expected 2 'John Smith' after restore, got {john_smith_count}: {restored.restored}"
+        )
     
     def test_adversarial_unicode(self, chief_resident):
         """Test pipeline handles adversarial unicode."""
@@ -1468,13 +1481,18 @@ class TestFullPipeline:
         
         result = chief_resident.redact(text)
         
-        # SSN should still be detected despite ZWC
-        ssn_redacted = (
-            "123" not in result.redacted.replace("[", "").replace("]", "") or
-            "6789" not in result.redacted.replace("[", "").replace("]", "") or
-            "[SSN" in result.redacted
-        )
-        assert ssn_redacted, f"SSN with ZWC should be redacted, got: {result.redacted}"
+        # Strip tokens to check for leaked digits
+        text_without_tokens = re.sub(r'\[[A-Z_]+_\d+\]', '', result.redacted)
+        
+        # ALL conditions must be met (not OR - that's a test bug)
+        assert "123-45-6789" not in text_without_tokens, \
+            f"Full SSN leaked despite ZWC: {result.redacted}"
+        assert "123" not in text_without_tokens or "6789" not in text_without_tokens, \
+            f"SSN digits leaked: {result.redacted}"
+        
+        # Verify a token was actually created
+        assert "[SSN" in result.redacted or len(result.spans) > 0, \
+            f"No SSN detection occurred: {result.redacted}"
 
 
 # =============================================================================

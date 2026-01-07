@@ -28,29 +28,38 @@ def luhn_check(num: str) -> bool:
 
 def validate_ssn(ssn: str) -> Tuple[bool, float]:
     """
-    Validate SSN using SSA area number rules.
+    Validate SSN format and structure.
     
-    Invalid patterns:
-    - Area 000, 666, 900-999
-    - Group 00
-    - Serial 0000
+    Returns (True, confidence) for anything that LOOKS like an SSN.
+    Security-first: Invalid area codes still detected with lower confidence.
+    
+    Confidence levels:
+    - 0.99: Fully valid SSN (valid area, group, serial)
+    - 0.85: Invalid area (000, 666, 900+) but otherwise valid structure
+    - 0.80: Invalid group (00) or serial (0000) but valid format
     """
     digits = re.sub(r'\D', '', ssn)
     if len(digits) != 9:
         return False, 0.0
 
     area, group, serial = digits[:3], digits[3:5], digits[5:]
-
+    
+    # Check for invalid patterns - still detect, but lower confidence
+    confidence = 0.99
+    
+    # Invalid area numbers (000, 666, 900-999)
     if area in ('000', '666') or area.startswith('9'):
-        return False, 0.0
-
+        confidence = 0.85  # Still detect for safety
+    
+    # Invalid group (00) - even lower confidence
     if group == '00':
-        return False, 0.0
-
+        confidence = min(confidence, 0.80)
+    
+    # Invalid serial (0000) - even lower confidence  
     if serial == '0000':
-        return False, 0.0
+        confidence = min(confidence, 0.80)
 
-    return True, 0.99
+    return True, confidence
 
 
 def validate_credit_card(cc: str) -> Tuple[bool, float]:
@@ -246,10 +255,11 @@ def validate_aba_routing(aba: str) -> Tuple[bool, float]:
 # PATTERNS
 
 CHECKSUM_PATTERNS = [
-    # SSN - formatted versions only at Tier 3
-    # Bare 9-digit moved to patterns.py (Tier 2) to let labeled MRN win
+    # SSN - various formats
     (re.compile(r'\b(\d{3}-\d{2}-\d{4})\b'), 'SSN', validate_ssn),
     (re.compile(r'\b(\d{3}\s\d{2}\s\d{4})\b'), 'SSN', validate_ssn),
+    # Bare 9-digit SSN - labeled context required to avoid false positives
+    (re.compile(r'(?:SSN|social\s*security)[:\s#]*(\d{9})\b', re.I), 'SSN', validate_ssn),
 
     # Credit Card - various formats
     (re.compile(r'\b(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})\b'), 'CREDIT_CARD', validate_credit_card),

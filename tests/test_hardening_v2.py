@@ -102,6 +102,7 @@ class TestPartialCorruptionDetection:
         ]
         
         detected_count = 0
+        undetected = []
         for ssn in truncated_ssns:
             result = chief_resident.redact(f"SSN: {ssn}")
             
@@ -111,10 +112,14 @@ class TestPartialCorruptionDetection:
             elif any("SSN" in s.entity_type.upper() or "PARTIAL" in s.entity_type.upper() 
                     for s in result.spans):
                 detected_count += 1
+            else:
+                undetected.append(ssn)
         
-        # Should detect at least half of truncated patterns
-        assert detected_count >= len(truncated_ssns) // 2, (
-            f"Only detected {detected_count}/{len(truncated_ssns)} truncated SSNs"
+        # Should detect at least 3/5 (60%) - half is too lenient for HIPAA
+        min_required = 3
+        assert detected_count >= min_required, (
+            f"Only detected {detected_count}/{len(truncated_ssns)} truncated SSNs. "
+            f"Undetected: {undetected}"
         )
     
     def test_clipped_phone_numbers(self, chief_resident):
@@ -127,35 +132,57 @@ class TestPartialCorruptionDetection:
         ]
         
         detected_count = 0
+        undetected = []
         for phone in clipped_phones:
             result = chief_resident.redact(f"Call: {phone}")
             
             if phone not in result.redacted:
                 detected_count += 1
+            else:
+                undetected.append(phone)
         
-        # Should detect most clipped patterns
-        assert detected_count >= len(clipped_phones) // 2, (
-            f"Only detected {detected_count}/{len(clipped_phones)} clipped phones"
+        # Should detect at least 3/4 (75%) - phones with minor clipping should still be caught
+        min_required = 3
+        assert detected_count >= min_required, (
+            f"Only detected {detected_count}/{len(clipped_phones)} clipped phones. "
+            f"Undetected: {undetected}"
         )
     
     def test_ocr_corrupted_text(self, chief_resident):
         """Common OCR errors should not prevent detection."""
         # Common OCR substitutions: 0/O, 1/l/I, 5/S, 8/B
         ocr_corrupted = [
-            "l23-45-6789",     # 1 -> l
-            "I23-45-6789",     # 1 -> I
-            "123-4S-6789",     # 5 -> S
-            "12B-45-6789",     # 3 -> B
-            "O55-123-4567",    # 0 -> O in phone
-            "john.smith@test.c0m",  # 0 -> o in domain
+            ("l23-45-6789", "SSN"),     # 1 -> l
+            ("I23-45-6789", "SSN"),     # 1 -> I
+            ("123-4S-6789", "SSN"),     # 5 -> S
+            ("12B-45-6789", "SSN"),     # 3 -> B
+            ("O55-123-4567", "PHONE"),  # 0 -> O in phone
+            ("john.smith@test.c0m", "EMAIL"),  # 0 -> o in domain
         ]
         
-        for corrupted in ocr_corrupted:
+        detected_count = 0
+        undetected = []
+        for corrupted, expected_type in ocr_corrupted:
             result = chief_resident.redact(f"Data: {corrupted}")
             
             # Should not crash and should return valid result
             assert result is not None
             assert isinstance(result.redacted, str)
+            
+            # Check if actually detected (redacted or span found)
+            if corrupted not in result.redacted:
+                detected_count += 1
+            elif len(result.spans) > 0:
+                detected_count += 1
+            else:
+                undetected.append((corrupted, expected_type))
+        
+        # Should detect at least 4/6 - OCR normalization is critical
+        min_required = 4
+        assert detected_count >= min_required, (
+            f"Only detected {detected_count}/{len(ocr_corrupted)} OCR-corrupted patterns. "
+            f"Undetected: {undetected}"
+        )
     
     def test_dropped_bytes_in_names(self, chief_resident):
         """Names with dropped bytes should still be detected."""
@@ -168,6 +195,7 @@ class TestPartialCorruptionDetection:
         ]
         
         detected_count = 0
+        undetected = []
         for name in corrupted_names:
             result = chief_resident.redact(f"Patient {name}")
             
@@ -175,10 +203,14 @@ class TestPartialCorruptionDetection:
             name_spans = [s for s in result.spans if "NAME" in s.entity_type.upper()]
             if name_spans:
                 detected_count += 1
+            else:
+                undetected.append(name)
         
-        # Should detect most corrupted names (they're still name-like)
-        assert detected_count >= len(corrupted_names) // 2, (
-            f"Only detected {detected_count}/{len(corrupted_names)} corrupted names"
+        # Should detect at least 3/5 (60%) - ML models should handle minor typos
+        min_required = 3
+        assert detected_count >= min_required, (
+            f"Only detected {detected_count}/{len(corrupted_names)} corrupted names. "
+            f"Undetected: {undetected}"
         )
     
     def test_partial_email_detection(self, chief_resident):

@@ -146,7 +146,19 @@ class TokenStore:
         
         Returns:
             Token string like [PATIENT_1]
+        
+        Raises:
+            ValueError: If value is empty or whitespace-only
+            TypeError: If value is None
         """
+        # Validate value
+        if value is None:
+            raise TypeError("Value cannot be None")
+        if not isinstance(value, str):
+            raise TypeError(f"Value must be a string, got {type(value).__name__}")
+        if not value.strip():
+            raise ValueError("Value cannot be empty or whitespace-only")
+        
         lookup = self._lookup_hash(value, entity_type)
 
         with self._db.transaction():

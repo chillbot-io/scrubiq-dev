@@ -25,12 +25,15 @@ from chief_resident.config import Config
 # =============================================================================
 
 @pytest.fixture
-def app():
-    """Create fresh app instance for testing."""
+def app(temp_config):
+    """Create fresh app instance for testing with isolated temp directory."""
     from chief_resident.api.dependencies import set_chief_resident
+    
     # Ensure clean state before creating app
     set_chief_resident(None)
-    return create_app()
+    
+    # Use temp directory to avoid any environment pollution (e.g., CHIEF_RESIDENT_HOME)
+    return create_app(config=temp_config)
 
 
 @pytest.fixture

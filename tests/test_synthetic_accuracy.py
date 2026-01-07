@@ -32,26 +32,29 @@ def samples():
 @pytest.fixture(scope="module")
 def redactor():
     """Initialize pipeline once for all tests."""
+    import tempfile
     from chief_resident import ChiefResident
     from chief_resident.config import Config
     
-    config = Config()
-    cr = ChiefResident(config, pin="642864")
-    
-    # Wait for models to load
-    import time
-    print("\nWaiting for models to load...", end="", flush=True)
-    for i in range(120):  # 60 second timeout
-        if cr.is_models_ready():
-            print(f" ready ({i*0.5:.0f}s)")
-            break
-        print(".", end="", flush=True)
-        time.sleep(0.5)
-    else:
-        pytest.fail("Models failed to load within 60s")
-    
-    yield cr
-    cr.close()
+    # Use temp directory to avoid environment pollution
+    with tempfile.TemporaryDirectory() as td:
+        config = Config(data_dir=Path(td))
+        cr = ChiefResident(config, pin="642864")
+        
+        # Wait for models to load
+        import time
+        print("\nWaiting for models to load...", end="", flush=True)
+        for i in range(120):  # 60 second timeout
+            if cr.is_models_ready():
+                print(f" ready ({i*0.5:.0f}s)")
+                break
+            print(".", end="", flush=True)
+            time.sleep(0.5)
+        else:
+            pytest.fail("Models failed to load within 60s")
+        
+        yield cr
+        cr.close()
 
 
 class TestOverallAccuracy:

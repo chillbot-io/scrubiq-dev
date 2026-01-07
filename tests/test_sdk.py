@@ -147,13 +147,31 @@ class TestRedactFunction:
         # May or may not have warning for empty input
     
     def test_none_input_handled(self):
-        """None input should be handled gracefully."""
+        """None input should be handled gracefully - either raise or return empty."""
+        raised_expected = False
+        returned_empty = False
+        returned_error = False
+        
         try:
             result = redact(None)  # type: ignore
-            # If no exception, should return sensible result
-            assert result.text == "" or result.error is not None
-        except (TypeError, AttributeError):
-            pass  # Also acceptable
+            # If no exception, verify result is sensible
+            if result.text == "" and len(result.spans) == 0:
+                returned_empty = True
+            elif result.error is not None:
+                returned_error = True
+                # If error set, text should also be empty or indicate error
+                assert result.text == "" or "error" in result.text.lower(), (
+                    f"Error set but text is non-empty: {result.text}"
+                )
+        except (TypeError, AttributeError) as e:
+            raised_expected = True
+            # Verify error message is meaningful
+            assert len(str(e)) > 0, "Exception should have a message"
+        
+        # Must have done ONE of these - not just silently passed
+        assert raised_expected or returned_empty or returned_error, (
+            "None input must either raise TypeError/AttributeError, return empty result, or set error"
+        )
     
     def test_no_phi_text(self):
         """Text without PHI should pass through unchanged."""

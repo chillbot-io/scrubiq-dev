@@ -193,6 +193,9 @@ def is_binary(data: bytes, sample_size: int = 8192) -> bool:
     Uses null byte detection and high-bit character ratio.
     """
     sample = data[:sample_size]
+    
+    if not sample:
+        return False
 
     # Null bytes are strong indicator of binary
     if b'\x00' in sample:
@@ -201,9 +204,16 @@ def is_binary(data: bytes, sample_size: int = 8192) -> bool:
     # High ratio of non-printable characters suggests binary
     try:
         text = sample.decode('utf-8', errors='ignore')
-        non_printable = sum(1 for c in text if not c.isprintable() and c not in '\n\r\t')
-        if len(text) > 0 and non_printable / len(text) > 0.3:
+        
+        # If most bytes were ignored (invalid UTF-8), it's likely binary
+        # e.g., bytes([0x80, 0x81, ...]) are all invalid UTF-8
+        if len(text) < len(sample) * 0.5:
             return True
+        
+        if len(text) > 0:
+            non_printable = sum(1 for c in text if not c.isprintable() and c not in '\n\r\t')
+            if non_printable / len(text) > 0.3:
+                return True
     except Exception:
         return True
 

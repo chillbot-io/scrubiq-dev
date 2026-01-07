@@ -60,6 +60,10 @@ def create_client(
         else:
             provider = "anthropic"  # Default
     
+    # Empty string is invalid - must be None (auto-detect) or a valid provider name
+    if provider is not None and not provider.strip():
+        raise ValueError("Provider cannot be an empty string")
+    
     provider = (provider or "anthropic").lower()
     
     if provider == "anthropic":
@@ -81,6 +85,9 @@ class AnthropicClient:
     
     provider = "anthropic"
     
+    # Sentinel to distinguish "not provided" from "explicitly None"
+    _USE_ENV = object()
+    
     # Model mapping: friendly names to API model IDs
     # Updated Jan 2026 for Claude 4 models
     MODEL_MAP = {
@@ -100,8 +107,15 @@ class AnthropicClient:
         "claude-3-haiku": "claude-3-haiku-20240307",
     }
     
-    def __init__(self, api_key: Optional[str] = None, timeout: int = 120):
-        self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    def __init__(self, api_key=_USE_ENV, timeout: int = 120):
+        # Only fall back to env var if api_key was not provided at all
+        if api_key is AnthropicClient._USE_ENV:
+            self.api_key = os.environ.get("ANTHROPIC_API_KEY")
+        elif api_key and str(api_key).strip():
+            self.api_key = api_key
+        else:
+            # Explicitly None or empty string = no key
+            self.api_key = None
         self.timeout = timeout
         self._client = None
         self._initialized = False
@@ -302,6 +316,9 @@ class OpenAIClient:
     
     provider = "openai"
     
+    # Sentinel to distinguish "not provided" from "explicitly None"
+    _USE_ENV = object()
+    
     MODEL_MAP = {
         "gpt-4": "gpt-4",
         "gpt-4-turbo": "gpt-4-turbo",
@@ -313,8 +330,15 @@ class OpenAIClient:
         "gpt-3.5-turbo": "gpt-3.5-turbo",
     }
     
-    def __init__(self, api_key: Optional[str] = None, timeout: int = 120):
-        self.api_key = api_key or os.environ.get("OPENAI_API_KEY")
+    def __init__(self, api_key=_USE_ENV, timeout: int = 120):
+        # Only fall back to env var if api_key was not provided at all
+        if api_key is OpenAIClient._USE_ENV:
+            self.api_key = os.environ.get("OPENAI_API_KEY")
+        elif api_key and str(api_key).strip():
+            self.api_key = api_key
+        else:
+            # Explicitly None or empty string = no key
+            self.api_key = None
         self.timeout = timeout
         self._client = None
         self._initialized = False
