@@ -1,56 +1,126 @@
 # Chief Resident - Requirements
 # 
 # BEFORE running pip install:
-# sudo apt install -y libsqlcipher-dev   (for encrypted database)
+#   sudo apt install -y libsqlcipher-dev   (for encrypted database)
 #
 # For GPU support (Lambda/CUDA):
 #   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121
+#
+# For CPU-only:
+#   pip install -r requirements.txt
 
 # === Core Framework ===
 fastapi>=0.100.0,<1.0.0
 pydantic>=2.0.0,<3.0.0
+pydantic-settings>=2.0.0          # Settings management with Pydantic v2
 uvicorn[standard]>=0.23.0,<1.0.0
-python-multipart>=0.0.6
-httpx>=0.24.0,<1.0.0
-pytest
-slowapi>=0.1.9
+python-multipart>=0.0.6           # File uploads
+httpx>=0.24.0,<1.0.0              # Async HTTP client
+slowapi>=0.1.9                    # Rate limiting
+starlette>=0.27.0                 # ASGI framework (FastAPI dep)
 
 # === Security & Crypto ===
-cryptography>=41.0.0,<45.0.0
-sqlcipher3-binary>=0.5.0
+cryptography>=41.0.0,<45.0.0      # AES-256-GCM encryption
+sqlcipher3-binary>=0.5.0          # Encrypted SQLite
+argon2-cffi>=23.1.0               # Password hashing (alternative to scrypt)
+
+# === Database ===
+# sqlcipher3-binary handles SQLite encryption
+# No additional ORM - using raw SQL for security audit
 
 # === File Processing ===
-pymupdf>=1.23.0
-python-docx>=1.1.0
-openpyxl>=3.1.0
-xlrd>=2.0.0
-striprtf>=0.0.26
-Pillow>=10.0.0
+pymupdf>=1.23.0                   # PDF reading/writing
+python-docx>=1.1.0                # DOCX reading/writing
+openpyxl>=3.1.0                   # XLSX reading/writing
+xlrd>=2.0.0                       # Legacy XLS reading
+striprtf>=0.0.26                  # RTF processing
+Pillow>=10.0.0                    # Image processing
+python-magic>=0.4.27              # File type detection
+chardet>=5.0.0                    # Character encoding detection
 
 # === OCR ===
-rapidocr-onnxruntime>=1.3.0
+rapidocr-onnxruntime>=1.3.0       # Fast OCR engine
 
 # === Image/Face Detection ===
-opencv-python-headless>=4.8.0
-pyzbar>=0.1.9
-opencv-python>=4.5.0
+opencv-python-headless>=4.8.0     # Image processing (no GUI)
+pyzbar>=0.1.9                     # Barcode/QR detection
 
 # === ML Core ===
 numpy>=1.24.0,<2.0.0
 torch>=2.1.0
-transformers>=4.36.0,<5.0.0
-tokenizers>=0.15.0
+transformers>=4.36.0,<5.0.0       # BERT models
+tokenizers>=0.15.0                # Fast tokenizers
+safetensors>=0.4.0                # Safe model serialization
+accelerate>=0.25.0                # Training acceleration
+datasets>=2.14.0                  # HuggingFace datasets
 
 # === ONNX Inference ===
 # Use onnxruntime-gpu on CUDA machines, onnxruntime on CPU
 onnxruntime>=1.16.0,<2.0.0
+# onnxruntime-gpu>=1.16.0         # Uncomment for GPU
 
 # === Coreference Resolution ===
-fastcoref>=2.0.0
+fastcoref>=2.0.0                  # Neural coreference resolution
+spacy>=3.7.0                      # NLP pipeline (fastcoref dependency)
 
-# === LLM Client ===
-anthropic>=0.18.0,<1.0.0
+# === LLM Clients ===
+anthropic>=0.18.0,<1.0.0          # Claude API
+openai>=1.0.0,<2.0.0              # OpenAI API
+tiktoken>=0.5.0                   # OpenAI tokenizer
 
 # === Performance Optimization ===
-pyahocorasick>=2.0.0
-intervaltree>=3.1.0
+pyahocorasick>=2.0.0              # Fast multi-pattern matching
+intervaltree>=3.1.0               # Span overlap detection
+orjson>=3.9.0                     # Fast JSON serialization
+cachetools>=5.3.0                 # Caching utilities
+
+# === Async & Concurrency ===
+aiofiles>=23.0.0                  # Async file I/O
+anyio>=4.0.0                      # Async compatibility
+
+# === Configuration ===
+python-dotenv>=1.0.0              # .env file loading
+pyyaml>=6.0.0                     # YAML config files
+toml>=0.10.0                      # TOML config files
+
+# === Retry & Resilience ===
+tenacity>=8.2.0                   # Retry with backoff
+
+# === CLI & Progress ===
+typer>=0.9.0                      # CLI framework
+rich>=13.0.0                      # Rich terminal output
+tqdm>=4.65.0                      # Progress bars
+
+# === Logging & Monitoring ===
+structlog>=23.0.0                 # Structured logging
+python-json-logger>=2.0.0         # JSON log formatting
+
+# === Data Processing & Analysis ===
+pandas>=2.0.0                     # Data analysis
+scikit-learn>=1.3.0               # ML metrics (precision, recall, F1)
+
+# === Testing ===
+pytest>=8.0.0
+pytest-asyncio>=0.23.0            # Async test support
+pytest-cov>=4.1.0                 # Coverage reporting
+pytest-timeout>=2.2.0             # Test timeouts
+pytest-xdist>=3.5.0               # Parallel test execution
+Faker>=22.0.0                     # Synthetic data generation
+hypothesis>=6.92.0                # Property-based testing
+respx>=0.20.0                     # HTTP mocking for httpx
+freezegun>=1.2.0                  # Time mocking
+
+# === Development ===
+black>=23.0.0                     # Code formatting
+ruff>=0.1.0                       # Fast linting
+mypy>=1.8.0                       # Type checking
+pre-commit>=3.6.0                 # Git hooks
+
+# === Documentation ===
+mkdocs>=1.5.0                     # Documentation site
+mkdocs-material>=9.0.0            # Material theme
+
+# === Model Training (optional) ===
+# wandb>=0.16.0                   # Experiment tracking
+# seqeval>=1.2.0                  # Sequence labeling metrics
+# nervaluate>=0.2.0               # NER evaluation

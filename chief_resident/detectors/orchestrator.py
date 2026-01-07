@@ -3,6 +3,7 @@
 Detectors are organized by domain:
 - checksum.py: Checksum-validated identifiers (SSN, CC, NPI, DEA, VIN, IBAN, ABA)
 - patterns.py: PII/PHI patterns (names, dates, addresses, phones, medical IDs)
+- additional_patterns.py: EMPLOYER, AGE, HEALTH_PLAN_ID patterns
 - secrets.py: API keys, tokens, credentials, private keys
 - financial.py: Security identifiers (CUSIP, ISIN, SWIFT) and crypto
 - government.py: Classification markings, CAGE codes, contracts
@@ -21,6 +22,7 @@ from ..constants import DETECTOR_TIMEOUT, MAX_DETECTOR_WORKERS
 from .base import BaseDetector
 from .checksum import ChecksumDetector
 from .patterns import PatternDetector
+from .additional_patterns import AdditionalPatternDetector  # NEW
 from .ml import PHIBertDetector, PIIBertDetector
 from .ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
 from .dictionaries import DictionaryDetector
@@ -70,7 +72,7 @@ class DetectorOrchestrator:
     3. Combine results with structured spans getting higher tier
     
     Detector Categories:
-    - Core PII/PHI: ChecksumDetector, PatternDetector, DictionaryDetector
+    - Core PII/PHI: ChecksumDetector, PatternDetector, AdditionalPatternDetector, DictionaryDetector
     - ML Models: PHIBertDetector, PIIBertDetector (ONNX preferred)
     - Secrets: SecretsDetector (API keys, tokens, credentials)
     - Financial: FinancialDetector (CUSIP, ISIN, crypto)
@@ -112,6 +114,7 @@ class DetectorOrchestrator:
         self._detectors: List[BaseDetector] = [
             ChecksumDetector(),
             PatternDetector(),
+            AdditionalPatternDetector(),  # NEW: EMPLOYER, AGE, HEALTH_PLAN_ID
         ]
         
         # Add domain-specific detectors based on configuration

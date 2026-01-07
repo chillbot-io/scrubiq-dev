@@ -2,6 +2,8 @@
 
 Loads ONNX models converted by convert_to_onnx.py.
 Uses standalone tokenizers (no transformers dependency).
+
+Supports chunking for long documents with proper overlap handling.
 """
 
 import json
@@ -26,11 +28,20 @@ class ONNXDetector(BaseDetector):
         - {model_name}.labels.json: Label mappings
     
     Falls back to HuggingFace tokenizer directory if .tokenizer.json not found.
+    
+    Handles long documents via chunking with overlap to catch entities at boundaries.
     """
 
     name = "onnx"
     tier = Tier.ML
     label_map: Dict[str, str] = {}  # Override in subclass
+
+    # Chunking configuration
+    # BERT has 512 token limit, ~4 chars/token average
+    # Use conservative estimates to avoid truncation
+    CHUNK_MAX_CHARS = 1500      # ~375 tokens, leaves room for special tokens
+    CHUNK_STRIDE = 1200         # 300 char overlap to catch boundary entities
+    CHUNK_MIN_OVERLAP = 200     # Minimum overlap to ensure entity capture
 
     def __init__(self, model_dir: Optional[Path] = None, model_name: str = "model"):
         self.model_dir = model_dir
@@ -129,7 +140,7 @@ class ONNXDetector(BaseDetector):
             self._session = ort.InferenceSession(
                 str(onnx_path),
                 sess_options,
-                providers=['CPUExecutionProvider'],
+                providers=['CUDAExecutionProvider', 'CPUExecutionProvider'],
             )
             
             # Try loading standalone tokenizer (preferred)
@@ -219,8 +230,178 @@ class ONNXDetector(BaseDetector):
             
             return inputs['input_ids'], inputs['attention_mask'], offset_mapping
 
+    # =========================================================================
+    # CHUNKING FOR LONG DOCUMENTS
+    # =========================================================================
+
+    def _chunk_text(self, text: str) -> List[Tuple[int, str]]:
+        """
+        Split long text into overlapping chunks for processing.
+        
+        Uses sentence-aware boundaries to avoid splitting entities mid-word.
+        Overlap ensures entities at chunk boundaries are captured.
+        
+        Args:
+            text: Full input text
+            
+        Returns:
+            List of (start_char_offset, chunk_text) tuples
+        """
+        if len(text) <= self.CHUNK_MAX_CHARS:
+            return [(0, text)]
+        
+        chunks = []
+        pos = 0
+        text_len = len(text)
+        
+        while pos < text_len:
+            # Calculate chunk end
+            chunk_end = min(pos + self.CHUNK_MAX_CHARS, text_len)
+            
+            # If not at the end, try to break at a good boundary
+            if chunk_end < text_len:
+                chunk_end = self._find_chunk_boundary(text, pos, chunk_end)
+            
+            chunk_text = text[pos:chunk_end]
+            chunks.append((pos, chunk_text))
+            
+            # Move forward, but ensure overlap
+            next_pos = chunk_end - self.CHUNK_MIN_OVERLAP
+            
+            # Ensure we make progress (avoid infinite loop)
+            if next_pos <= pos:
+                next_pos = pos + self.CHUNK_STRIDE
+            
+            pos = next_pos
+            
+            # Safety: if we've gone past the end, stop
+            if pos >= text_len:
+                break
+        
+        logger.debug(f"{self.name}: Split {text_len} chars into {len(chunks)} chunks")
+        return chunks
+
+    def _find_chunk_boundary(self, text: str, start: int, end: int) -> int:
+        """
+        Find a good boundary point for chunk splitting.
+        
+        Prefers (in order): paragraph break, sentence end, word boundary.
+        Searches backwards from end within the overlap zone.
+        
+        Args:
+            text: Full text
+            start: Chunk start position
+            end: Initial chunk end position
+            
+        Returns:
+            Adjusted end position at a natural boundary
+        """
+        # Minimum position to search (don't go too far back)
+        min_pos = start + self.CHUNK_STRIDE
+        
+        # Search zone: from min_pos to end
+        search_text = text[min_pos:end]
+        
+        # Try paragraph boundary first (strongest)
+        for sep in ['\n\n', '\r\n\r\n']:
+            idx = search_text.rfind(sep)
+            if idx != -1:
+                return min_pos + idx + len(sep)
+        
+        # Try sentence boundary
+        for sep in ['. ', '.\n', '? ', '?\n', '! ', '!\n']:
+            idx = search_text.rfind(sep)
+            if idx != -1:
+                return min_pos + idx + len(sep)
+        
+        # Try line boundary
+        idx = search_text.rfind('\n')
+        if idx != -1:
+            return min_pos + idx + 1
+        
+        # Try word boundary (space)
+        idx = search_text.rfind(' ')
+        if idx != -1:
+            return min_pos + idx + 1
+        
+        # No good boundary found, use original end
+        return end
+
+    def _dedupe_spans(self, spans: List[Span], full_text: str = "") -> List[Span]:
+        """
+        Remove duplicate/overlapping spans from chunk boundaries.
+        
+        When spans overlap (from chunk overlap regions), keeps the one
+        with highest confidence. Also merges adjacent same-type spans.
+        
+        Args:
+            spans: All spans from all chunks (with adjusted offsets)
+            full_text: Original full text for re-slicing merged spans
+            
+        Returns:
+            Deduplicated list of spans
+        """
+        if not spans:
+            return []
+        
+        # Sort by start position, then by confidence (descending) for ties
+        spans = sorted(spans, key=lambda s: (s.start, -s.confidence))
+        
+        result = []
+        for span in spans:
+            if not result:
+                result.append(span)
+                continue
+            
+            last = result[-1]
+            
+            # Check for overlap
+            if span.start < last.end:
+                # Overlapping spans
+                if span.entity_type == last.entity_type:
+                    # Same type - merge or keep higher confidence
+                    if span.end > last.end:
+                        # Span extends further - merge
+                        merged_start = last.start
+                        merged_end = span.end
+                        # Re-slice from full text to get correct merged text
+                        if full_text and merged_end <= len(full_text):
+                            merged_text = full_text[merged_start:merged_end]
+                        else:
+                            # Fallback: use the span with higher confidence
+                            merged_text = span.text if span.confidence > last.confidence else last.text
+                        merged = Span(
+                            start=merged_start,
+                            end=merged_end,
+                            text=merged_text,
+                            entity_type=last.entity_type,
+                            confidence=max(last.confidence, span.confidence),
+                            detector=last.detector,
+                            tier=last.tier,
+                        )
+                        result[-1] = merged
+                    elif span.confidence > last.confidence:
+                        # Same coverage but higher confidence
+                        result[-1] = span
+                    # Otherwise keep last (higher or equal confidence)
+                else:
+                    # Different types overlapping - keep higher confidence
+                    if span.confidence > last.confidence:
+                        result[-1] = span
+            else:
+                # No overlap - add span
+                result.append(span)
+        
+        return result
+
+    # =========================================================================
+    # MAIN DETECTION
+    # =========================================================================
+
     def detect(self, text: str) -> List[Span]:
         """Run NER inference using ONNX runtime.
+        
+        Handles long documents via chunking with overlap.
         
         Returns list of Spans with detected entities.
         """
@@ -228,32 +409,87 @@ class ONNXDetector(BaseDetector):
             return []
 
         try:
-            # Tokenize
-            input_ids, attention_mask, offset_mapping = self._tokenize(text)
+            # Fast path for short texts (most common case)
+            if len(text) <= self.CHUNK_MAX_CHARS:
+                return self._detect_single(text)
             
-            # Run inference
-            outputs = self._session.run(
-                None,
-                {
-                    'input_ids': input_ids,
-                    'attention_mask': attention_mask,
-                }
-            )
+            # Long text: chunk and process
+            chunks = self._chunk_text(text)
+            all_spans = []
+            full_text_len = len(text)
             
-            logits = outputs[0][0]  # [sequence_length, num_labels]
-            predictions = np.argmax(logits, axis=-1)
-            confidences = np.max(self._softmax(logits), axis=-1)
+            for chunk_start, chunk_text in chunks:
+                # Process this chunk
+                chunk_spans = self._detect_single(chunk_text)
+                
+                # Adjust span offsets to original text positions
+                for span in chunk_spans:
+                    adj_start = span.start + chunk_start
+                    adj_end = span.end + chunk_start
+                    
+                    # Clamp to full text bounds
+                    adj_start = max(0, min(adj_start, full_text_len))
+                    adj_end = max(0, min(adj_end, full_text_len))
+                    
+                    # Skip invalid spans
+                    if adj_start >= adj_end:
+                        continue
+                    
+                    adjusted_span = Span(
+                        start=adj_start,
+                        end=adj_end,
+                        text=text[adj_start:adj_end],
+                        entity_type=span.entity_type,
+                        confidence=span.confidence,
+                        detector=span.detector,
+                        tier=span.tier,
+                    )
+                    all_spans.append(adjusted_span)
             
-            # Convert predictions to spans
-            spans = self._predictions_to_spans(
-                text, predictions, confidences, offset_mapping
-            )
-            
-            return spans
+            # Deduplicate spans from overlapping regions
+            return self._dedupe_spans(all_spans, full_text=text)
 
         except Exception as e:
             logger.error(f"{self.name}: Inference failed: {e}")
             return []
+
+    def _detect_single(self, text: str) -> List[Span]:
+        """
+        Run inference on a single chunk of text.
+        
+        This is the core inference logic, separated for chunking support.
+        
+        Args:
+            text: Text to process (must be <= CHUNK_MAX_CHARS)
+            
+        Returns:
+            List of spans (offsets relative to input text)
+        """
+        if not text.strip():
+            return []
+        
+        # Tokenize
+        input_ids, attention_mask, offset_mapping = self._tokenize(text)
+        
+        # Run inference
+        outputs = self._session.run(
+            None,
+            {
+                'input_ids': input_ids,
+                'attention_mask': attention_mask,
+            }
+        )
+        
+        logits = outputs[0][0]  # [sequence_length, num_labels]
+        predictions = np.argmax(logits, axis=-1)
+        confidences = np.max(self._softmax(logits), axis=-1)
+        
+        # Convert predictions to spans
+        spans = self._predictions_to_spans(
+            text, predictions, confidences, offset_mapping
+        )
+        
+        return spans
 
     def _softmax(self, x: np.ndarray) -> np.ndarray:
         """Compute softmax values."""
@@ -276,6 +512,7 @@ class ONNXDetector(BaseDetector):
         current_start = None
         current_end = None
         current_confidence = 0.0
+        text_len = len(text)
         
         for idx, (pred, conf) in enumerate(zip(predictions, confidences)):
             # Get offset for this token
@@ -287,16 +524,22 @@ class ONNXDetector(BaseDetector):
             if start == end == 0:
                 continue
             
+            # Validate offsets are within text bounds
+            if start < 0 or end > text_len or start >= end:
+                continue
+            
             label = self._id2label.get(int(pred), "O")
             
             # Parse BIO tag
             if label.startswith("B-"):
                 # Save previous entity if exists
                 if current_entity:
-                    spans.append(self._create_span(
+                    span = self._create_span(
                         text, current_start, current_end,
                         current_entity, current_confidence
-                    ))
+                    )
+                    if span:
+                        spans.append(span)
                 
                 # Start new entity
                 current_entity = label[2:]  # Remove B-
@@ -312,10 +555,12 @@ class ONNXDetector(BaseDetector):
                     current_confidence = min(current_confidence, float(conf))
                 else:
                     # Different type - save and start new
-                    spans.append(self._create_span(
+                    span = self._create_span(
                         text, current_start, current_end,
                         current_entity, current_confidence
-                    ))
+                    )
+                    if span:
+                        spans.append(span)
                     current_entity = entity_type
                     current_start = int(start)
                     current_end = int(end)
@@ -330,10 +575,12 @@ class ONNXDetector(BaseDetector):
                 else:
                     # Save previous and start new
                     if current_entity:
-                        spans.append(self._create_span(
+                        span = self._create_span(
                             text, current_start, current_end,
                             current_entity, current_confidence
-                        ))
+                        )
+                        if span:
+                            spans.append(span)
                     current_entity = label
                     current_start = int(start)
                     current_end = int(end)
@@ -341,18 +588,22 @@ class ONNXDetector(BaseDetector):
             else:
                 # O label - save current entity if exists
                 if current_entity:
-                    spans.append(self._create_span(
+                    span = self._create_span(
                         text, current_start, current_end,
                         current_entity, current_confidence
-                    ))
+                    )
+                    if span:
+                        spans.append(span)
                     current_entity = None
         
         # Don't forget last entity
         if current_entity:
-            spans.append(self._create_span(
+            span = self._create_span(
                 text, current_start, current_end,
                 current_entity, current_confidence
-            ))
+            )
+            if span:
+                spans.append(span)
         
         return spans
 
@@ -363,19 +614,37 @@ class ONNXDetector(BaseDetector):
         end: int,
         entity_type: str,
         confidence: float,
-    ) -> Span:
+    ) -> Optional[Span]:
         """Create a Span with canonical entity type.
         
         Expands span to word boundaries to prevent partial PHI leaks
         like "J[NAME_1]rner" instead of "[NAME_1]".
+        
+        Returns None if the span is invalid after processing.
         """
+        text_len = len(text)
+        
+        # Clamp initial values to text bounds
+        start = max(0, min(start, text_len))
+        end = max(0, min(end, text_len))
+        
+        if start >= end:
+            return None
+        
         # Expand start to beginning of word
         while start > 0 and not text[start - 1].isspace():
             start -= 1
         
         # Expand end to end of word
-        while end < len(text) and not text[end].isspace():
+        while end < text_len and not text[end].isspace():
             end += 1
+        
+        # Final bounds check (should be unnecessary but safe)
+        start = max(0, start)
+        end = min(text_len, end)
+        
+        if start >= end:
+            return None
         
         # Map to canonical type
         canonical_type = self.label_map.get(entity_type, entity_type)

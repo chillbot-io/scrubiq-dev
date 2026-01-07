@@ -32,12 +32,22 @@ __all__ = [
     "restore", 
     "scan",
     "chat",
+    "preload",
+    "preload_async",
     # Full API
     "Redactor",
     "RedactorConfig",
     "RedactionResult",
     "ScanResult",
     "ChatResult",
+    "FileResult",
+    "Entity",
+    "ReviewItem",
+    # Sub-interfaces
+    "ConversationsInterface",
+    "ReviewInterface",
+    "MemoryInterface",
+    "AuditInterface",
     # Server API
     "ChiefResident",
     # Types
@@ -55,11 +65,17 @@ __all__ = [
 def __getattr__(name):
     """Lazy import for heavy modules."""
     # SDK classes and functions
-    if name in ("Redactor", "RedactorConfig", "RedactionResult", "ScanResult", "ChatResult", 
-                "redact", "restore", "scan", "chat"):
+    if name in (
+        "Redactor", "RedactorConfig", "RedactionResult", "ScanResult", "ChatResult",
+        "FileResult", "Entity", "ReviewItem",
+        "ConversationsInterface", "ReviewInterface", "MemoryInterface", "AuditInterface",
+        "redact", "restore", "scan", "chat", "preload", "preload_async",
+    ):
         from .sdk import (
-            Redactor, RedactorConfig, RedactionResult, ScanResult, ChatResult, 
-            redact, restore, scan, chat
+            Redactor, RedactorConfig, RedactionResult, ScanResult, ChatResult,
+            FileResult, Entity, ReviewItem,
+            ConversationsInterface, ReviewInterface, MemoryInterface, AuditInterface,
+            redact, restore, scan, chat, preload, preload_async,
         )
         return {
             "Redactor": Redactor,
@@ -67,10 +83,19 @@ def __getattr__(name):
             "RedactionResult": RedactionResult, 
             "ScanResult": ScanResult,
             "ChatResult": ChatResult,
+            "FileResult": FileResult,
+            "Entity": Entity,
+            "ReviewItem": ReviewItem,
+            "ConversationsInterface": ConversationsInterface,
+            "ReviewInterface": ReviewInterface,
+            "MemoryInterface": MemoryInterface,
+            "AuditInterface": AuditInterface,
             "redact": redact,
             "restore": restore,
             "scan": scan,
             "chat": chat,
+            "preload": preload,
+            "preload_async": preload_async,
         }[name]
     
     # Server class

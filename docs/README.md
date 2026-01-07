@@ -1,133 +1,138 @@
-# Core.py Refactor — From 1,612 to 585 Lines
+# Recall Improvement Patch
 
-## Summary
+**Target:** 95.85% → 99%+ recall
 
-| File | Before | After |
-|------|--------|-------|
-| `core.py` | 1,612 | **585** |
-| `types.py` | 272 | 341 |
-| `prompts.py` | — | 18 |
-| `mixins/` | — | 646 |
-| **Total** | 1,884 | 1,590 |
+## Files Included
 
-## File Structure
-
-```
-chief_resident/
-├── core.py                    # 585 lines (REPLACED)
-├── types.py                   # 341 lines (MODIFIED - added result types)
-├── prompts.py                 # 18 lines (NEW)
-├── mixins/                    # NEW DIRECTORY
-│   ├── __init__.py           # 15 lines
-│   ├── chat.py               # 242 lines
-│   ├── conversation.py       # 106 lines
-│   ├── file.py               # 136 lines
-│   ├── llm.py                # 60 lines
-│   └── token.py              # 87 lines
-└── api/
-    └── routes/
-        └── core.py           # MODIFIED (import change)
-```
+| File | Action | Description |
+|------|--------|-------------|
+| `additional_patterns.py` | **NEW** | Drop into `detectors/` folder |
+| `dictionaries.py` | **REPLACE** | Replace existing `detectors/dictionaries.py` |
+| `merger_patch.py` | **PATCH** | Apply changes to `pipeline/merger.py` |
+| `orchestrator_registration.py` | **REFERENCE** | Instructions for registering new detector |
 
 ## Installation
 
-Copy these files to your `chief_resident/` directory:
+### Step 1: Add new detector (EMPLOYER, AGE, HEALTH_PLAN_ID)
 
 ```bash
-# From the refactored/ folder:
-cp core.py /path/to/chief_resident/
-cp types.py /path/to/chief_resident/
-cp prompts.py /path/to/chief_resident/
-cp -r mixins/ /path/to/chief_resident/
-cp api_routes/core.py /path/to/chief_resident/api/routes/
+cp additional_patterns.py /path/to/chief_resident/detectors/
 ```
 
-## What Changed
+### Step 2: Replace dictionaries.py (geo folder + min_length)
 
-### 1. `core.py` (585 lines)
+```bash
+cp dictionaries.py /path/to/chief_resident/detectors/
+```
 
-Now uses multiple inheritance with mixins:
+### Step 3: Patch merger.py
+
+Open `pipeline/merger.py` and make these changes:
+
+**3a. Add EMPLOYER to COMPATIBLE_TYPE_GROUPS (line ~20-28):**
 
 ```python
-class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
+COMPATIBLE_TYPE_GROUPS: List[Set[str]] = [
+    {"NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE", "NAME_FAMILY"},
+    {"ADDRESS", "STREET", "STREET_ADDRESS", "CITY", "STATE", "ZIP", "LOCATION"},
+    {"DATE", "DOB", "DATE_DOB", "DATE_ADMISSION", "DATE_DISCHARGE"},
+    {"PHONE", "FAX", "PHONE_MOBILE", "PHONE_HOME", "PHONE_WORK"},
+    {"SSN", "SSN_PARTIAL"},
+    {"MRN", "PATIENT_ID", "MEDICAL_RECORD"},
+    {"HEALTH_PLAN_ID", "MEMBER_ID", "INSURANCE_ID"},
+    {"EMPLOYER", "ORGANIZATION", "COMPANY", "COMPANYNAME"},  # <-- ADD THIS LINE
+]
 ```
 
-**Keeps:**
-- `__init__`, properties, `unlock()`, `lock()`
-- `redact()`, `restore()`, `detect_for_visual_redaction()`
-- Background loaders, `close()`
+**3b. Update TYPE_NORMALIZE (line ~669-676):**
 
-**Moved to mixins:**
-- LLM management → `LLMMixin`
-- Chat/title generation → `ChatMixin`
-- Conversation CRUD → `ConversationMixin`
-- Token/review management → `TokenMixin`
-- File processing → `FileMixin`
-
-### 2. `types.py` (341 lines)
-
-Added result dataclasses (moved from core.py):
-- `RedactionResult`
-- `RestorationResult`
-- `ChatResult`
-
-### 3. `prompts.py` (18 lines, NEW)
-
-Contains `SYSTEM_PROMPT` constant.
-
-### 4. `mixins/` (646 lines total, NEW)
-
-| Mixin | Lines | Methods |
-|-------|-------|---------|
-| `LLMMixin` | 60 | `has_llm`, `list_llm_providers`, `list_llm_models`, `get_llm_client`, `is_llm_ready` |
-| `ChatMixin` | 242 | `chat`, `generate_title`, `_build_llm_messages`, `_get_cross_conversation_context` |
-| `ConversationMixin` | 106 | `create_conversation`, `list_conversations`, `get_conversation`, `update_conversation`, `delete_conversation`, `set_current_conversation`, `add_message`, `delete_message` |
-| `TokenMixin` | 87 | `get_tokens`, `delete_token`, `get_pending_reviews`, `approve_review`, `reject_review`, `verify_audit_chain`, `get_audit_entries` |
-| `FileMixin` | 136 | `process_file`, `process_file_async`, `get_upload_job`, `get_upload_result`, `get_redacted_image`, `list_upload_jobs` |
-
-### 5. `api/routes/core.py`
-
-Changed one import:
+Find this section:
 ```python
-# Before
-from ...core import ChiefResident, SYSTEM_PROMPT
-
-# After
-from ...core import ChiefResident
-from ...prompts import SYSTEM_PROMPT
+    # === CLINICAL (context-only, filtered before output) ===
+    "HOSPITAL": "FACILITY",
+    "ORG": "FACILITY",
+    "ORGANIZATION": "FACILITY",
+    "VENDOR": "FACILITY",
+    "COMPANYNAME": "FACILITY",
+    "COMPANY": "FACILITY",
 ```
 
-## Backward Compatibility
+Replace with:
+```python
+    # === EMPLOYER (companies/organizations) ===
+    "COMPANYNAME": "EMPLOYER",  # CHANGED from FACILITY
+    "COMPANY": "EMPLOYER",       # CHANGED from FACILITY
+    "ORG": "EMPLOYER",           # CHANGED from FACILITY
+    "ORGANIZATION": "EMPLOYER",  # CHANGED from FACILITY
+    
+    # === CLINICAL (context-only, filtered before output) ===
+    "HOSPITAL": "FACILITY",
+    "VENDOR": "FACILITY",
+    
+    # === MEDICATION ===
+    "DRUG": "MEDICATION",  # NEW
+```
 
-All existing imports still work:
+### Step 4: Register the new detector
+
+In `detectors/orchestrator.py`, add:
 
 ```python
-# These all work unchanged:
-from chief_resident.core import ChiefResident
-from chief_resident.core import RedactionResult, RestorationResult, ChatResult
-from chief_resident.core import SYSTEM_PROMPT
+from .additional_patterns import AdditionalPatternDetector
 ```
 
-## Input Validation (Bonus Fix)
-
-Added to `redact()`:
-
+Then add to your detector list:
 ```python
-if not isinstance(text, str):
-    raise TypeError("text must be a string")
-if len(text) > MAX_TEXT_LENGTH:
-    raise ValueError(f"Text length {len(text):,} exceeds maximum...")
+AdditionalPatternDetector(),
 ```
 
-This fixes the hanging test `test_phi_not_in_validation_errors`.
+### Step 5: Verify
 
-## HN Defense
+```bash
+python3 -c "
+from chief_resident.detectors.additional_patterns import AdditionalPatternDetector
 
-When someone opens `core.py`, they'll see:
+d = AdditionalPatternDetector()
 
-1. **585 lines** — clean, focused
-2. **Clear composition** — `class ChiefResident(LLMMixin, ChatMixin, ...)`
-3. **Single responsibility** — core just does redact/restore/auth
-4. **Well-organized mixins** — domain-specific groupings
+# Test EMPLOYER
+spans = d.detect('I work at ABC Corporation.')
+print('EMPLOYER:', [s.text for s in spans if s.entity_type == 'EMPLOYER'])
 
-If challenged: "The mixins handle domain-specific operations (chat, files, tokens). Core handles the security-critical pipeline (detection, tokenization, encryption). This separation makes the security-critical code easier to audit."
+# Test AGE  
+spans = d.detect('Patient is 45 years old.')
+print('AGE:', [s.text for s in spans if s.entity_type == 'AGE'])
+
+# Test HEALTH_PLAN_ID
+spans = d.detect('Member ID: XYZ123456')
+print('HEALTH_PLAN_ID:', [s.text for s in spans if s.entity_type == 'HEALTH_PLAN_ID'])
+"
+```
+
+Expected output:
+```
+EMPLOYER: ['ABC Corporation']
+AGE: ['45 years old']
+HEALTH_PLAN_ID: ['XYZ123456']
+```
+
+## What These Changes Fix
+
+| Entity Type | Missed Count | Fix |
+|-------------|--------------|-----|
+| EMPLOYER | 773 | New patterns in `additional_patterns.py` |
+| HEALTH_PLAN_ID | 873 | New patterns in `additional_patterns.py` |
+| AGE | 579 | New patterns in `additional_patterns.py` |
+| MEDICATION | 79 | Dictionary outputs MEDICATION (not DRUG) |
+| CITY/STATE | ~80 | Geo folder now loaded in `dictionaries.py` |
+| False positives | - | min_length filter in `dictionaries.py` |
+| Type mismatches | - | TYPE_NORMALIZE updates in `merger.py` |
+
+## After Installation
+
+Run your recall test:
+
+```bash
+pytest tests/test_synthetic_accuracy.py -v -s
+```
+
+Expected improvement: 95.85% → 98-99%+

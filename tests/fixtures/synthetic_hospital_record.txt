@@ -1,0 +1,272 @@
+SYNTHETIC HOSPITAL RECORD
+
+FOR TESTING & DEMONSTRATION PURPOSES ONLY
+
+PATIENT DEMOGRAPHICS
+
+Patient Name: Michael Andrew Renshaw
+Date of Birth: 04/17/1976
+Age: 49
+Sex: Male
+Gender Identity: Male
+Preferred Language: English
+Marital Status: Married
+Race: White
+Ethnicity: Not Hispanic or Latino
+
+Medical Record Number (MRN): 84739261
+Account Number: 556781204
+Social Security Number (SSN): 492-17-8364
+
+Home Address:
+7429 West Clearwater Lane
+Boise, ID 83704
+
+Phone (Home): (208) 555-1947
+Phone (Mobile): (208) 555-8821
+Email: michael.renshaw76@examplemail.com
+
+Emergency Contact:
+Name: Laura Renshaw (Spouse)
+Phone: (208) 555-4419
+
+INSURANCE INFORMATION
+
+Primary Insurance:
+Provider: Blue Cross of Idaho
+Plan Type: PPO
+Member ID: BCID-778392-RA
+Group Number: GRP-44019
+
+Secondary Insurance:
+Provider: Aetna Supplemental
+Policy Number: AET-99417322
+
+ADMISSION DETAILS
+
+Facility: Treasure Valley Regional Medical Center
+Facility Address:
+1050 East Medical Parkway
+Boise, ID 83712
+
+Admitting Date: 08/14/2025
+Admitting Time: 03:12 AM
+Admission Type: Emergency
+Admitting Diagnosis:
+
+Chest pain, unspecified
+
+Shortness of breath
+
+Attending Physician:
+Dr. Elizabeth H. Monroe, MD
+NPI: 1649382017
+
+CHIEF COMPLAINT
+
+Patient presents to the Emergency Department with acute onset chest pain described as “tightness and pressure,” radiating to the left shoulder and jaw, accompanied by diaphoresis, nausea, and shortness of breath.
+
+HISTORY OF PRESENT ILLNESS (HPI)
+
+The patient is a 49-year-old male with a past medical history significant for hypertension, hyperlipidemia, and type 2 diabetes mellitus, presenting with chest discomfort that began approximately 90 minutes prior to arrival. Pain onset occurred while the patient was watching television at home. The pain is described as constant, rated 7/10 in intensity, not relieved by rest.
+
+The patient denies prior myocardial infarction but reports a strong family history of coronary artery disease. His father experienced an MI at age 52.
+
+The patient took two over-the-counter aspirin tablets prior to arrival with minimal relief.
+
+PAST MEDICAL HISTORY
+
+Hypertension (diagnosed 2014)
+
+Type 2 Diabetes Mellitus (diagnosed 2018)
+
+Hyperlipidemia
+
+Obesity (BMI 33.4)
+
+Gastroesophageal reflux disease
+
+PAST SURGICAL HISTORY
+
+Appendectomy (1992)
+
+Left knee arthroscopy (2008)
+
+FAMILY HISTORY
+
+Father: Coronary artery disease, myocardial infarction at age 52
+
+Mother: Type 2 diabetes, hypertension
+
+Sister: Hypothyroidism
+
+SOCIAL HISTORY
+
+Tobacco: Former smoker, quit 2016 (20 pack-year history)
+
+Alcohol: Occasional, 1–2 drinks per week
+
+Illicit Drugs: Denies
+
+Occupation: IT Systems Administrator
+
+ALLERGIES
+
+Penicillin – causes rash and hives
+
+HOME MEDICATIONS
+
+Lisinopril 20 mg PO daily
+
+Metformin 1000 mg PO twice daily
+
+Atorvastatin 40 mg PO nightly
+
+Omeprazole 20 mg PO daily
+
+REVIEW OF SYSTEMS
+
+Constitutional: Positive for diaphoresis, negative for fever
+Cardiovascular: Positive for chest pain, palpitations
+Respiratory: Positive for shortness of breath
+Gastrointestinal: Positive for nausea
+Neurological: Negative for focal deficits
+
+PHYSICAL EXAMINATION
+
+Vital Signs on Arrival:
+
+BP: 168/94 mmHg
+
+HR: 102 bpm
+
+RR: 22 breaths/min
+
+Temp: 98.6°F
+
+SpO₂: 94% on room air
+
+General: Anxious appearing male in moderate distress
+Cardiac: Tachycardic, regular rhythm, no murmurs
+Lungs: Clear to auscultation bilaterally
+Abdomen: Soft, non-tender
+Extremities: No edema
+
+LABORATORY RESULTS
+
+Complete Blood Count (CBC):
+
+WBC: 11.4 x10³/µL
+
+Hemoglobin: 14.8 g/dL
+
+Platelets: 268 x10³/µL
+
+Basic Metabolic Panel:
+
+Sodium: 138 mmol/L
+
+Potassium: 4.5 mmol/L
+
+BUN: 19 mg/dL
+
+Creatinine: 1.1 mg/dL
+
+Glucose: 214 mg/dL
+
+Cardiac Markers:
+
+Troponin I (initial): 0.09 ng/mL (elevated)
+
+Troponin I (repeat): 0.21 ng/mL
+
+IMAGING
+
+Chest X-Ray:
+No acute pulmonary process. Cardiac silhouette within normal limits.
+
+ECG:
+ST-segment depressions noted in leads II, III, and aVF.
+
+ASSESSMENT
+
+Non-ST elevation myocardial infarction (NSTEMI)
+
+Hypertension, uncontrolled
+
+Type 2 diabetes mellitus
+
+Hyperlipidemia
+
+HOSPITAL COURSE
+
+The patient was admitted to the cardiac step-down unit. He was started on IV heparin, nitroglycerin infusion, and beta-blocker therapy. Cardiology was consulted, and the patient underwent cardiac catheterization on 08/15/2025.
+
+PROCEDURE NOTE – CARDIAC CATHETERIZATION
+
+Date: 08/15/2025
+Operator: Dr. Samuel T. Kline, MD
+
+Findings revealed a 90% stenosis of the proximal left anterior descending artery. A drug-eluting stent was successfully placed with no complications.
+
+POST-PROCEDURE COURSE
+
+The patient remained hemodynamically stable post-procedure. Troponin levels trended downward. No recurrent chest pain was noted.
+
+DISCHARGE SUMMARY
+
+Discharge Date: 08/18/2025
+
+Discharge Diagnoses:
+
+NSTEMI, status post PCI
+
+Hypertension
+
+Type 2 diabetes mellitus
+
+Hyperlipidemia
+
+Discharge Medications:
+
+Aspirin 81 mg PO daily
+
+Clopidogrel 75 mg PO daily
+
+Metoprolol tartrate 50 mg PO twice daily
+
+Lisinopril 20 mg PO daily
+
+Atorvastatin 80 mg PO nightly
+
+Metformin 1000 mg PO twice daily
+
+FOLLOW-UP INSTRUCTIONS
+
+Follow up with cardiology in 1 week
+
+Follow up with primary care physician in 2 weeks
+
+Advised cardiac diet and gradual return to activity
+
+BILLING & CODING
+
+ICD-10 Codes:
+
+I21.4 – NSTEMI
+
+I10 – Essential hypertension
+
+E11.9 – Type 2 diabetes mellitus
+
+CPT Codes:
+
+92928 – Percutaneous coronary intervention
+
+EXTENDED CLINICAL NOTES (FOR NLP STRESS TESTING)
+
+Patient education was provided regarding lifestyle modification, smoking cessation reinforcement, medication adherence, and recognition of warning signs including chest pain, dyspnea, syncope, or palpitations. The patient verbalized understanding and was able to repeat back key discharge instructions.
+
+Case management coordinated discharge planning, verified insurance authorization, and arranged outpatient cardiac rehabilitation referral. Social work assessed psychosocial needs and confirmed adequate home support from spouse.
+
+END OF SYNTHETIC RECORD

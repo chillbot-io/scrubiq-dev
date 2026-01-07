@@ -56,6 +56,8 @@ from .pipeline.safe_harbor import apply_safe_harbor
 from .pipeline.allowlist import apply_allowlist
 from .pipeline.tokenizer import tokenize
 from .pipeline.restorer import restore
+from .pipeline.entity_graph import EntityGraph
+from .pipeline.gender import infer_gender, is_name_entity_type
 from .gateway import GatewayClient
 from .llm_client import OpenAIClient, AnthropicClient, LLMResponse
 from .review import ReviewQueue
@@ -79,7 +81,8 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     5. Safe Harbor transforms
     6. Allowlist filtering
     7. Tokenization
-    8. Restoration
+    8. Entity graph registration
+    9. Restoration
     
     Also manages:
     - Encrypted token storage
@@ -87,6 +90,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     - Human review queue
     - Session authentication
     - Memory system (Claude-like recall)
+    - Entity graph (pronoun resolution, relationships)
     """
     
     # Class-level preloading state
@@ -168,6 +172,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
         # Components (initialized on unlock)
         self._store: Optional[TokenStore] = None
+        self._entity_graph: Optional[EntityGraph] = None  # NEW: Entity tracking graph
         self._audit: Optional[AuditLog] = None
         self._detectors: Optional["DetectorOrchestrator"] = None
         self._gateway: Optional[GatewayClient] = None
@@ -231,6 +236,11 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     @property
     def is_new_vault(self) -> bool:
         return not self.has_keys_stored
+
+    @property
+    def entity_graph(self) -> Optional[EntityGraph]:
+        """Get the current entity graph (for pronoun resolution, etc.)."""
+        return self._entity_graph
 
     def get_timeout_remaining(self) -> Optional[int]:
         return self._timeout.get_remaining_seconds()
@@ -323,6 +333,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._conversations = ConversationStore(self._db)
             self._current_conversation_id = None
             self._store = None
+            self._entity_graph = None  # Reset entity graph
 
             # Initialize memory system (Claude-like recall)
             self._memory = MemoryStore(self._db)
@@ -363,6 +374,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             if self._keys:
                 self._keys.lock()
             self._unlocked = False
+            
+            # Clear entity graph
+            self._entity_graph = None
             
             # Clear memory system
             self._memory = None
@@ -456,6 +470,84 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._file_processor = None
 
     # =========================================================================
+    # ENTITY GRAPH MANAGEMENT
+    # =========================================================================
+
+    def _ensure_entity_graph(self):
+        """Ensure entity graph is initialized for current conversation."""
+        if self._entity_graph is None and self._store is not None:
+            self._entity_graph = EntityGraph(
+                session_id=self._current_conversation_id,
+                token_store=self._store,
+            )
+
+    def _register_entities_in_graph(self, spans: List[Span], text: str):
+        """
+        Register detected entities in the entity graph.
+        
+        This enables:
+        - Pronoun resolution (he → [NAME_1])
+        - Relationship tracking
+        - Focus slot management
+        """
+        if self._entity_graph is None:
+            return
+        
+        for span in spans:
+            if not hasattr(span, 'token') or not span.token:
+                continue
+            
+            # Build metadata
+            metadata = {
+                "detector": span.detector if hasattr(span, 'detector') else None,
+                "confidence": span.confidence,
+            }
+            
+            # Infer gender for name types
+            if is_name_entity_type(span.entity_type):
+                gender = infer_gender(span.text)
+                if gender:
+                    metadata["gender"] = gender
+            
+            # Register in graph (graph.register delegates to token_store internally,
+            # but since we already have the token, we just update graph state)
+            if span.token not in self._entity_graph.tokens:
+                self._entity_graph.tokens.add(span.token)
+                self._entity_graph.token_metadata[span.token] = {
+                    "type": span.entity_type,
+                    "turn": self._entity_graph.current_turn,
+                    **{k: v for k, v in metadata.items() if v is not None}
+                }
+            
+            # Update focus slots
+            self._entity_graph._update_focus(span.token, span.entity_type)
+
+    def advance_conversation_turn(self):
+        """Advance entity graph turn counter (call between user messages)."""
+        if self._entity_graph:
+            self._entity_graph.advance_turn()
+
+    def resolve_pronoun(self, pronoun: str) -> Optional[str]:
+        """
+        Resolve a pronoun to a token.
+        
+        Args:
+            pronoun: "he", "she", "they", "it", etc.
+            
+        Returns:
+            Token like [NAME_1] or None
+        """
+        if self._entity_graph is None:
+            return None
+        return self._entity_graph.resolve_pronoun(pronoun)
+
+    def get_entity_graph_state(self) -> Optional[dict]:
+        """Get serialized entity graph state (zero PHI)."""
+        if self._entity_graph is None:
+            return None
+        return self._entity_graph.to_dict()
+
+    # =========================================================================
     # CORE PIPELINE: REDACT
     # =========================================================================
 
@@ -475,6 +567,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             with self._conversation_lock:
                 if self._current_conversation_id is None or self._store is None:
                     self.create_conversation("New conversation")
+        
+        # Ensure entity graph exists
+        self._ensure_entity_graph()
         
         start = time.time()
         
@@ -516,6 +611,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         merged = apply_allowlist(normalized, merged)
         merged = [s for s in merged if s.confidence > 0]
         redacted, merged = tokenize(normalized, merged, self._store)
+        
+        # Register entities in graph for pronoun resolution
+        self._register_entities_in_graph(merged, normalized)
+        
         tokens = self._store.list_tokens()
         review_items = self._review_queue.flag_spans(merged, normalized, tokens)
         processing_ms = (time.time() - start) * 1000
@@ -601,6 +700,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._gateway.close()
         if self._db:
             self._db.close()
+        
+        # Clear entity graph
+        self._entity_graph = None
         
         # Clear memory system
         self._memory = None

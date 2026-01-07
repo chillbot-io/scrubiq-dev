@@ -1,10 +1,10 @@
-"""Token store with SQLite persistence."""
+"""Token store with SQLite persistence and fuzzy entity matching."""
 
 import hashlib
 import logging
 import threading
 from datetime import datetime
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Set
 
 from .database import Database
 from ..crypto import KeyManager
@@ -62,6 +62,7 @@ TOKEN_PREFIX = {
     "URL": "URL",
     "USERNAME": "USER",
     "API_KEY": "APIKEY",
+    "EMPLOYER": "EMPLOYER",
     # New types from structured extractor
     "PHYSICAL_DESC": "PHYS",  # Height, weight, eye color, etc.
     "DOCUMENT_ID": "DOCID",  # Document discriminator, DCN
@@ -71,6 +72,15 @@ TOKEN_PREFIX = {
     "RX_NUMBER": "RX",
 }
 
+# Entity types that support fuzzy matching (partial name, last name, etc.)
+FUZZY_MATCH_TYPES: Set[str] = {
+    "NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE",
+    "PERSON",  # In case raw type comes through
+}
+
+# Title prefixes to strip for matching (case-insensitive)
+NAME_PREFIXES = {"mr", "mrs", "ms", "miss", "dr", "prof", "sr", "jr"}
+
 
 class TokenStore:
     """
@@ -78,6 +88,11 @@ class TokenStore:
     
     Tokens map PHI values to placeholders like [PATIENT_1].
     Same value + same type = same token (case-insensitive).
+    
+    For NAME types, fuzzy matching links variants:
+    - "John Smith" and "Smith" → same token
+    - "Mr. Smith" and "Bob Smith" → same token (last name match)
+    - "Dr. Jane Doe" and "Jane" → same token (substring match)
     """
 
     def __init__(self, db: Database, keys: KeyManager, session_id: str):
@@ -127,6 +142,180 @@ class TokenStore:
             self._counters[prefix] = current + 1
             return f"[{prefix}_{self._counters[prefix]}]"
 
+    # =========================================================================
+    # FUZZY MATCHING LOGIC
+    # =========================================================================
+
+    def _normalize_name(self, name: str) -> str:
+        """Normalize name for comparison (lowercase, strip titles)."""
+        name = name.lower().strip()
+        parts = name.split()
+        # Remove common prefixes
+        if parts and parts[0].rstrip('.') in NAME_PREFIXES:
+            parts = parts[1:]
+        return " ".join(parts)
+
+    def _is_fuzzy_match(self, a: str, b: str, entity_type: str) -> bool:
+        """
+        Check if two values are fuzzy matches.
+        
+        For NAME types:
+        - Exact match (case-insensitive)
+        - Substring match ("Smith" in "John Smith")
+        - Last name match ("Mr. Smith" vs "Bob Smith")
+        
+        Args:
+            a: First value (normalized)
+            b: Second value (normalized)
+            entity_type: Entity type for type-specific matching
+            
+        Returns:
+            True if values should be considered the same entity
+        """
+        # Exact match
+        if a == b:
+            return True
+        
+        # Only do fuzzy matching for name types
+        if entity_type not in FUZZY_MATCH_TYPES:
+            return False
+        
+        # Normalize names (strip titles)
+        a_norm = self._normalize_name(a)
+        b_norm = self._normalize_name(b)
+        
+        # Exact after normalization
+        if a_norm == b_norm:
+            return True
+        
+        # Substring match (Bob vs Bob Smith, Smith vs John Smith)
+        # Only match if the shorter string is a complete word in the longer
+        if len(a_norm) < len(b_norm):
+            shorter, longer = a_norm, b_norm
+        else:
+            shorter, longer = b_norm, a_norm
+        
+        # Check if shorter is a complete word in longer
+        longer_parts = set(longer.split())
+        shorter_parts = set(shorter.split())
+        if shorter_parts and shorter_parts.issubset(longer_parts):
+            return True
+        
+        # Last name match
+        a_parts = a_norm.split()
+        b_parts = b_norm.split()
+        if a_parts and b_parts:
+            # Compare last names
+            if a_parts[-1] == b_parts[-1] and len(a_parts[-1]) >= 2:
+                return True
+        
+        return False
+
+    def _find_fuzzy_match(self, value: str, entity_type: str) -> Optional[str]:
+        """
+        Find existing token via fuzzy matching.
+        
+        Decrypts existing tokens of the same type family and checks
+        for fuzzy matches. This is slower than hash lookup but catches
+        partial names like "Smith" → "John Smith".
+        
+        Args:
+            value: Value to match
+            entity_type: Entity type
+            
+        Returns:
+            Existing token if fuzzy match found, None otherwise
+        """
+        # Only fuzzy match for name types
+        if entity_type not in FUZZY_MATCH_TYPES:
+            return None
+        
+        value_norm = value.lower().strip()
+        
+        # Get all name-type tokens for this session
+        # Include all NAME variants in the search
+        name_types = tuple(FUZZY_MATCH_TYPES)
+        placeholders = ",".join("?" * len(name_types))
+        
+        rows = self._db.fetchall(f"""
+            SELECT DISTINCT token, entity_type, encrypted_value 
+            FROM tokens 
+            WHERE session_id = ? AND entity_type IN ({placeholders})
+        """, (self._session_id,) + name_types)
+        
+        for row in rows:
+            try:
+                existing_value = self._keys.decrypt(row["encrypted_value"]).decode("utf-8")
+                existing_norm = existing_value.lower().strip()
+                
+                if self._is_fuzzy_match(value_norm, existing_norm, entity_type):
+                    logger.debug(
+                        f"Fuzzy match: '{value}' matched existing '{existing_value}' → {row['token']}"
+                    )
+                    return row["token"]
+                    
+            except Exception as e:
+                logger.warning(f"Failed to decrypt token {row['token']} for fuzzy match: {e}")
+                continue
+        
+        return None
+
+    def add_variant(self, token: str, value: str, entity_type: str) -> None:
+        """
+        Add a variant mapping to an existing token.
+        
+        This allows fast hash lookup for the new variant in future calls.
+        
+        Args:
+            token: Existing token like [NAME_1]
+            value: New variant value (e.g., "Smith" when token has "John Smith")
+            entity_type: Entity type
+        """
+        lookup = self._lookup_hash(value, entity_type)
+        
+        # Check if this exact variant already exists
+        existing = self._db.fetchone("""
+            SELECT token FROM tokens 
+            WHERE session_id = ? AND lookup_hash = ?
+        """, (self._session_id, lookup))
+        
+        if existing:
+            # Already have this variant
+            return
+        
+        # Get the original row to copy safe_harbor pattern
+        original = self._db.fetchone("""
+            SELECT encrypted_safe_harbor FROM tokens
+            WHERE session_id = ? AND token = ?
+            LIMIT 1
+        """, (self._session_id, token))
+        
+        # Encrypt the variant
+        encrypted_value = self._keys.encrypt(value.encode("utf-8"))
+        
+        # Use token as safe harbor for variants (same as original behavior)
+        encrypted_sh = original["encrypted_safe_harbor"] if original else self._keys.encrypt(token.encode("utf-8"))
+        
+        # Get entity_type from existing token if not provided
+        if not entity_type:
+            type_row = self._db.fetchone("""
+                SELECT entity_type FROM tokens WHERE session_id = ? AND token = ? LIMIT 1
+            """, (self._session_id, token))
+            entity_type = type_row["entity_type"] if type_row else "NAME"
+        
+        # Insert variant as new row with same token
+        self._db.execute("""
+            INSERT OR IGNORE INTO tokens
+            (session_id, token, entity_type, lookup_hash, encrypted_value, encrypted_safe_harbor)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (self._session_id, token, entity_type, lookup, encrypted_value, encrypted_sh))
+        
+        logger.debug(f"Added variant '{value}' for token {token}")
+
+    # =========================================================================
+    # MAIN API
+    # =========================================================================
+
     def get_or_create(
         self,
         value: str,
@@ -136,8 +325,13 @@ class TokenStore:
         """
         Get existing token or create new one (atomic).
         
-        Uses INSERT OR IGNORE + SELECT pattern to avoid race conditions
-        when multiple requests try to tokenize the same value.
+        Matching order:
+        1. Exact hash lookup (fast path)
+        2. Fuzzy match for NAME types (decrypt + compare)
+        3. Create new token if no match
+        
+        When fuzzy match found, the new variant is stored for fast
+        future lookups.
         
         Args:
             value: Original PHI value
@@ -162,6 +356,7 @@ class TokenStore:
         lookup = self._lookup_hash(value, entity_type)
 
         with self._db.transaction():
+            # Step 1: Exact hash lookup (fast path)
             row = self._db.conn.execute("""
                 SELECT token FROM tokens
                 WHERE session_id = ? AND lookup_hash = ?
@@ -170,6 +365,14 @@ class TokenStore:
             if row:
                 return row["token"]
 
+            # Step 2: Fuzzy match for NAME types
+            fuzzy_token = self._find_fuzzy_match(value, entity_type)
+            if fuzzy_token:
+                # Store this variant for fast future lookup
+                self.add_variant(fuzzy_token, value, entity_type)
+                return fuzzy_token
+
+            # Step 3: No match - create new token
             token = self._next_token(entity_type)
             
             # If no safe harbor value provided, use the token itself
@@ -219,6 +422,7 @@ class TokenStore:
         row = self._db.fetchone("""
             SELECT encrypted_value, encrypted_safe_harbor FROM tokens
             WHERE session_id = ? AND token = ?
+            LIMIT 1
         """, (self._session_id, token))
 
         if not row:
@@ -253,6 +457,7 @@ class TokenStore:
         row = self._db.fetchone("""
             SELECT token, entity_type, encrypted_value, encrypted_safe_harbor, created_at
             FROM tokens WHERE session_id = ? AND token = ?
+            LIMIT 1
         """, (self._session_id, token))
 
         if not row:
@@ -268,9 +473,9 @@ class TokenStore:
         )
 
     def list_tokens(self) -> List[str]:
-        """List all tokens in session."""
+        """List all unique tokens in session."""
         rows = self._db.fetchall("""
-            SELECT token FROM tokens WHERE session_id = ? ORDER BY id
+            SELECT DISTINCT token FROM tokens WHERE session_id = ? ORDER BY token
         """, (self._session_id,))
         return [row["token"] for row in rows]
 
@@ -282,7 +487,7 @@ class TokenStore:
             Dict mapping token -> (decrypted_value, entity_type)
             Only includes NAME, NAME_PATIENT, NAME_PROVIDER, NAME_RELATIVE types.
         """
-        name_types = ("NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE")
+        name_types = tuple(FUZZY_MATCH_TYPES)
         placeholders = ",".join("?" * len(name_types))
         
         rows = self._db.fetchall(f"""
@@ -294,6 +499,9 @@ class TokenStore:
         
         result = {}
         for row in rows:
+            # Only keep first value per token (the original)
+            if row["token"] in result:
+                continue
             try:
                 decrypted = self._keys.decrypt(row["encrypted_value"]).decode("utf-8")
                 result[row["token"]] = (decrypted, row["entity_type"])
@@ -303,17 +511,42 @@ class TokenStore:
         
         return result
 
+    def get_all_variants(self, token: str) -> List[str]:
+        """
+        Get all variant values stored for a token.
+        
+        Args:
+            token: Token string like [NAME_1]
+            
+        Returns:
+            List of all decrypted values (original + variants)
+        """
+        rows = self._db.fetchall("""
+            SELECT encrypted_value FROM tokens
+            WHERE session_id = ? AND token = ?
+        """, (self._session_id, token))
+        
+        variants = []
+        for row in rows:
+            try:
+                value = self._keys.decrypt(row["encrypted_value"]).decode("utf-8")
+                variants.append(value)
+            except Exception as e:
+                logger.warning(f"Failed to decrypt variant for {token}: {e}")
+        
+        return variants
+
     def delete(self, token: str) -> bool:
-        """Delete a token mapping. Returns True if deleted."""
+        """Delete a token and all its variants. Returns True if deleted."""
         cursor = self._db.execute("""
             DELETE FROM tokens WHERE session_id = ? AND token = ?
         """, (self._session_id, token))
         return cursor.rowcount > 0
 
     def count(self) -> int:
-        """Count tokens in session."""
+        """Count unique tokens in session."""
         row = self._db.fetchone("""
-            SELECT COUNT(*) as n FROM tokens WHERE session_id = ?
+            SELECT COUNT(DISTINCT token) as n FROM tokens WHERE session_id = ?
         """, (self._session_id,))
         return row["n"] if row else 0
 

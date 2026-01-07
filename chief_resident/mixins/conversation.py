@@ -15,13 +15,15 @@ class ConversationMixin:
         _conversations: ConversationStore
         _current_conversation_id: Optional[str]
         _store: Optional[TokenStore]
+        _entity_graph: Optional[EntityGraph]
         _db: Database
         _keys: KeyManager
     """
 
     def create_conversation(self, title: str = "New conversation") -> "Conversation":
-        """Create a new conversation."""
+        """Create a new conversation with token store and entity graph."""
         from ..storage import TokenStore
+        from ..pipeline.entity_graph import EntityGraph
         
         self._require_unlock()
         conv = self._conversations.create(title=title)
@@ -29,6 +31,12 @@ class ConversationMixin:
         
         # Create token store scoped to this conversation
         self._store = TokenStore(self._db, self._keys, conv.id)
+        
+        # Create entity graph for pronoun resolution and relationship tracking
+        self._entity_graph = EntityGraph(
+            session_id=conv.id,
+            token_store=self._store,
+        )
         
         return conv
 
@@ -59,12 +67,19 @@ class ConversationMixin:
         self._db.execute("DELETE FROM tokens WHERE session_id = ?", (conv_id,))
         self._db.conn.commit()
         
+        # Clear entity graph if deleting current conversation
+        if self._current_conversation_id == conv_id:
+            self._entity_graph = None
+            self._store = None
+            self._current_conversation_id = None
+        
         # Delete the conversation (messages deleted via CASCADE)
         return self._conversations.delete(conv_id)
 
     def set_current_conversation(self, conv_id: str) -> bool:
         """Switch to an existing conversation (for token scoping)."""
         from ..storage import TokenStore
+        from ..pipeline.entity_graph import EntityGraph
         
         self._require_unlock()
         
@@ -74,7 +89,56 @@ class ConversationMixin:
         
         self._current_conversation_id = conv_id
         self._store = TokenStore(self._db, self._keys, conv_id)
+        
+        # Create fresh entity graph for this conversation
+        # Note: Graph state is not persisted - it rebuilds from token store
+        self._entity_graph = EntityGraph(
+            session_id=conv_id,
+            token_store=self._store,
+        )
+        
+        # Optionally: rebuild graph from existing tokens
+        # This re-populates focus slots and metadata from token store
+        self._rebuild_entity_graph_from_store()
+        
         return True
+
+    def _rebuild_entity_graph_from_store(self):
+        """
+        Rebuild entity graph state from token store.
+        
+        Called when switching to an existing conversation to restore
+        pronoun resolution capability.
+        """
+        if self._entity_graph is None or self._store is None:
+            return
+        
+        try:
+            # Get all name tokens from store
+            name_mappings = self._store.get_name_token_mappings()
+            
+            for token, (value, entity_type) in name_mappings.items():
+                if token not in self._entity_graph.tokens:
+                    self._entity_graph.tokens.add(token)
+                    
+                    # Infer gender for focus/pronoun resolution
+                    metadata = {"type": entity_type, "turn": 0}
+                    
+                    try:
+                        from ..pipeline.gender import infer_gender, is_name_entity_type
+                        if is_name_entity_type(entity_type):
+                            gender = infer_gender(value)
+                            if gender:
+                                metadata["gender"] = gender
+                    except ImportError:
+                        pass
+                    
+                    self._entity_graph.token_metadata[token] = metadata
+                    self._entity_graph._update_focus(token, entity_type)
+                    
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Failed to rebuild entity graph: {e}")
 
     def add_message(
         self,
@@ -89,6 +153,11 @@ class ConversationMixin:
     ) -> "Message":
         """Add a message to a conversation."""
         self._require_unlock()
+        
+        # Advance entity graph turn for user messages
+        if role == "user" and hasattr(self, '_entity_graph') and self._entity_graph:
+            self._entity_graph.advance_turn()
+        
         return self._conversations.add_message(
             conv_id=conv_id,
             role=role,
@@ -100,7 +169,16 @@ class ConversationMixin:
             provider=provider,
         )
 
-    def delete_message(self, msg_id: str) -> bool:
-        """Delete a specific message."""
+    def get_messages(
+        self,
+        conv_id: str,
+        limit: int = 100,
+        before_id: Optional[str] = None,
+    ) -> List["Message"]:
+        """Get messages from a conversation."""
         self._require_unlock()
-        return self._conversations.delete_message(msg_id)
+        return self._conversations.get_messages(
+            conv_id=conv_id,
+            limit=limit,
+            before_id=before_id,
+        )

@@ -25,6 +25,7 @@ COMPATIBLE_TYPE_GROUPS: List[Set[str]] = [
     {"SSN", "SSN_PARTIAL"},
     {"MRN", "PATIENT_ID", "MEDICAL_RECORD"},
     {"HEALTH_PLAN_ID", "MEMBER_ID", "INSURANCE_ID"},
+    {"EMPLOYER", "ORGANIZATION", "COMPANY", "COMPANYNAME"},  # NEW: Employer group
 ]
 
 
@@ -591,6 +592,7 @@ TYPE_NORMALIZE: Dict[str, str] = {
     "SWIFT": "ACCOUNT_NUMBER",
     "ROUTING": "ABA_ROUTING",
     "ROUTING_NUMBER": "ABA_ROUTING",
+    "BANK_ROUTING": "ABA_ROUTING",  # NEW
     # Licenses
     "US_DRIVER_LICENSE": "DRIVER_LICENSE",
     "DRIVER_LICENSE_NUMBER": "DRIVER_LICENSE",
@@ -666,20 +668,29 @@ TYPE_NORMALIZE: Dict[str, str] = {
     "JOBAREA": "PROFESSION",    # AI4Privacy
     "JOBTYPE": "PROFESSION",    # AI4Privacy
     
+    # === EMPLOYER (companies/organizations) ===
+    # CHANGED: These now map to EMPLOYER instead of FACILITY
+    "COMPANYNAME": "EMPLOYER",
+    "COMPANY": "EMPLOYER",
+    "ORG": "EMPLOYER",
+    "ORGANIZATION": "EMPLOYER",
+    
     # === CLINICAL (context-only, filtered before output) ===
     "HOSPITAL": "FACILITY",
-    "ORG": "FACILITY",
-    "ORGANIZATION": "FACILITY",
     "VENDOR": "FACILITY",
-    "COMPANYNAME": "FACILITY",
-    "COMPANY": "FACILITY",
+    
+    # === MEDICATION ===
+    # NEW: Dictionary detector outputs MEDICATION, but add DRUG mapping for safety
+    "DRUG": "MEDICATION",
+    "MEDICINE": "MEDICATION",
+    "RX": "MEDICATION",
 }
 
 # Context-only types - detected for context but not output
 # These are NOT among HIPAA Safe Harbor's 18 identifiers
 # NOTE: FACILITY is handled separately - redacted only when geographic signals present
 CONTEXT_ONLY_TYPES = frozenset([
-    "DRUG",
+    "MEDICATION",  # CHANGED from DRUG - now normalized
     "LAB_TEST",
     "DIAGNOSIS",
     "PROCEDURE",

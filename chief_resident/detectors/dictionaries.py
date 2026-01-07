@@ -27,12 +27,14 @@ class DictionaryDetector(BaseDetector):
     falls back to O(n*m) naive search otherwise.
     
     Detects:
-    - Drug names (OpenFDA NDC) - context-only
+    - Drug names (OpenFDA NDC) → MEDICATION
     - Diagnoses (ICD-10-CM) - context-only
     - Facilities (CMS provider data) - context-only
     - Lab tests (LOINC) - context-only
     - Payers - context-only
     - Professions (i2b2) - OUTPUT (not context-only)
+    - Cities (geo/cities.txt) → CITY
+    - States (geo/states.txt) → STATE
     
     Context-only detections inform allowlist decisions but are 
     filtered before output. PROFESSION is a real PHI type.
@@ -49,6 +51,10 @@ class DictionaryDetector(BaseDetector):
         self._lab_tests: Set[str] = set()
         self._payers: Set[str] = set()
         self._professions: Set[str] = set()
+        # Geo sets
+        self._cities: Set[str] = set()
+        self._states: Set[str] = set()
+        
         self._loaded = False
         
         # Aho-Corasick automaton for fast multi-pattern matching
@@ -70,6 +76,10 @@ class DictionaryDetector(BaseDetector):
         - diagnoses.txt: One diagnosis per line
         - facilities.txt: One facility name per line
         - lab_tests.txt: One lab test per line
+        - payers.txt: One payer name per line
+        - professions.txt: One profession per line
+        - geo/cities.txt: City names
+        - geo/states.txt: State names
         
         Returns:
             True if at least one dictionary loaded
@@ -80,48 +90,65 @@ class DictionaryDetector(BaseDetector):
 
         loaded_any = False
 
-        # Load drugs
+        # Load drugs (min_length=4 to avoid "ABC", "Heart" false positives)
         drugs_file = self.dictionaries_dir / "drugs.txt"
         if drugs_file.exists():
-            self._drugs = self._load_file(drugs_file)
+            self._drugs = self._load_file(drugs_file, min_length=4)
             logger.info(f"Loaded {len(self._drugs)} drug names")
             loaded_any = True
 
         # Load diagnoses
         diagnoses_file = self.dictionaries_dir / "diagnoses.txt"
         if diagnoses_file.exists():
-            self._diagnoses = self._load_file(diagnoses_file)
+            self._diagnoses = self._load_file(diagnoses_file, min_length=4)
             logger.info(f"Loaded {len(self._diagnoses)} diagnoses")
             loaded_any = True
 
-        # Load facilities
+        # Load facilities (min_length=5 for better precision)
         facilities_file = self.dictionaries_dir / "facilities.txt"
         if facilities_file.exists():
-            self._facilities = self._load_file(facilities_file)
+            self._facilities = self._load_file(facilities_file, min_length=5)
             logger.info(f"Loaded {len(self._facilities)} facilities")
             loaded_any = True
 
         # Load lab tests
         lab_tests_file = self.dictionaries_dir / "lab_tests.txt"
         if lab_tests_file.exists():
-            self._lab_tests = self._load_file(lab_tests_file)
+            self._lab_tests = self._load_file(lab_tests_file, min_length=3)
             logger.info(f"Loaded {len(self._lab_tests)} lab tests")
             loaded_any = True
 
         # Load payers
         payers_file = self.dictionaries_dir / "payers.txt"
         if payers_file.exists():
-            self._payers = self._load_file(payers_file)
+            self._payers = self._load_file(payers_file, min_length=4)
             logger.info(f"Loaded {len(self._payers)} payers")
             loaded_any = True
 
         # Load professions (NOT context-only - real PHI per i2b2)
         professions_file = self.dictionaries_dir / "professions.txt"
         if professions_file.exists():
-            self._professions = self._load_file(professions_file)
+            self._professions = self._load_file(professions_file, min_length=4)
             logger.info(f"Loaded {len(self._professions)} professions")
             loaded_any = True
 
+        # Load geo subdirectory
+        geo_dir = self.dictionaries_dir / "geo"
+        if geo_dir.is_dir():
+            # Load cities (min_length=4 to avoid short common words)
+            cities_file = geo_dir / "cities.txt"
+            if cities_file.exists():
+                self._cities = self._load_file(cities_file, min_length=4)
+                logger.info(f"Loaded {len(self._cities)} cities")
+                loaded_any = True
+            
+            # Load states (min_length=2 to include abbreviations like "CA")
+            states_file = geo_dir / "states.txt"
+            if states_file.exists():
+                self._states = self._load_file(states_file, min_length=2)
+                logger.info(f"Loaded {len(self._states)} states")
+                loaded_any = True
+        
         self._loaded = loaded_any
         
         # Build Aho-Corasick automaton for fast matching
@@ -130,14 +157,25 @@ class DictionaryDetector(BaseDetector):
         
         return loaded_any
 
-    def _load_file(self, path: Path) -> Set[str]:
-        """Load dictionary file (one term per line, lowercase)."""
+    def _load_file(self, path: Path, min_length: int = 4) -> Set[str]:
+        """Load dictionary file (one term per line, lowercase).
+        
+        Args:
+            path: Path to dictionary file
+            min_length: Minimum term length to include (default 4).
+                        Filters out short terms like "ABC", "Heart" that
+                        cause false positives.
+        
+        Returns:
+            Set of lowercase terms
+        """
         terms = set()
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 for line in f:
                     term = line.strip().lower()
-                    if term and not term.startswith('#'):
+                    # Skip comments, empty lines, and short terms
+                    if term and not term.startswith('#') and len(term) >= min_length:
                         terms.add(term)
         except Exception as e:
             logger.error(f"Failed to load {path}: {e}")
@@ -153,8 +191,9 @@ class DictionaryDetector(BaseDetector):
             self._automaton = ahocorasick.Automaton()
             
             # Add all terms with their entity types
+            # NOTE: Output as MEDICATION (not DRUG) to match corpus expectations
             for term in self._drugs:
-                self._automaton.add_word(term, (term, "DRUG"))
+                self._automaton.add_word(term, (term, "MEDICATION"))
             for term in self._diagnoses:
                 self._automaton.add_word(term, (term, "DIAGNOSIS"))
             for term in self._facilities:
@@ -165,13 +204,19 @@ class DictionaryDetector(BaseDetector):
                 self._automaton.add_word(term, (term, "PAYER"))
             for term in self._professions:
                 self._automaton.add_word(term, (term, "PROFESSION"))
+            # Geo types
+            for term in self._cities:
+                self._automaton.add_word(term, (term, "CITY"))
+            for term in self._states:
+                self._automaton.add_word(term, (term, "STATE"))
             
             self._automaton.make_automaton()
             self._use_automaton = True
             
             total_terms = (len(self._drugs) + len(self._diagnoses) + 
                           len(self._facilities) + len(self._lab_tests) + 
-                          len(self._payers) + len(self._professions))
+                          len(self._payers) + len(self._professions) +
+                          len(self._cities) + len(self._states))
             logger.info(f"Built Aho-Corasick automaton with {total_terms} terms")
             
         except Exception as e:
@@ -257,7 +302,7 @@ class DictionaryDetector(BaseDetector):
         Uses Aho-Corasick for O(n) matching when available, falls back to
         O(n*m) naive search otherwise.
         
-        Returns context-only spans (DRUG, DIAGNOSIS, FACILITY, LAB_TEST).
+        Returns context-only spans (MEDICATION, DIAGNOSIS, FACILITY, LAB_TEST).
         These are filtered by merger before output.
         
         Only matches at word boundaries to avoid false positives
@@ -275,8 +320,8 @@ class DictionaryDetector(BaseDetector):
         # Fallback to naive O(n*m) search
         spans = []
         
-        # Context-only types (filtered before output)
-        spans.extend(self._find_terms(text, text_lower, self._drugs, "DRUG"))
+        # Medical types - output as MEDICATION (not DRUG) to match corpus
+        spans.extend(self._find_terms(text, text_lower, self._drugs, "MEDICATION"))
         spans.extend(self._find_terms(text, text_lower, self._diagnoses, "DIAGNOSIS"))
         spans.extend(self._find_terms(text, text_lower, self._facilities, "FACILITY"))
         spans.extend(self._find_terms(text, text_lower, self._lab_tests, "LAB_TEST"))
@@ -284,5 +329,11 @@ class DictionaryDetector(BaseDetector):
         
         # Real PHI types (not filtered)
         spans.extend(self._find_terms(text, text_lower, self._professions, "PROFESSION"))
+        
+        # Geo types
+        if self._cities:
+            spans.extend(self._find_terms(text, text_lower, self._cities, "CITY"))
+        if self._states:
+            spans.extend(self._find_terms(text, text_lower, self._states, "STATE"))
 
         return spans
