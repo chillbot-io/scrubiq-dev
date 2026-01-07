@@ -1,4 +1,14 @@
-"""Detector orchestrator - runs all detectors in parallel."""
+"""Detector orchestrator - runs all detectors in parallel.
+
+Detectors are organized by domain:
+- checksum.py: Checksum-validated identifiers (SSN, CC, NPI, DEA, VIN, IBAN, ABA)
+- patterns.py: PII/PHI patterns (names, dates, addresses, phones, medical IDs)
+- secrets.py: API keys, tokens, credentials, private keys
+- financial.py: Security identifiers (CUSIP, ISIN, SWIFT) and crypto
+- government.py: Classification markings, CAGE codes, contracts
+- dictionaries.py: Dictionary-based detection
+- ml.py / ml_onnx.py: ML-based detection (PHI-BERT, PII-BERT)
+"""
 
 import atexit
 from concurrent.futures import ThreadPoolExecutor, TimeoutError, Future
@@ -15,6 +25,11 @@ from .ml import PHIBertDetector, PIIBertDetector
 from .ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
 from .dictionaries import DictionaryDetector
 from .structured import extract_structured_phi, StructuredExtractionResult, post_process_ocr, map_span_to_original
+
+# New domain-specific detectors
+from .secrets import SecretsDetector
+from .financial import FinancialDetector
+from .government import GovernmentDetector
 
 
 logger = logging.getLogger(__name__)
@@ -54,22 +69,63 @@ class DetectorOrchestrator:
     2. All other detectors in parallel on processed text
     3. Combine results with structured spans getting higher tier
     
+    Detector Categories:
+    - Core PII/PHI: ChecksumDetector, PatternDetector, DictionaryDetector
+    - ML Models: PHIBertDetector, PIIBertDetector (ONNX preferred)
+    - Secrets: SecretsDetector (API keys, tokens, credentials)
+    - Financial: FinancialDetector (CUSIP, ISIN, crypto)
+    - Government: GovernmentDetector (classification, contracts)
+    
+    Features:
     - Parallel execution via shared ThreadPoolExecutor
     - Timeout per detector (graceful degradation)
     - Failures don't affect other detectors
     - Prefers ONNX models (fast) over PyTorch (slow)
+    - Selective detector enablement via config
     """
 
-    def __init__(self, config: Optional[Config] = None, parallel: bool = True, enable_structured: bool = True):
+    def __init__(
+        self, 
+        config: Optional[Config] = None, 
+        parallel: bool = True, 
+        enable_structured: bool = True,
+        enable_secrets: bool = True,
+        enable_financial: bool = True,
+        enable_government: bool = True,
+    ):
+        """
+        Initialize the detector orchestrator.
+        
+        Args:
+            config: Configuration object
+            parallel: Run detectors in parallel (recommended)
+            enable_structured: Enable OCR post-processing and label extraction
+            enable_secrets: Enable secrets detection (API keys, tokens)
+            enable_financial: Enable financial identifier detection (CUSIP, crypto)
+            enable_government: Enable government/classification detection
+        """
         self.config = config or Config()
         self.parallel = parallel
         self.enable_structured = enable_structured
 
-        # Initialize detectors
+        # Initialize core detectors (always enabled)
         self._detectors: List[BaseDetector] = [
             ChecksumDetector(),
             PatternDetector(),
         ]
+        
+        # Add domain-specific detectors based on configuration
+        if enable_secrets:
+            self._detectors.append(SecretsDetector())
+            logger.info("SecretsDetector enabled (API keys, tokens, credentials)")
+        
+        if enable_financial:
+            self._detectors.append(FinancialDetector())
+            logger.info("FinancialDetector enabled (CUSIP, ISIN, crypto)")
+        
+        if enable_government:
+            self._detectors.append(GovernmentDetector())
+            logger.info("GovernmentDetector enabled (classification, contracts)")
 
         # Add ML detectors - prefer ONNX over PyTorch
         self._add_ml_detectors()
@@ -77,6 +133,10 @@ class DetectorOrchestrator:
         # Add dictionary detector if dictionaries exist
         if self.config.dictionaries_dir.exists():
             self._detectors.append(DictionaryDetector(self.config.dictionaries_dir))
+            logger.info(f"DictionaryDetector enabled ({self.config.dictionaries_dir})")
+        
+        # Log detector summary
+        logger.info(f"DetectorOrchestrator initialized with {len(self._detectors)} detectors")
 
     def _add_ml_detectors(self):
         """Add ML detectors, preferring ONNX over PyTorch."""
@@ -151,7 +211,7 @@ class DetectorOrchestrator:
                 all_spans.extend(structured_result.spans)
                 
                 if structured_result.spans:
-                    logger.info(
+                    logger.debug(
                         f"Structured extractor: {structured_result.fields_extracted} fields, "
                         f"{len(structured_result.spans)} spans"
                     )
@@ -272,6 +332,7 @@ class DetectorOrchestrator:
             try:
                 spans = detector.detect(text)
                 all_spans.extend(spans)
+                logger.debug(f"Detector {detector.name}: {len(spans)} spans")
             except Exception as e:
                 logger.error(f"Detector {detector.name} failed: {e}")
 
@@ -299,6 +360,7 @@ class DetectorOrchestrator:
             try:
                 spans = future.result(timeout=timeout)
                 all_spans.extend(spans)
+                logger.debug(f"Detector {detector.name}: {len(spans)} spans")
             except TimeoutError:
                 # Cancel the future (best effort - thread may still run)
                 # Python threads can't be forcibly killed, but we can:
@@ -315,12 +377,44 @@ class DetectorOrchestrator:
 
         return all_spans
 
+    def get_detector_info(self) -> List[Dict]:
+        """Get information about loaded detectors."""
+        return [
+            {
+                "name": d.name,
+                "tier": d.tier.name,
+                "available": d.is_available(),
+            }
+            for d in self._detectors
+        ]
 
-def detect_all(text: str, config: Optional[Config] = None) -> List[Span]:
+
+def detect_all(
+    text: str, 
+    config: Optional[Config] = None,
+    enable_secrets: bool = True,
+    enable_financial: bool = True,
+    enable_government: bool = True,
+) -> List[Span]:
     """
     Convenience function to detect all PHI/PII.
     
     Creates orchestrator, runs detection, returns spans.
+    
+    Args:
+        text: Text to analyze
+        config: Optional configuration
+        enable_secrets: Enable API key/token detection
+        enable_financial: Enable financial identifier detection
+        enable_government: Enable classification/government detection
+    
+    Returns:
+        List of detected spans
     """
-    orchestrator = DetectorOrchestrator(config)
+    orchestrator = DetectorOrchestrator(
+        config=config,
+        enable_secrets=enable_secrets,
+        enable_financial=enable_financial,
+        enable_government=enable_government,
+    )
     return orchestrator.detect(text)

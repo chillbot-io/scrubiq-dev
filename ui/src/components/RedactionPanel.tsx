@@ -66,7 +66,7 @@ export default function RedactionPanel({
 
   if (collapsed) {
     return (
-      <div className="w-12 border-l border-zinc-800 bg-zinc-900/30 flex flex-col items-center py-4">
+      <div className="w-12 min-w-[48px] border-l border-zinc-800 bg-zinc-900/30 flex flex-col items-center py-4">
         <Button
           variant="ghost"
           size="icon"
@@ -85,14 +85,14 @@ export default function RedactionPanel({
   }
 
   return (
-    <div className="w-72 border-l border-zinc-800 bg-zinc-900/30 flex flex-col" style={{ overflow: 'hidden', maxWidth: '288px' }}>
+    <div className="w-72 min-w-[288px] max-w-[288px] border-l border-zinc-800 bg-zinc-900/30 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="p-4 border-b border-zinc-800 flex items-center justify-between" style={{ flexShrink: 0 }}>
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-mono text-zinc-300 uppercase tracking-wider">
+      <div className="p-4 border-b border-zinc-800 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <h3 className="text-sm font-mono text-zinc-300 uppercase tracking-wider truncate">
             Redaction Index
           </h3>
-          <Badge variant="secondary" className="bg-zinc-800 text-zinc-300 font-mono">
+          <Badge variant="secondary" className="bg-zinc-800 text-zinc-300 font-mono shrink-0">
             {spanList.length}
           </Badge>
         </div>
@@ -100,15 +100,15 @@ export default function RedactionPanel({
           variant="ghost"
           size="icon"
           onClick={onToggle}
-          className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+          className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 shrink-0"
         >
           <ChevronRight className="w-4 h-4" />
         </Button>
       </div>
 
       {/* Redaction list */}
-      <ScrollArea className="flex-1" style={{ overflow: 'hidden' }}>
-        <div className="p-3 space-y-2" style={{ maxWidth: '100%', overflow: 'hidden' }}>
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="p-3 space-y-2">
           {spanList.length === 0 ? (
             <div className="text-center py-8">
               <Shield className="w-8 h-8 text-zinc-700 mx-auto mb-3" strokeWidth={1.5} />
@@ -118,31 +118,23 @@ export default function RedactionPanel({
             spanList.map((span, idx) => (
               <div
                 key={span.token || idx}
-                className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50"
-                style={{ overflow: 'hidden', maxWidth: '100%' }}
+                className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50 overflow-hidden"
               >
                 {/* Token and Type row */}
-                <div className="flex items-center gap-2 mb-2" style={{ maxWidth: '100%' }}>
-                  <code 
-                    className="text-sm font-mono text-emerald-400"
-                    style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                  >
+                <div className="flex items-center gap-2 mb-2 min-w-0">
+                  <code className="text-sm font-mono text-emerald-400 truncate flex-1 min-w-0">
                     {span.token || `[${span.entity_type}]`}
                   </code>
                   <Badge
                     variant="outline"
-                    className="text-xs font-mono border-zinc-600 text-zinc-400"
-                    style={{ flexShrink: 0 }}
+                    className="text-xs font-mono border-zinc-600 text-zinc-400 shrink-0"
                   >
                     {getTypeLabel(span.entity_type)}
                   </Badge>
                 </div>
 
                 {/* Original value */}
-                <div 
-                  className="text-sm text-zinc-400 mb-2 font-mono"
-                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}
-                >
+                <div className="text-sm text-zinc-400 mb-2 font-mono truncate">
                   {privacyMode ? (
                     <span className="text-zinc-600">██████████</span>
                   ) : (
@@ -152,13 +144,13 @@ export default function RedactionPanel({
 
                 {/* Confidence bar */}
                 <div className="flex items-center gap-2">
-                  <div className="h-1.5 bg-zinc-700 rounded-full overflow-hidden" style={{ flex: 1 }}>
+                  <div className="h-1.5 bg-zinc-700 rounded-full overflow-hidden flex-1">
                     <div
                       className={cn('h-full rounded-full transition-all', getConfidenceColor(span.confidence))}
                       style={{ width: `${span.confidence * 100}%` }}
                     />
                   </div>
-                  <span className="text-xs font-mono text-zinc-500 text-right" style={{ flexShrink: 0, width: '32px' }}>
+                  <span className="text-xs font-mono text-zinc-500 w-8 text-right shrink-0">
                     {(span.confidence * 100).toFixed(0)}%
                   </span>
                 </div>
@@ -169,14 +161,14 @@ export default function RedactionPanel({
       </ScrollArea>
 
       {/* Footer */}
-      <div className="p-4 border-t border-zinc-800 space-y-1">
+      <div className="p-4 border-t border-zinc-800 space-y-1 shrink-0">
         <div className="flex items-center gap-2 text-xs text-zinc-600">
-          <Lock className="w-3 h-3" />
-          <span>AES-256-GCM encrypted</span>
+          <Lock className="w-3 h-3 shrink-0" />
+          <span className="truncate">AES-256-GCM encrypted</span>
         </div>
         <div className="flex items-center gap-2 text-xs text-zinc-600">
-          <Shield className="w-3 h-3" />
-          <span>HIPAA Safe Harbor compliant</span>
+          <Shield className="w-3 h-3 shrink-0" />
+          <span className="truncate">HIPAA Safe Harbor compliant</span>
         </div>
       </div>
     </div>

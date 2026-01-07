@@ -387,6 +387,7 @@ export interface GreetingResponse {
 export async function getGreeting(): Promise<GreetingResponse> {
   return request('/greeting');
 }
+
 // File Upload
 export interface UploadResponse {
   job_id: string;
@@ -474,6 +475,7 @@ export async function listUploads(conversationId?: string): Promise<UploadStatus
   const query = conversationId ? `?conversation_id=${conversationId}` : '';
   return request(`/uploads${query}`);
 }
+
 // Settings
 export interface SettingsResponse {
   confidence_threshold: number;
@@ -593,4 +595,116 @@ export async function updateThresholds(
     method: 'PUT',
     body: JSON.stringify(thresholds),
   });
+}
+
+// =============================================================================
+// MEMORY & SEARCH (Claude-like recall)
+// =============================================================================
+
+export interface SearchResult {
+  content: string;
+  conversation_id: string;
+  conversation_title: string;
+  role: 'user' | 'assistant';
+  relevance: number;
+  created_at: string;
+}
+
+export interface Memory {
+  id: string;
+  conversation_id: string;
+  entity_token: string | null;
+  fact: string;
+  category: string;
+  confidence: number;
+  source_message_id: string | null;
+  created_at: string;
+}
+
+export interface MemoryStats {
+  total: number;
+  by_category: Record<string, number>;
+  top_entities: Record<string, number>;
+}
+
+/**
+ * Search across all conversations using full-text search.
+ * Returns messages matching the query, ranked by relevance.
+ */
+export async function searchConversations(
+  query: string,
+  limit: number = 10,
+  excludeCurrent: boolean = true
+): Promise<SearchResult[]> {
+  const params = new URLSearchParams({
+    q: query,
+    limit: limit.toString(),
+    exclude_current: excludeCurrent.toString(),
+  });
+  return request(`/search?${params}`);
+}
+
+/**
+ * Get stored memories (extracted facts from conversations).
+ */
+export async function getMemories(options?: {
+  entityToken?: string;
+  category?: string;
+  limit?: number;
+  minConfidence?: number;
+}): Promise<Memory[]> {
+  const params = new URLSearchParams();
+  if (options?.entityToken) params.set('entity_token', options.entityToken);
+  if (options?.category) params.set('category', options.category);
+  if (options?.limit) params.set('limit', options.limit.toString());
+  if (options?.minConfidence) params.set('min_confidence', options.minConfidence.toString());
+  
+  const query = params.toString();
+  return request(`/memories${query ? `?${query}` : ''}`);
+}
+
+/**
+ * Manually add a memory.
+ */
+export async function addMemory(
+  fact: string,
+  category: string = 'general',
+  entityToken?: string,
+  confidence: number = 0.9,
+  conversationId?: string
+): Promise<Memory> {
+  const params = conversationId ? `?conversation_id=${conversationId}` : '';
+  return request(`/memories${params}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      fact,
+      category,
+      entity_token: entityToken,
+      confidence,
+    }),
+  });
+}
+
+/**
+ * Delete a specific memory.
+ */
+export async function deleteMemory(memoryId: string): Promise<{ success: boolean }> {
+  return request(`/memories/${memoryId}`, { method: 'DELETE' });
+}
+
+/**
+ * Get memory statistics.
+ */
+export async function getMemoryStats(): Promise<MemoryStats> {
+  return request('/memories/stats');
+}
+
+/**
+ * Extract memories from a conversation.
+ * Uses LLM to analyze and extract structured facts.
+ */
+export async function extractMemories(
+  conversationId: string
+): Promise<{ conversation_id: string; memories_extracted: number }> {
+  return request(`/memories/extract/${conversationId}`, { method: 'POST' });
 }

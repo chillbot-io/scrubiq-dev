@@ -73,7 +73,148 @@ class AllowlistUpdateRequest(BaseModel):
     values: List[str]
 
 
+# =============================================================================
+# ENTITY TYPE CATEGORIZATION
+# =============================================================================
+
+def _categorize_entity_types() -> Dict[str, List[str]]:
+    """
+    Organize entity types into meaningful categories for the UI.
+    
+    Categories are ordered by typical importance/sensitivity.
+    """
+    
+    # Define category rules: (category_name, keywords_to_match)
+    # Order matters - first match wins
+    category_rules = [
+        # Secrets & Credentials - highest priority
+        ("secrets_cloud", [
+            "AWS_", "AZURE_", "GOOGLE_API", "GOOGLE_OAUTH", "FIREBASE",
+        ]),
+        ("secrets_code", [
+            "GITHUB_", "GITLAB_", "NPM_", "PYPI_", "NUGET_",
+        ]),
+        ("secrets_communication", [
+            "SLACK_", "DISCORD_", "TWILIO_", "SENDGRID_", "MAILCHIMP_",
+        ]),
+        ("secrets_payment", [
+            "STRIPE_", "SQUARE_", "SHOPIFY_",
+        ]),
+        ("secrets_infrastructure", [
+            "HEROKU_", "DATADOG_", "NEWRELIC_", "DATABASE_URL",
+        ]),
+        ("secrets_auth", [
+            "PRIVATE_KEY", "JWT", "BASIC_AUTH", "BEARER_TOKEN", 
+            "PASSWORD", "API_KEY", "SECRET",
+        ]),
+        
+        # Government & Classification
+        ("government_classification", [
+            "CLASSIFICATION_", "SCI_MARKING", "DISSEMINATION_",
+        ]),
+        ("government_contracts", [
+            "CAGE_CODE", "DUNS_", "UEI", "DOD_CONTRACT", "GSA_CONTRACT",
+        ]),
+        ("government_security", [
+            "CLEARANCE_", "ITAR_", "EAR_MARKING",
+        ]),
+        
+        # Financial
+        ("financial_payment", [
+            "CREDIT_CARD", "CREDITCARD", "CC", "ACCOUNT_NUMBER", "ACCOUNT", 
+            "BANK_ACCOUNT", "IBAN", "ABA_ROUTING", "ROUTING", "BIC", "SWIFT",
+        ]),
+        ("financial_securities", [
+            "CUSIP", "ISIN", "SEDOL", "FIGI", "LEI",
+        ]),
+        ("cryptocurrency", [
+            "BITCOIN", "ETHEREUM", "CRYPTO_", "SOLANA_", "CARDANO_",
+            "LITECOIN_", "DOGECOIN_", "XRP_",
+        ]),
+        
+        # Personal Identifiers
+        ("names", [
+            "NAME", "PERSON", "PER", "PATIENT", "DOCTOR", "PHYSICIAN", 
+            "NURSE", "STAFF", "FIRSTNAME", "LASTNAME", "MIDDLENAME",
+            "PREFIX", "SUFFIX", "FULLNAME", "HCW",
+        ]),
+        ("dates", [
+            "DATE", "TIME", "BIRTHDAY", "DOB", "BIRTH",
+        ]),
+        ("locations", [
+            "ADDRESS", "ZIP", "CITY", "STATE", "COUNTRY", "COUNTY",
+            "GPS", "LATITUDE", "LONGITUDE", "COORDINATE", "GPE", "LOC",
+            "STREET", "POSTCODE", "LOCATION", "ROOM",
+        ]),
+        
+        # Government IDs
+        ("identifiers_government", [
+            "SSN", "SOCIAL_SECURITY", "UKNI", "DRIVER", "LICENSE",
+            "STATE_ID", "PASSPORT", "MILITARY_ID", "EDIPI", "DOD_ID",
+        ]),
+        
+        # Medical IDs
+        ("identifiers_medical", [
+            "MRN", "MEDICAL_RECORD", "NPI", "DEA", "MEDICAL_LICENSE",
+            "ENCOUNTER_ID", "ACCESSION_ID", "HEALTH_PLAN", "MEMBERID",
+            "MEMBER_ID", "MEDICARE_ID", "PHARMACY_ID",
+        ]),
+        
+        # Vehicle IDs
+        ("identifiers_vehicle", [
+            "VIN", "VEHICLE", "LICENSE_PLATE", "PLATE_NUMBER",
+        ]),
+        
+        # Contact
+        ("contact", [
+            "PHONE", "TEL", "MOBILE", "CELL", "EMAIL", "FAX", "PAGER", "URL", "USERNAME",
+        ]),
+        
+        # Network/Device
+        ("network", [
+            "IP_ADDRESS", "IP", "IPV4", "IPV6", "MAC_ADDRESS", "MAC",
+            "DEVICE_ID", "IMEI", "DEVICE", "BIOID", "USERAGENT", "USER_AGENT",
+            "BIOMETRIC", "FINGERPRINT", "RETINAL", "IRIS", "VOICEPRINT", "DNA",
+            "IMAGE_ID", "PHOTO_ID", "DICOM_UID",
+        ]),
+        
+        # Medical
+        ("medical", [
+            "DRUG", "LAB_TEST", "DIAGNOSIS", "PROCEDURE", "PAYER",
+            "RX_NUMBER", "PRESCRIPTION", "SCRIPT",
+        ]),
+        
+        # Organization
+        ("organization", [
+            "FACILITY", "HOSPITAL", "ORG", "ORGANIZATION", "VENDOR",
+            "COMPANY", "PROFESSION", "OCCUPATION", "JOB",
+        ]),
+    ]
+    
+    categories: Dict[str, List[str]] = {name: [] for name, _ in category_rules}
+    categories["other"] = []  # Catch-all
+    
+    categorized = set()
+    
+    for entity_type in KNOWN_ENTITY_TYPES:
+        matched = False
+        for category_name, keywords in category_rules:
+            if any(kw in entity_type.upper() for kw in keywords):
+                categories[category_name].append(entity_type)
+                categorized.add(entity_type)
+                matched = True
+                break
+        
+        if not matched:
+            categories["other"].append(entity_type)
+    
+    # Remove empty categories and sort values
+    return {k: sorted(v) for k, v in categories.items() if v}
+
+
+# =============================================================================
 # ROUTES
+# =============================================================================
 
 @router.get("", response_model=SettingsResponse)
 async def get_settings(cr=Depends(get_chief_resident)) -> SettingsResponse:
@@ -184,30 +325,36 @@ async def get_entity_types() -> EntityTypesResponse:
     
     Returns all known entity types organized by category.
     Use these values for entity_types and exclude_types settings.
-    """
-    # Organize by category
-    categories = {
-        "names": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["NAME", "PERSON", "PATIENT", "DOCTOR", "NURSE", "STAFF"])],
-        "dates": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["DATE", "DOB", "BIRTH", "TIME"])],
-        "locations": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["ADDRESS", "ZIP", "CITY", "STATE", "COUNTRY", "GPS", "COORDINATE", "LOCATION", "ROOM"])],
-        "identifiers": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["SSN", "MRN", "NPI", "DEA", "LICENSE", "PASSPORT", "ID", "VIN", "ACCOUNT", "MEDICARE"])],
-        "contact": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["PHONE", "EMAIL", "FAX", "PAGER", "URL"])],
-        "network": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["IP", "MAC", "DEVICE", "BIO"])],
-        "financial": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["CREDIT", "BANK", "IBAN", "ROUTING", "SWIFT", "BITCOIN"])],
-        "medical": [t for t in KNOWN_ENTITY_TYPES if any(x in t for x in ["DRUG", "LAB", "DIAGNOSIS", "PROCEDURE", "RX", "PRESCRIPTION"])],
-    }
     
-    # Remove duplicates from categories
-    seen = set()
-    for cat in categories.values():
-        for t in list(cat):
-            if t in seen:
-                cat.remove(t)
-            seen.add(t)
+    Categories:
+    - secrets_cloud: AWS, Azure, Google Cloud credentials
+    - secrets_code: GitHub, GitLab, NPM, PyPI tokens
+    - secrets_communication: Slack, Discord, Twilio tokens
+    - secrets_payment: Stripe, Square, Shopify keys
+    - secrets_infrastructure: Heroku, Datadog, database URLs
+    - secrets_auth: Private keys, JWTs, passwords
+    - government_classification: Security classification markings
+    - government_contracts: CAGE, DUNS, DoD/GSA contracts
+    - government_security: Clearances, ITAR, EAR
+    - financial_payment: Credit cards, bank accounts, IBAN
+    - financial_securities: CUSIP, ISIN, SEDOL, FIGI
+    - cryptocurrency: Bitcoin, Ethereum, seed phrases
+    - names: Person names, patient names, provider names
+    - dates: Dates, DOB, timestamps
+    - locations: Addresses, coordinates, ZIP codes
+    - identifiers_government: SSN, driver license, passport
+    - identifiers_medical: MRN, NPI, DEA
+    - identifiers_vehicle: VIN, license plates
+    - contact: Phone, email, fax, URL
+    - network: IP, MAC, device IDs, biometrics
+    - medical: Drugs, diagnoses, procedures
+    - organization: Facilities, companies, job titles
+    """
+    categories = _categorize_entity_types()
     
     return EntityTypesResponse(
         types=sorted(KNOWN_ENTITY_TYPES),
-        categories={k: sorted(v) for k, v in categories.items() if v},
+        categories=categories,
     )
 
 

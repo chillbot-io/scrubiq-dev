@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Plus, MessageSquare, Settings, ChevronLeft, ChevronRight, Trash2, HelpCircle, Search, X } from 'lucide-react';
+import { Plus, MessageSquare, Settings, ChevronLeft, ChevronRight, Trash2, HelpCircle, Search, X, Brain, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { getConversations, deleteConversation, Conversation } from '@/api';
+import { getConversations, deleteConversation, searchConversations, Conversation, SearchResult } from '@/api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { cn } from '@/lib/utils';
 
@@ -33,6 +33,9 @@ export default function Sidebar({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchMode, setSearchMode] = useState<'title' | 'content'>('content');
   
   // Delete confirmation state
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null);
@@ -59,14 +62,58 @@ export default function Sidebar({
     }
   }, [currentConversationId, loadConversations]);
 
-  // Filter conversations by search
+  // Debounced full-text search
+  useEffect(() => {
+    if (!searchQuery.trim() || searchMode === 'title') {
+      setSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const results = await searchConversations(searchQuery, 20, false);
+        setSearchResults(results);
+      } catch (err) {
+        console.error('Search failed:', err);
+        setSearchResults([]);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 300); // 300ms debounce
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, searchMode]);
+
+  // Filter conversations by title (local, instant)
   const filteredConversations = useMemo(() => {
-    if (!searchQuery.trim()) return conversations;
+    if (!searchQuery.trim() || searchMode === 'content') return conversations;
     const query = searchQuery.toLowerCase();
     return conversations.filter(conv => 
       conv.title.toLowerCase().includes(query)
     );
-  }, [conversations, searchQuery]);
+  }, [conversations, searchQuery, searchMode]);
+
+  // Group search results by conversation
+  const groupedSearchResults = useMemo(() => {
+    const groups = new Map<string, { title: string; results: SearchResult[] }>();
+    
+    for (const result of searchResults) {
+      if (!groups.has(result.conversation_id)) {
+        groups.set(result.conversation_id, {
+          title: result.conversation_title,
+          results: [],
+        });
+      }
+      groups.get(result.conversation_id)!.results.push(result);
+    }
+    
+    return Array.from(groups.entries()).map(([id, data]) => ({
+      conversation_id: id,
+      ...data,
+    }));
+  }, [searchResults]);
 
   function handleDeleteClick(e: React.MouseEvent, conv: Conversation) {
     e.stopPropagation();
@@ -121,10 +168,11 @@ export default function Sidebar({
   }
 
   const groups = groupByDate(filteredConversations);
+  const showingSearchResults = searchQuery.trim() && searchMode === 'content' && (isSearching || searchResults.length > 0);
 
   if (collapsed) {
     return (
-      <div className="w-12 border-r border-zinc-800 bg-zinc-900/30 flex flex-col items-center py-4">
+      <div className="w-12 min-w-[48px] border-r border-zinc-800 bg-zinc-900/30 flex flex-col items-center py-4">
         <Button
           variant="ghost"
           size="icon"
@@ -147,8 +195,8 @@ export default function Sidebar({
 
   return (
     <>
-      <div className="w-64 border-r border-zinc-800 bg-zinc-900/30 flex flex-col" style={{ overflow: 'hidden', maxWidth: '256px' }}>
-        <div className="p-3 flex items-center justify-between" style={{ flexShrink: 0 }}>
+      <div className="w-64 min-w-[256px] max-w-[256px] border-r border-zinc-800 bg-zinc-900/30 flex flex-col overflow-hidden">
+        <div className="p-3 flex items-center justify-between shrink-0">
           <Button
             variant="ghost"
             size="sm"
@@ -183,7 +231,7 @@ export default function Sidebar({
 
         {/* Search input */}
         {showSearch && (
-          <div className="px-3 pb-3">
+          <div className="px-3 pb-3 space-y-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <Input
@@ -202,20 +250,106 @@ export default function Sidebar({
                 </button>
               )}
             </div>
+            {/* Search mode toggle */}
+            <div className="flex gap-1">
+              <button
+                onClick={() => setSearchMode('content')}
+                className={cn(
+                  "flex-1 px-2 py-1 rounded text-xs font-mono transition-colors",
+                  searchMode === 'content'
+                    ? "bg-emerald-600/20 text-emerald-400 border border-emerald-600/30"
+                    : "bg-zinc-800 text-zinc-500 hover:text-zinc-300 border border-transparent"
+                )}
+              >
+                <Brain className="w-3 h-3 inline mr-1" />
+                Content
+              </button>
+              <button
+                onClick={() => setSearchMode('title')}
+                className={cn(
+                  "flex-1 px-2 py-1 rounded text-xs font-mono transition-colors",
+                  searchMode === 'title'
+                    ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
+                    : "bg-zinc-800 text-zinc-500 hover:text-zinc-300 border border-transparent"
+                )}
+              >
+                Title
+              </button>
+            </div>
           </div>
         )}
 
         <Separator className="bg-zinc-800" />
 
-        <ScrollArea className="flex-1 px-2" style={{ overflow: 'hidden' }}>
-          <div className="py-2" style={{ maxWidth: '100%', overflow: 'hidden' }}>
-            {filteredConversations.length === 0 && searchQuery && (
+        <ScrollArea className="flex-1 min-h-0">
+          <div className="py-2 px-2">
+            
+            {/* Full-text search results */}
+            {showingSearchResults && (
+              <div className="mb-4">
+                <div className="flex items-center gap-2 px-2 mb-2">
+                  <p className="text-xs font-mono text-emerald-500 uppercase tracking-wider">
+                    Search Results
+                  </p>
+                  {isSearching && <Loader2 className="w-3 h-3 animate-spin text-emerald-500" />}
+                </div>
+                
+                {!isSearching && searchResults.length === 0 && (
+                  <div className="text-center py-4">
+                    <p className="text-sm text-zinc-500">No matches found</p>
+                    <p className="text-xs text-zinc-600 mt-1">Try different keywords</p>
+                  </div>
+                )}
+                
+                {groupedSearchResults.map((group) => (
+                  <div key={group.conversation_id} className="mb-3">
+                    <div
+                      onClick={() => onSelectConversation(group.conversation_id)}
+                      className={cn(
+                        'px-2 py-2 rounded-md cursor-pointer transition-colors',
+                        currentConversationId === group.conversation_id
+                          ? 'bg-zinc-800 text-white'
+                          : 'text-zinc-300 hover:bg-zinc-800/50 hover:text-white'
+                      )}
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <MessageSquare className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                        <span className="text-sm font-medium truncate">{group.title}</span>
+                      </div>
+                      {/* Preview of matching content */}
+                      {group.results.slice(0, 2).map((result, idx) => (
+                        <div key={idx} className="ml-6 mt-1">
+                          <p className="text-xs text-zinc-500 truncate">
+                            <span className={result.role === 'user' ? 'text-blue-400' : 'text-emerald-400'}>
+                              {result.role === 'user' ? 'You: ' : 'AI: '}
+                            </span>
+                            {result.content.slice(0, 80)}
+                            {result.content.length > 80 && '...'}
+                          </p>
+                        </div>
+                      ))}
+                      {group.results.length > 2 && (
+                        <p className="ml-6 mt-1 text-xs text-zinc-600">
+                          +{group.results.length - 2} more matches
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                
+                <Separator className="bg-zinc-800 my-3" />
+              </div>
+            )}
+            
+            {/* Regular conversation list */}
+            {filteredConversations.length === 0 && searchQuery && searchMode === 'title' && (
               <div className="text-center py-8">
                 <p className="text-sm text-zinc-500">No conversations found</p>
               </div>
             )}
-            {groups.map((group) => (
-              <div key={group.label} className="mb-4" style={{ maxWidth: '100%', overflow: 'hidden' }}>
+            
+            {(!showingSearchResults || searchMode === 'title') && groups.map((group) => (
+              <div key={group.label} className="mb-4">
                 <p className="text-xs font-mono text-zinc-500 uppercase tracking-wider px-2 mb-2">
                   {group.label}
                 </p>
@@ -231,21 +365,22 @@ export default function Sidebar({
                         ? 'bg-zinc-800 text-white'
                         : 'text-zinc-300 hover:bg-zinc-800/50 hover:text-white'
                     )}
-                    style={{ maxWidth: '100%' }}
                   >
-                    <div className="flex items-center gap-2" style={{ maxWidth: '100%' }}>
-                      <MessageSquare className="w-4 h-4 text-zinc-500" style={{ flexShrink: 0 }} />
-                      <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="text-sm">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <MessageSquare className="w-4 h-4 text-zinc-500 shrink-0" />
+                      <span className="text-sm truncate flex-1 min-w-0">
                         {conv.title}
-                      </div>
-                      <button
-                        onClick={(e) => handleDeleteClick(e, conv)}
-                        className="w-6 h-6 flex items-center justify-center rounded bg-red-600 hover:bg-red-500 text-white"
-                        style={{ flexShrink: 0 }}
-                        title="Delete conversation"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </span>
+                      {/* Show delete on hover or when selected */}
+                      {(hoveredId === conv.id || currentConversationId === conv.id) && (
+                        <button
+                          onClick={(e) => handleDeleteClick(e, conv)}
+                          className="w-6 h-6 flex items-center justify-center rounded bg-red-600 hover:bg-red-500 text-white shrink-0 opacity-80 hover:opacity-100"
+                          title="Delete conversation"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

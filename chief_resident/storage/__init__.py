@@ -5,6 +5,7 @@ from .tokens import TokenStore
 from .audit import AuditLog
 from .conversations import ConversationStore, Conversation, Message
 from .images import ImageStore, ImageFileType, ImageFileInfo
+from .memory import MemoryStore, Memory, SearchResult, MemoryExtractor
 
 __all__ = [
     "Database", 
@@ -16,4 +17,9 @@ __all__ = [
     "ImageStore",
     "ImageFileType",
     "ImageFileInfo",
+    # Memory system
+    "MemoryStore",
+    "Memory",
+    "SearchResult",
+    "MemoryExtractor",
 ]

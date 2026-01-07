@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privplay - The Clinic's Vault</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+/* =============================================================================
+   PRIVPLAY - "The Clinic's Vault" v2
+   Analog Security + Clinical — Authoritative Typography, Confident Borders
+   ============================================================================= */
+
+:root {
+    /* Warm Clinical Palette */
+    --bg-page: #F7F6F3;
+    --bg-surface: #FFFFFF;
+    --bg-input: #FAFAF8;
+    
+    --border-light: #E5E2DC;
+    --border-medium: #D1CEC6;
+    --border-heavy: #1A1A1A;
+    
+    --text-primary: #1A1A1A;
+    --text-secondary: #4A4A4A;
+    --text-tertiary: #7A7A7A;
+    
+    /* Brass - The Security Accent */
+    --brass: #B8956C;
+    --brass-dark: #96794F;
+    --brass-light: #D4B896;
+    --brass-pale: rgba(184, 149, 108, 0.12);
+    
+    /* Clinical Green */
+    --green: #3D7A5A;
+    --green-light: #E8F0EC;
+    
+    /* Status */
+    --alert: #C75D4A;
+    
+    /* Redaction */
+    --redact-bar: #1A1A1A;
+    --redact-highlight: rgba(184, 149, 108, 0.25);
+    
+    /* Sizing */
+    --sidebar-width: 280px;
+    --panel-width: 300px;
+    
+    /* Typography - Authoritative */
+    --font-sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+    --font-brand: 'Nunito', 'Segoe UI', sans-serif;
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: var(--font-sans);
+    background: var(--bg-page);
+    color: var(--text-primary);
+    line-height: 1.5;
+    font-size: 14px;
+    overflow: hidden;
+    height: 100vh;
+}
+
+.hidden { display: none !important; }
+
+/* =============================================================================
+   THE VAULT DOOR - Login Screen
+   ============================================================================= */
+
+.vault-screen {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(180deg, #F7F6F3 0%, #EDEBE6 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.vault-container {
+    text-align: center;
+    width: 100%;
+    max-width: 420px;
+    padding: 40px;
+}
+
+/* The Lock Icon */
+.vault-lock {
+    width: 88px;
+    height: 88px;
+    margin: 0 auto 28px;
+    position: relative;
+}
+
+.vault-lock-body {
+    width: 60px;
+    height: 48px;
+    background: linear-gradient(180deg, var(--brass) 0%, var(--brass-dark) 100%);
+    border-radius: 8px;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 
+        inset 0 2px 0 rgba(255,255,255,0.25),
+        inset 0 -3px 0 rgba(0,0,0,0.15),
+        0 4px 12px rgba(0,0,0,0.2);
+}
+
+.vault-lock-shackle {
+    width: 34px;
+    height: 30px;
+    border: 6px solid var(--brass);
+    border-bottom: none;
+    border-radius: 17px 17px 0 0;
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.2);
+}
+
+.vault-lock-keyhole {
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 8px 0 8px 12px;
+    border-color: transparent transparent transparent #1A1A1A;
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-40%);
+}
+
+.vault-lock-keyhole::after {
+    display: none;
+}
+
+.vault-title {
+    font-family: var(--font-brand);
+    font-size: 38px;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+}
+
+.vault-subtitle {
+    font-family: var(--font-brand);
+    color: var(--text-secondary);
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 36px;
+    letter-spacing: 0.3px;
+}
+
+/* Login Card - Confident border */
+.vault-card {
+    background: var(--bg-surface);
+    border: 2px solid var(--border-heavy);
+    border-radius: 12px;
+    padding: 32px;
+    box-shadow: var(--shadow-md);
+}
+
+.form-group {
+    margin-bottom: 24px;
+    text-align: left;
+}
+
+.form-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 10px;
+}
+
+.form-select {
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-medium);
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath fill='%234A4A4A' d='M7 10L2 5h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    transition: border-color 0.15s;
+}
+
+.form-select:focus {
+    outline: none;
+    border-color: var(--brass);
+}
+
+.pin-input {
+    width: 100%;
+    padding: 18px 16px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-medium);
+    border-radius: 8px;
+    font-size: 32px;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    letter-spacing: 14px;
+    text-align: center;
+    color: var(--text-primary);
+    transition: border-color 0.15s;
+}
+
+.pin-input:focus {
+    outline: none;
+    border-color: var(--brass);
+}
+
+.pin-input::placeholder {
+    color: var(--text-tertiary);
+    letter-spacing: 10px;
+    font-size: 28px;
+}
+
+.pin-hint {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    margin-top: 10px;
+    text-align: center;
+}
+
+/* Unlock Button - Physical */
+.unlock-btn {
+    width: 100%;
+    padding: 16px 24px;
+    background: linear-gradient(180deg, var(--brass) 0%, var(--brass-dark) 100%);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    box-shadow: 
+        inset 0 2px 0 rgba(255,255,255,0.2),
+        0 2px 4px rgba(0,0,0,0.15);
+    transition: transform 0.1s, box-shadow 0.1s;
+    margin-bottom: 16px;
+}
+
+.unlock-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 
+        inset 0 2px 0 rgba(255,255,255,0.2),
+        0 4px 12px rgba(0,0,0,0.2);
+}
+
+.unlock-btn:active {
+    transform: translateY(1px);
+    box-shadow: 
+        inset 0 2px 0 rgba(255,255,255,0.1),
+        0 1px 2px rgba(0,0,0,0.1);
+}
+
+.secondary-btn {
+    width: 100%;
+    padding: 14px 24px;
+    background: transparent;
+    border: 2px solid var(--border-medium);
+    border-radius: 8px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.secondary-btn:hover {
+    border-color: var(--brass);
+    color: var(--brass-dark);
+}
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 24px 0;
+    color: var(--text-tertiary);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 2px;
+    background: var(--border-light);
+}
+
+/* =============================================================================
+   MAIN APPLICATION
+   ============================================================================= */
+
+.app {
+    display: flex;
+    height: 100vh;
+}
+
+/* Sidebar */
+.sidebar {
+    width: var(--sidebar-width);
+    background: var(--bg-surface);
+    border-right: 2px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: width 0.2s ease, min-width 0.2s ease;
+}
+
+.sidebar.collapsed {
+    width: 0;
+    min-width: 0;
+    border-right: none;
+    overflow: hidden;
+}
+
+.sidebar.collapsed .sidebar-content {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.sidebar-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    transition: opacity 0.15s;
+}
+
+/* Panel Toggle Buttons */
+.panel-toggle {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 48px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-light);
+    border-radius: 0 8px 8px 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-tertiary);
+    transition: color 0.15s, border-color 0.15s;
+    z-index: 10;
+}
+
+.panel-toggle:hover {
+    color: var(--text-primary);
+    border-color: var(--border-medium);
+}
+
+.panel-toggle svg {
+    transition: transform 0.2s;
+}
+
+.sidebar .panel-toggle {
+    right: -24px;
+    border-left: none;
+}
+
+.sidebar.collapsed .panel-toggle {
+    right: -26px;
+}
+
+.sidebar.collapsed .panel-toggle svg {
+    transform: rotate(180deg);
+}
+
+.sidebar-header {
+    padding: 20px;
+    border-bottom: 2px solid var(--border-light);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.brand-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(180deg, var(--brass) 0%, var(--brass-dark) 100%);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}
+
+.brand-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: white;
+}
+
+.brand-name {
+    font-family: var(--font-brand);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.3px;
+}
+
+.new-chat-btn {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-medium);
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.15s;
+}
+
+.new-chat-btn:hover {
+    border-color: var(--green);
+}
+
+.new-chat-btn .icon {
+    color: var(--green);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.conversation-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+.conversation-item {
+    padding: 14px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 4px;
+    transition: background 0.15s;
+    border: 2px solid transparent;
+}
+
+.conversation-item:hover {
+    background: var(--bg-input);
+}
+
+.conversation-item.active {
+    background: var(--green-light);
+    border-color: var(--green);
+}
+
+.conversation-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.conversation-meta {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    margin-top: 4px;
+}
+
+.sidebar-footer {
+    padding: 16px 20px;
+    border-top: 2px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 36px;
+    height: 36px;
+    background: var(--green-light);
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--green);
+}
+
+.user-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.lock-btn {
+    width: 40px;
+    height: 40px;
+    background: transparent;
+    border: 2px solid var(--border-medium);
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    transition: all 0.15s;
+}
+
+.lock-btn:hover {
+    border-color: var(--brass);
+    color: var(--brass);
+    background: var(--brass-pale);
+}
+
+/* Chat Area */
+.chat-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-page);
+    min-width: 0;
+}
+
+.chat-header {
+    padding: 16px 24px;
+    background: var(--bg-surface);
+    border-bottom: 2px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.chat-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.header-controls {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+/* Privacy Toggle - Chunky */
+.privacy-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.toggle-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.toggle-switch {
+    position: relative;
+    width: 60px;
+    height: 32px;
+    background: var(--bg-input);
+    border: 2px solid var(--border-medium);
+    border-radius: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.toggle-switch.active {
+    background: var(--brass-pale);
+    border-color: var(--brass);
+}
+
+.toggle-knob {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 20px;
+    height: 20px;
+    background: var(--border-medium);
+    border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+}
+
+.toggle-switch.active .toggle-knob {
+    transform: translateX(28px);
+    background: var(--brass);
+}
+
+/* Status Badge */
+.status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--green-light);
+    border: 2px solid var(--green);
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--green);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+}
+
+/* Messages */
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 32px 48px;
+}
+
+.message {
+    max-width: 700px;
+    margin-bottom: 28px;
+}
+
+.message.user {
+    margin-left: auto;
+}
+
+.message-content {
+    padding: 18px 22px;
+    font-size: 15px;
+    line-height: 1.7;
+    font-weight: 400;
+}
+
+.message.user .message-content {
+    background: var(--bg-surface);
+    border: 2px solid var(--border-light);
+    border-radius: 12px 12px 4px 12px;
+}
+
+.message.assistant .message-content {
+    background: transparent;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.message-meta {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    margin-top: 10px;
+    font-family: var(--font-mono);
+}
+
+.message.user .message-meta {
+    text-align: right;
+}
+
+/* Redacted Text */
+.redacted {
+    display: inline;
+    background: var(--redact-bar);
+    color: var(--redact-bar);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    user-select: none;
+}
+
+/* Research mode - show the text */
+.chat-area.research-mode .redacted {
+    background: var(--redact-highlight);
+    color: var(--text-primary);
+    border-bottom: 3px solid var(--brass);
+}
+
+/* Input Area */
+.chat-input-area {
+    padding: 20px 48px 32px;
+    background: var(--bg-page);
+}
+
+.input-wrapper {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-medium);
+    border-radius: 12px;
+    padding: 14px 18px;
+    transition: border-color 0.15s;
+}
+
+.input-wrapper:focus-within {
+    border-color: var(--green);
+}
+
+.chat-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 15px;
+    font-family: var(--font-sans);
+    font-weight: 400;
+    color: var(--text-primary);
+    resize: none;
+    min-height: 24px;
+    max-height: 160px;
+    line-height: 1.5;
+}
+
+.chat-input:focus {
+    outline: none;
+}
+
+.chat-input::placeholder {
+    color: var(--text-tertiary);
+}
+
+.send-btn {
+    width: 44px;
+    height: 44px;
+    background: var(--green);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+
+.send-btn:hover {
+    background: #346B4D;
+}
+
+.send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.input-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+}
+
+.input-footer .sep {
+    color: var(--border-medium);
+}
+
+.input-footer .provider {
+    color: var(--text-secondary);
+}
+
+/* Redaction Panel */
+.redaction-panel {
+    width: var(--panel-width);
+    background: var(--bg-surface);
+    border-left: 2px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: width 0.2s ease, min-width 0.2s ease;
+}
+
+.redaction-panel.collapsed {
+    width: 0;
+    min-width: 0;
+    border-left: none;
+    overflow: hidden;
+}
+
+.redaction-panel.collapsed .panel-content {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.panel-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    transition: opacity 0.15s;
+}
+
+.redaction-panel .panel-toggle {
+    left: -24px;
+    right: auto;
+    border-radius: 8px 0 0 8px;
+    border-right: none;
+}
+
+.redaction-panel.collapsed .panel-toggle {
+    left: -26px;
+}
+
+.redaction-panel .panel-toggle svg {
+    transform: rotate(180deg);
+}
+
+.redaction-panel.collapsed .panel-toggle svg {
+    transform: rotate(0deg);
+}
+
+.panel-header {
+    padding: 20px;
+    border-bottom: 2px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.panel-count {
+    background: var(--brass);
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 12px;
+}
+
+.redaction-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.redaction-item {
+    background: var(--bg-input);
+    border: 2px solid var(--border-light);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.redaction-type {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--brass-dark);
+    margin-bottom: 8px;
+}
+
+.redaction-original {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+    word-break: break-all;
+}
+
+.redaction-token {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.redaction-arrow {
+    color: var(--brass);
+    font-weight: 700;
+}
+
+.confidence-bar {
+    height: 4px;
+    background: var(--border-light);
+    border-radius: 2px;
+    margin-top: 12px;
+    overflow: hidden;
+}
+
+.confidence-fill {
+    height: 100%;
+    background: var(--green);
+    border-radius: 2px;
+}
+
+/* Demo Controls */
+.demo-controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 100;
+    background: var(--bg-surface);
+    padding: 8px;
+    border: 2px solid var(--border-medium);
+    border-radius: 10px;
+    box-shadow: var(--shadow-md);
+}
+
+.demo-btn {
+    padding: 10px 18px;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.demo-btn:hover {
+    background: var(--bg-input);
+}
+
+.demo-btn.active {
+    background: var(--brass);
+    color: white;
+    border-color: var(--brass);
+}
+    </style>
+</head>
+<body>
+    <!-- Vault Screen (Login) -->
+    <div class="vault-screen" id="vault-screen">
+        <div class="vault-container">
+            <div class="vault-lock">
+                <div class="vault-lock-shackle"></div>
+                <div class="vault-lock-body">
+                    <div class="vault-lock-keyhole"></div>
+                </div>
+            </div>
+            
+            <h1 class="vault-title">Privplay</h1>
+            <p class="vault-subtitle">Healthcare AI, secured.</p>
+            
+            <div class="vault-card">
+                <div class="form-group">
+                    <label class="form-label">User</label>
+                    <select class="form-select">
+                        <option>Dr. Sarah Chen</option>
+                        <option>Dr. Michael Torres</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">PIN</label>
+                    <input type="password" class="pin-input" placeholder="• • • • • •" maxlength="10">
+                    <p class="pin-hint">6–10 digits</p>
+                </div>
+                
+                <button class="unlock-btn" onclick="showApp()">Unlock</button>
+                
+                <div class="divider">or</div>
+                
+                <button class="secondary-btn">Create New User</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div class="app hidden" id="app">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <button class="panel-toggle" onclick="toggleSidebar()" title="Toggle sidebar">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <path d="M8 1L3 6L8 11"/>
+                </svg>
+            </button>
+            <div class="sidebar-content">
+                <div class="sidebar-header">
+                    <div class="brand">
+                        <div class="brand-icon">
+                            <svg viewBox="0 0 24 24">
+                                <path fill="white" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10z"/>
+                                <path fill="white" d="M10 14l5 3-5 3z"/>
+                            </svg>
+                        </div>
+                        <span class="brand-name">Privplay</span>
+                    </div>
+                    <button class="new-chat-btn">
+                        <span class="icon">+</span>
+                        New Chat
+                    </button>
+                </div>
+                
+                <div class="conversation-list">
+                    <div class="conversation-item active">
+                        <div class="conversation-title">Patient intake discussion</div>
+                        <div class="conversation-meta">3 redactions · 5 min ago</div>
+                    </div>
+                    <div class="conversation-item">
+                        <div class="conversation-title">Lab results interpretation</div>
+                        <div class="conversation-meta">8 redactions · Yesterday</div>
+                    </div>
+                    <div class="conversation-item">
+                        <div class="conversation-title">Treatment protocol query</div>
+                        <div class="conversation-meta">0 redactions · Dec 14</div>
+                    </div>
+                </div>
+                
+                <div class="sidebar-footer">
+                    <div class="user-info">
+                        <div class="user-avatar">SC</div>
+                        <span class="user-name">Dr. Chen</span>
+                    </div>
+                    <button class="lock-btn" title="Lock session">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <rect x="3" y="11" width="18" height="11" rx="2"/>
+                            <path d="M7 11V7a5 5 0 0110 0v4"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Chat Area -->
+        <main class="chat-area" id="chat-area">
+            <header class="chat-header">
+                <h2 class="chat-title">Patient intake discussion</h2>
+                
+                <div class="header-controls">
+                    <div class="privacy-toggle">
+                        <span class="toggle-label">Privacy</span>
+                        <div class="toggle-switch active" id="privacy-toggle" onclick="togglePrivacy()">
+                            <div class="toggle-knob"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="status-badge">
+                        <span class="status-dot"></span>
+                        Protected
+                    </div>
+                </div>
+            </header>
+            
+            <div class="chat-messages" id="chat-messages">
+                <div class="message user">
+                    <div class="message-content">
+                        Can you help me draft a referral letter for <span class="redacted" data-original="Margaret Thompson">██████████████</span>? 
+                        She's a 67-year-old female with Type 2 diabetes, presenting with progressive 
+                        peripheral neuropathy. Her last HbA1c was 8.2%. DOB is <span class="redacted" data-original="03/15/1957">██████████</span> 
+                        and SSN is <span class="redacted" data-original="548-92-1847">███████████</span>.
+                    </div>
+                    <div class="message-meta">2:34 PM · 3 entities redacted</div>
+                </div>
+                
+                <div class="message assistant">
+                    <div class="message-content">
+                        I'll help you draft a referral letter for your patient with diabetes-related peripheral neuropathy. Here's a professional referral:
+
+                        <br><br><strong>RE: Referral for Neurology Consultation</strong>
+                        
+                        <br><br>Dear Colleague,
+                        
+                        <br><br>I am referring this 67-year-old female patient with a 
+                        history of Type 2 Diabetes Mellitus (most recent HbA1c: 8.2%) who presents with 
+                        progressive peripheral neuropathy symptoms.
+                        
+                        <br><br>The patient reports tingling and numbness in bilateral lower extremities, 
+                        progressing over the past 6 months. Current diabetes management includes...
+                        
+                        <br><br><em>Would you like me to continue with the clinical details and recommendations?</em>
+                    </div>
+                    <div class="message-meta">2:34 PM · Ollama (llama3.2)</div>
+                </div>
+            </div>
+            
+            <div class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea class="chat-input" placeholder="Type a message..." rows="1"></textarea>
+                    <button class="send-btn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="input-footer">
+                    <span class="provider">Ollama</span>
+                    <span class="sep">·</span>
+                    <span>PHI redacted locally</span>
+                    <span class="sep">·</span>
+                    <span>HIPAA compliant</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- Redaction Panel -->
+        <aside class="redaction-panel" id="redaction-panel">
+            <button class="panel-toggle" onclick="toggleRedactionPanel()" title="Toggle redaction panel">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <path d="M8 1L3 6L8 11"/>
+                </svg>
+            </button>
+            <div class="panel-content">
+                <header class="panel-header">
+                    <h3 class="panel-title">Redactions</h3>
+                    <span class="panel-count">3</span>
+                </header>
+                
+                <div class="redaction-list">
+                    <div class="redaction-item">
+                        <div class="redaction-type">Patient Name</div>
+                        <div class="redaction-original">Margaret Thompson</div>
+                        <div class="redaction-token"><span class="redaction-arrow">→</span> [NAME_1]</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: 98%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="redaction-item">
+                        <div class="redaction-type">Date of Birth</div>
+                        <div class="redaction-original">03/15/1957</div>
+                        <div class="redaction-token"><span class="redaction-arrow">→</span> [DOB_1]</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: 95%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="redaction-item">
+                        <div class="redaction-type">Social Security Number</div>
+                        <div class="redaction-original">548-92-1847</div>
+                        <div class="redaction-token"><span class="redaction-arrow">→</span> [SSN_1]</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Demo Controls -->
+    <div class="demo-controls" id="demo-controls" style="display: none;">
+        <button class="demo-btn active" onclick="setPrivacyMode(true)">🔒 Privacy Mode</button>
+        <button class="demo-btn" onclick="setPrivacyMode(false)">🔬 Research Mode</button>
+    </div>
+
+    <script>
+        function showApp() {
+            document.getElementById('vault-screen').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            document.getElementById('demo-controls').style.display = 'flex';
+        }
+        
+        function togglePrivacy() {
+            const toggle = document.getElementById('privacy-toggle');
+            toggle.classList.toggle('active');
+            updatePrivacyDisplay();
+        }
+        
+        function setPrivacyMode(isPrivacy) {
+            const toggle = document.getElementById('privacy-toggle');
+            const buttons = document.querySelectorAll('.demo-btn');
+            
+            if (isPrivacy) {
+                toggle.classList.add('active');
+                buttons[0].classList.add('active');
+                buttons[1].classList.remove('active');
+            } else {
+                toggle.classList.remove('active');
+                buttons[0].classList.remove('active');
+                buttons[1].classList.add('active');
+            }
+            updatePrivacyDisplay();
+        }
+        
+        function updatePrivacyDisplay() {
+            const toggle = document.getElementById('privacy-toggle');
+            const chatArea = document.getElementById('chat-area');
+            const redactedElements = document.querySelectorAll('.redacted');
+            const isPrivacy = toggle.classList.contains('active');
+            
+            if (isPrivacy) {
+                chatArea.classList.remove('research-mode');
+                redactedElements.forEach(el => {
+                    el.textContent = '██████████████'.substring(0, el.dataset.original.length);
+                });
+            } else {
+                chatArea.classList.add('research-mode');
+                redactedElements.forEach(el => {
+                    el.textContent = el.dataset.original;
+                });
+            }
+        }
+        
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('collapsed');
+        }
+        
+        function toggleRedactionPanel() {
+            document.getElementById('redaction-panel').classList.toggle('collapsed');
+        }
+        
+        // Auto-grow textarea
+        document.querySelector('.chat-input').addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 'px';
+        });
+    </script>
+</body>
+</html>

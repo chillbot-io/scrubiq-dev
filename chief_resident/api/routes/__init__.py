@@ -11,6 +11,7 @@ from .reviews import router as reviews_router
 from .files import router as files_router
 from .conversations import router as conversations_router
 from .admin import router as admin_router
+from .memory import router as memory_router
 
 # Main router that combines all sub-routers
 router = APIRouter()
@@ -22,6 +23,7 @@ router.include_router(reviews_router)
 router.include_router(files_router)
 router.include_router(conversations_router)
 router.include_router(admin_router)
+router.include_router(memory_router)
 
 # Re-export schemas for convenience
 from .schemas import (

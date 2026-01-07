@@ -44,7 +44,11 @@ __all__ = [
     # Pagination
     "DEFAULT_CONVERSATION_LIMIT",
     "DEFAULT_AUDIT_LIMIT",
+    # Memory system
     "CROSS_CONVERSATION_CONTEXT_COUNT",
+    "MEMORY_CONTEXT_LIMIT",
+    "MEMORY_MIN_CONFIDENCE",
+    "MEMORY_EXTRACTION_ENABLED",
 ]
 
 # =============================================================================
@@ -111,4 +115,19 @@ MAX_STRUCTURED_VALUE_LENGTH = 80
 # =============================================================================
 DEFAULT_CONVERSATION_LIMIT = 50
 DEFAULT_AUDIT_LIMIT = 100
-CROSS_CONVERSATION_CONTEXT_COUNT = 0  # Disabled for now
+
+# =============================================================================
+# MEMORY SYSTEM (Claude-like recall)
+# =============================================================================
+# Number of recent messages from other conversations to include in context
+CROSS_CONVERSATION_CONTEXT_COUNT = 5
+
+# Maximum number of extracted memories to inject into system prompt
+MEMORY_CONTEXT_LIMIT = 10
+
+# Minimum confidence threshold for memories to be included in context
+MEMORY_MIN_CONFIDENCE = 0.8
+
+# Enable automatic memory extraction after conversations
+# Set to False to disable LLM-based memory extraction (saves tokens)
+MEMORY_EXTRACTION_ENABLED = True

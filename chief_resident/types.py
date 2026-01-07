@@ -75,49 +75,75 @@ class AuditEventType(Enum):
 
 
 # IV3: Known entity types - used for validation
-# Categories: Names, Dates, Locations, IDs, Contact, Financial, Medical, Other
-# Sources: HIPAA Safe Harbor, i2b2 2014, AI4Privacy, Stanford PHI-BERT
+# Categories: Names, Dates, Locations, IDs, Contact, Financial, Medical, Secrets, Government, Other
+# Sources: HIPAA Safe Harbor, i2b2 2014, AI4Privacy, Stanford PHI-BERT, custom detectors
 KNOWN_ENTITY_TYPES = frozenset([
-    # Names
+    # =========================================================================
+    # NAMES
+    # =========================================================================
     "NAME", "NAME_PATIENT", "NAME_PROVIDER", "NAME_RELATIVE",
     "PERSON", "PER", "PATIENT", "DOCTOR", "PHYSICIAN", "NURSE", "STAFF",
     "FIRSTNAME", "LASTNAME", "MIDDLENAME", "PREFIX", "SUFFIX", "FULLNAME",
-    # Dates
+    
+    # =========================================================================
+    # DATES & TIME
+    # =========================================================================
     "DATE", "DATE_DOB", "DATE_TIME", "DATETIME", "TIME",
     "BIRTHDAY", "DOB", "DATEOFBIRTH", "DATE_OF_BIRTH", "BIRTH_DATE", "BIRTHDATE",
     "BIRTH_YEAR", "YEAR_OF_BIRTH", "DATE_RANGE",
-    # Age
+    
+    # =========================================================================
+    # AGE
+    # =========================================================================
     "AGE",
-    # Locations
+    
+    # =========================================================================
+    # LOCATIONS
+    # =========================================================================
     "ADDRESS", "ZIP", "CITY", "STATE", "COUNTRY", "COUNTY",
     "GPS_COORDINATE", "LATITUDE", "LONGITUDE", "COORDINATE", "COORDINATES",
     "GPE", "LOC", "STREET_ADDRESS", "STREET", "ZIPCODE", "LOCATION_ZIP",
     "ZIP_CODE", "POSTCODE", "LOCATION-OTHER", "LOCATION_OTHER",
     "ROOM", "ROOM_NUMBER",  # Hospital room numbers
-    # Identifiers - Government
+    
+    # =========================================================================
+    # IDENTIFIERS - Government
+    # =========================================================================
     "SSN", "SSN_PARTIAL", "US_SSN", "SOCIAL_SECURITY", "SOCIALSECURITYNUMBER",
     "UKNINUMBER",  # UK National Insurance Number
     "DRIVER_LICENSE", "LICENSE", "US_DRIVER_LICENSE", "DRIVERSLICENSE", "DRIVER_LICENSE_NUMBER",
     "STATE_ID", "STATEID",  # Non-driver state ID
     "PASSPORT", "US_PASSPORT", "PASSPORT_NUMBER", "PASSPORTNUMBER",
     "MILITARY_ID", "EDIPI", "DOD_ID",  # Military identifiers
-    # Identifiers - Medical
+    
+    # =========================================================================
+    # IDENTIFIERS - Medical
+    # =========================================================================
     "MRN", "MEDICAL_RECORD", "MEDICALRECORD",
     "NPI", "DEA", "MEDICAL_LICENSE",
     "ENCOUNTER_ID", "ACCESSION_ID",
     "HEALTH_PLAN_ID", "HEALTHPLAN", "HEALTH_PLAN", "MEMBERID", "MEMBER_ID",
     "MEDICARE_ID", "PHARMACY_ID",
-    # Identifiers - Vehicle
+    
+    # =========================================================================
+    # IDENTIFIERS - Vehicle
+    # =========================================================================
     "VIN", "VEHICLEVIN", "VEHICLE_VIN", "VEHICLE_IDENTIFICATION", "VEHICLE",
     "LICENSE_PLATE", "VEHICLEVRM", "VEHICLE_PLATE", "PLATE_NUMBER",
-    # Contact
+    
+    # =========================================================================
+    # CONTACT
+    # =========================================================================
     "PHONE", "PHONE_NUMBER", "PHONENUMBER", "US_PHONE_NUMBER", "TELEPHONE", "TEL", "MOBILE", "CELL",
     "EMAIL", "EMAIL_ADDRESS", "EMAILADDRESS",
     "FAX", "FAX_NUMBER", "FAXNUMBER",
     "PAGER", "PAGER_NUMBER",
     "URL",
     "USERNAME",
-    # Network/Device
+    
+    # =========================================================================
+    # NETWORK & DEVICE
+    # =========================================================================
     "IP_ADDRESS", "IP", "IPADDRESS", "IPV4", "IPV6",
     "MAC_ADDRESS", "MAC", "MACADDRESS",
     "DEVICE_ID", "IMEI", "DEVICE", "BIOID", "USERAGENT", "USER_AGENT",
@@ -125,28 +151,163 @@ KNOWN_ENTITY_TYPES = frozenset([
     "IMAGE_ID", "PHOTO_ID", "DICOM_UID",  # Safe Harbor #17
     "CERTIFICATE_NUMBER", "CERTIFICATION",  # Safe Harbor #11
     "CLAIM_NUMBER",  # Insurance claims
-    # Financial
+    
+    # =========================================================================
+    # FINANCIAL - Traditional
+    # =========================================================================
     "CREDIT_CARD", "CREDIT_CARD_NUMBER", "CREDITCARDNUMBER", "CREDITCARD", "CC",
+    "CREDIT_CARD_PARTIAL",
     "ACCOUNT_NUMBER", "ACCOUNT", "ACCOUNTNUMBER", "BANK_ACCOUNT",
     "IBAN", "IBAN_CODE", "IBANCODE",
     "ABA_ROUTING", "ROUTING", "ROUTING_NUMBER",
-    "BIC", "SWIFT", "BITCOINADDRESS",
-    # Professional (i2b2)
+    "BIC", "SWIFT", "SWIFT_BIC",
+    
+    # =========================================================================
+    # FINANCIAL - Securities (from financial.py)
+    # =========================================================================
+    "CUSIP",        # Committee on Uniform Securities Identification (9 chars)
+    "ISIN",         # International Securities Identification Number (12 chars)
+    "SEDOL",        # Stock Exchange Daily Official List (7 chars, UK)
+    "FIGI",         # Financial Instrument Global Identifier (12 chars)
+    "LEI",          # Legal Entity Identifier (20 chars)
+    
+    # =========================================================================
+    # CRYPTOCURRENCY (from financial.py)
+    # =========================================================================
+    "BITCOIN_ADDRESS", "BITCOINADDRESS",
+    "ETHEREUM_ADDRESS",
+    "CRYPTO_SEED_PHRASE",
+    "SOLANA_ADDRESS",
+    "CARDANO_ADDRESS",
+    "LITECOIN_ADDRESS",
+    "DOGECOIN_ADDRESS",
+    "XRP_ADDRESS",
+    
+    # =========================================================================
+    # SECRETS - Cloud Providers (from secrets.py)
+    # =========================================================================
+    "AWS_ACCESS_KEY",
+    "AWS_SECRET_KEY",
+    "AWS_SESSION_TOKEN",
+    "AZURE_STORAGE_KEY",
+    "AZURE_CONNECTION_STRING",
+    "AZURE_SAS_TOKEN",
+    "GOOGLE_API_KEY",
+    "GOOGLE_OAUTH_ID",
+    "GOOGLE_OAUTH_SECRET",
+    "FIREBASE_KEY",
+    
+    # =========================================================================
+    # SECRETS - Code Repositories (from secrets.py)
+    # =========================================================================
+    "GITHUB_TOKEN",
+    "GITLAB_TOKEN",
+    "NPM_TOKEN",
+    "PYPI_TOKEN",
+    "NUGET_KEY",
+    
+    # =========================================================================
+    # SECRETS - Communication Services (from secrets.py)
+    # =========================================================================
+    "SLACK_TOKEN",
+    "SLACK_WEBHOOK",
+    "DISCORD_TOKEN",
+    "DISCORD_WEBHOOK",
+    "TWILIO_ACCOUNT_SID",
+    "TWILIO_KEY",
+    "TWILIO_TOKEN",
+    "SENDGRID_KEY",
+    "MAILCHIMP_KEY",
+    
+    # =========================================================================
+    # SECRETS - Payment & E-Commerce (from secrets.py)
+    # =========================================================================
+    "STRIPE_KEY",
+    "SQUARE_TOKEN",
+    "SQUARE_SECRET",
+    "SHOPIFY_TOKEN",
+    "SHOPIFY_KEY",
+    "SHOPIFY_SECRET",
+    
+    # =========================================================================
+    # SECRETS - Infrastructure (from secrets.py)
+    # =========================================================================
+    "HEROKU_KEY",
+    "DATADOG_KEY",
+    "NEWRELIC_KEY",
+    "DATABASE_URL",
+    
+    # =========================================================================
+    # SECRETS - Authentication (from secrets.py)
+    # =========================================================================
+    "PRIVATE_KEY",
+    "JWT",
+    "BASIC_AUTH",
+    "BEARER_TOKEN",
+    "PASSWORD",
+    "API_KEY",
+    "SECRET",
+    
+    # =========================================================================
+    # GOVERNMENT - Classification (from government.py)
+    # =========================================================================
+    "CLASSIFICATION_LEVEL",     # TOP SECRET, SECRET, CONFIDENTIAL, etc.
+    "CLASSIFICATION_MARKING",   # Full markings with caveats (TS//SCI//NOFORN)
+    "SCI_MARKING",              # Sensitive Compartmented Information
+    "DISSEMINATION_CONTROL",    # NOFORN, REL TO, ORCON, FOUO, etc.
+    
+    # =========================================================================
+    # GOVERNMENT - Contracts & Identifiers (from government.py)
+    # =========================================================================
+    "CAGE_CODE",        # Commercial and Government Entity Code (5 chars)
+    "DUNS_NUMBER",      # Data Universal Numbering System (9 digits, deprecated)
+    "UEI",              # Unique Entity Identifier (12 chars, replaced DUNS)
+    "DOD_CONTRACT",     # DoD contract numbers
+    "GSA_CONTRACT",     # GSA schedule contract numbers
+    
+    # =========================================================================
+    # GOVERNMENT - Security & Export (from government.py)
+    # =========================================================================
+    "CLEARANCE_LEVEL",  # Security clearance references
+    "ITAR_MARKING",     # International Traffic in Arms Regulations
+    "EAR_MARKING",      # Export Administration Regulations
+    
+    # =========================================================================
+    # PROFESSIONAL (i2b2)
+    # =========================================================================
     "PROFESSION", "OCCUPATION", "JOB", "JOB_TITLE", "JOBTITLE",
-    # Medical (context-only but still valid types)
+    
+    # =========================================================================
+    # MEDICAL (context-only but still valid types)
+    # =========================================================================
     "DRUG", "LAB_TEST", "DIAGNOSIS", "PROCEDURE", "PAYER",
     "RX_NUMBER", "PRESCRIPTION", "SCRIPT",  # Prescription numbers
-    # Facility/Organization
+    
+    # =========================================================================
+    # FACILITY / ORGANIZATION
+    # =========================================================================
     "FACILITY", "HOSPITAL", "ORG", "ORGANIZATION", "VENDOR",
     "COMPANYNAME", "COMPANY",
-    # Stanford PHI-BERT specific
+    
+    # =========================================================================
+    # STANFORD PHI-BERT SPECIFIC
+    # =========================================================================
     "HCW",  # Healthcare Worker
     "ID",   # Generic identifier
-    # Physical Descriptors (from IDs)
+    
+    # =========================================================================
+    # PHYSICAL DESCRIPTORS (from IDs)
+    # =========================================================================
     "PHYSICAL_DESC",  # Height, weight, eye color, sex, etc.
-    # Document IDs
+    
+    # =========================================================================
+    # DOCUMENT IDS
+    # =========================================================================
     "DOCUMENT_ID", "ID_NUMBER",  # Document discriminator, generic IDs
-    # Other
+    
+    # =========================================================================
+    # OTHER
+    # =========================================================================
     "RELATIVE", "FAMILY",
     "UNIQUE_ID",
 ])

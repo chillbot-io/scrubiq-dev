@@ -18,6 +18,7 @@ from .constants import (
     MAX_TEXT_LENGTH,
     MIN_RESPONSE_TIME_MS,
     PRELOAD_WAIT_TIMEOUT,
+    MEMORY_EXTRACTION_ENABLED,
 )
 from .mixins import (
     ConversationMixin,
@@ -41,7 +42,10 @@ logger = logging.getLogger(__name__)
 # Imports for core functionality
 from .crypto import KeyManager
 from .crypto.kdf import SCRYPT_N_MAX
-from .storage import Database, TokenStore, AuditLog, ConversationStore, Conversation, Message
+from .storage import (
+    Database, TokenStore, AuditLog, ConversationStore, 
+    Conversation, Message, MemoryStore, MemoryExtractor,
+)
 from .auth.pin import PinManager
 from .auth.timeout import SessionTimeout
 from .pipeline.normalizer import normalize_text
@@ -82,6 +86,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     - Hash-chained audit logging
     - Human review queue
     - Session authentication
+    - Memory system (Claude-like recall)
     """
     
     # Class-level preloading state
@@ -174,6 +179,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._review_queue = ReviewQueue(self.config.review_threshold)
         self._privacy_mode = PrivacyMode.REDACTED
         self._current_conversation_id: Optional[str] = None
+
+        # Memory system (Claude-like recall)
+        self._memory: Optional[MemoryStore] = None
+        self._memory_extractor: Optional[MemoryExtractor] = None
 
         self._uploads: Dict[str, UploadResult] = {}
         self._auth_lock = threading.Lock()
@@ -315,6 +324,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._current_conversation_id = None
             self._store = None
 
+            # Initialize memory system (Claude-like recall)
+            self._memory = MemoryStore(self._db)
+            self._memory_extractor = None  # Initialized after LLM loads
+
             if self.config.gateway_url:
                 self._gateway = GatewayClient(
                     self.config.gateway_url,
@@ -350,6 +363,11 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             if self._keys:
                 self._keys.lock()
             self._unlocked = False
+            
+            # Clear memory system
+            self._memory = None
+            self._memory_extractor = None
+            
             if self._audit:
                 self._audit.log(AuditEventType.SESSION_LOCK, {"session_id": self._session_id})
 
@@ -367,6 +385,12 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
                 self._llm_client.initialize()
             if self._openai_client and self._openai_client.is_available():
                 self._openai_client.initialize()
+            
+            # Initialize memory extractor after LLM is ready
+            if MEMORY_EXTRACTION_ENABLED and self._llm_client and self._llm_client.is_available():
+                if self._memory:
+                    self._memory_extractor = MemoryExtractor(self._memory, self._llm_client)
+                    logger.info("Memory extractor initialized")
         except Exception as e:
             logger.error(f"LLM init failed: {e}", exc_info=True)
         finally:
@@ -577,6 +601,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._gateway.close()
         if self._db:
             self._db.close()
+        
+        # Clear memory system
+        self._memory = None
+        self._memory_extractor = None
 
     def __enter__(self):
         return self

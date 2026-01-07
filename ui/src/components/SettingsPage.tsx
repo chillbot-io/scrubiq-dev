@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Save, Trash2, Key, Shield } from 'lucide-react';
+import { Save, Trash2, Key, Shield, Brain, Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -15,10 +15,16 @@ import {
   updateAllowlist,
   getTokens,
   deleteToken,
+  getMemories,
+  deleteMemory,
+  getMemoryStats,
   SettingsResponse,
   EntityTypesResponse,
   TokenInfo,
+  Memory,
+  MemoryStats,
 } from '@/api';
+import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
@@ -34,10 +40,51 @@ export default function SettingsPage() {
   const [tokensLoading, setTokensLoading] = useState(false);
   const [deletingToken, setDeletingToken] = useState<string | null>(null);
 
+  // Memory management state
+  const [memories, setMemories] = useState<Memory[]>([]);
+  const [memoryStats, setMemoryStats] = useState<MemoryStats | null>(null);
+  const [memoriesLoading, setMemoriesLoading] = useState(false);
+  const [deletingMemory, setDeletingMemory] = useState<string | null>(null);
+  const [memoriesExpanded, setMemoriesExpanded] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+
   useEffect(() => {
     loadSettings();
     loadTokens();
+    loadMemories();
   }, []);
+
+  async function loadMemories() {
+    setMemoriesLoading(true);
+    try {
+      const [memoryList, stats] = await Promise.all([
+        getMemories({ limit: 100 }),
+        getMemoryStats(),
+      ]);
+      setMemories(memoryList);
+      setMemoryStats(stats);
+    } catch (err) {
+      console.error('Failed to load memories:', err);
+    } finally {
+      setMemoriesLoading(false);
+    }
+  }
+
+  async function handleDeleteMemory(memoryId: string) {
+    setDeletingMemory(memoryId);
+    try {
+      await deleteMemory(memoryId);
+      setMemories(prev => prev.filter(m => m.id !== memoryId));
+      // Update stats
+      if (memoryStats) {
+        setMemoryStats({ ...memoryStats, total: memoryStats.total - 1 });
+      }
+    } catch (err) {
+      console.error('Failed to delete memory:', err);
+    } finally {
+      setDeletingMemory(null);
+    }
+  }
 
   async function loadTokens() {
     setTokensLoading(true);
@@ -117,6 +164,14 @@ export default function SettingsPage() {
     setSettings(prev => prev ? { ...prev, [key]: value } : null);
     setDirty(true);
   }
+
+  // Filter memories by category
+  const filteredMemories = categoryFilter
+    ? memories.filter(m => m.category === categoryFilter)
+    : memories;
+
+  // Group memories by category for display
+  const categories = memoryStats?.by_category || {};
 
   if (loading) {
     return (
@@ -230,6 +285,123 @@ export default function SettingsPage() {
                   onCheckedChange={(v) => updateSetting('coreference', v)}
                 />
               </div>
+            </div>
+          </section>
+
+          {/* Memory System */}
+          <section>
+            <h2 className="text-lg font-medium text-zinc-200 mb-4 flex items-center gap-2">
+              <Brain className="w-5 h-5 text-purple-400" />
+              Memory
+              <Badge variant="outline" className="text-xs font-mono border-purple-600/30 text-purple-400 ml-2">
+                {memoryStats?.total || 0} facts
+              </Badge>
+            </h2>
+            <div className="bg-zinc-900/50 rounded-lg p-6 border border-zinc-800">
+              <p className="text-sm text-zinc-500 mb-4">
+                Extracted facts from your conversations that help provide context across sessions.
+                These are stored locally and use tokens (not actual PHI).
+              </p>
+
+              {/* Stats */}
+              {memoryStats && memoryStats.total > 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  <button
+                    onClick={() => setCategoryFilter(null)}
+                    className={cn(
+                      "px-3 py-1 rounded-full text-xs font-mono transition-colors",
+                      categoryFilter === null
+                        ? "bg-purple-600/20 text-purple-400 border border-purple-600/30"
+                        : "bg-zinc-800 text-zinc-500 hover:text-zinc-300"
+                    )}
+                  >
+                    All ({memoryStats.total})
+                  </button>
+                  {Object.entries(categories).map(([cat, count]) => (
+                    <button
+                      key={cat}
+                      onClick={() => setCategoryFilter(categoryFilter === cat ? null : cat)}
+                      className={cn(
+                        "px-3 py-1 rounded-full text-xs font-mono transition-colors capitalize",
+                        categoryFilter === cat
+                          ? "bg-purple-600/20 text-purple-400 border border-purple-600/30"
+                          : "bg-zinc-800 text-zinc-500 hover:text-zinc-300"
+                      )}
+                    >
+                      {cat} ({count})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {memoriesLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="w-6 h-6 border-2 border-zinc-700 border-t-purple-400 rounded-full animate-spin" />
+                </div>
+              ) : memories.length === 0 ? (
+                <div className="text-center py-8">
+                  <Sparkles className="w-8 h-8 text-zinc-700 mx-auto mb-3" />
+                  <p className="text-sm text-zinc-600">No memories yet</p>
+                  <p className="text-xs text-zinc-700 mt-1">Facts are extracted automatically from conversations</p>
+                </div>
+              ) : (
+                <div>
+                  {/* Collapsible memory list */}
+                  <button
+                    onClick={() => setMemoriesExpanded(!memoriesExpanded)}
+                    className="flex items-center gap-2 text-sm text-zinc-400 hover:text-zinc-200 mb-3"
+                  >
+                    {memoriesExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    {memoriesExpanded ? 'Hide' : 'Show'} {filteredMemories.length} memories
+                  </button>
+
+                  {memoriesExpanded && (
+                    <div className="space-y-2 max-h-96 overflow-y-auto">
+                      {filteredMemories.map((memory) => (
+                        <div
+                          key={memory.id}
+                          className="flex items-start justify-between bg-zinc-800/50 rounded-lg px-3 py-2 border border-zinc-700/50 gap-2"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              {memory.entity_token && (
+                                <code className="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                                  {memory.entity_token}
+                                </code>
+                              )}
+                              <Badge
+                                variant="outline"
+                                className="text-xs font-mono border-zinc-600 text-zinc-500 capitalize"
+                              >
+                                {memory.category}
+                              </Badge>
+                              <span className="text-xs text-zinc-600">
+                                {Math.round(memory.confidence * 100)}%
+                              </span>
+                            </div>
+                            <p className="text-sm text-zinc-300 break-words">
+                              {memory.fact}
+                            </p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteMemory(memory.id)}
+                            disabled={deletingMemory === memory.id}
+                            className="text-zinc-500 hover:text-red-400 hover:bg-red-500/10 h-8 w-8 shrink-0"
+                          >
+                            {deletingMemory === memory.id ? (
+                              <div className="w-3 h-3 border border-zinc-500 border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
 

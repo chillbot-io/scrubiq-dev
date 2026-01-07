@@ -1,11 +1,17 @@
 """Chat and LLM interaction mixin for ChiefResident."""
 
-from typing import List, Dict, Optional
+import logging
+from typing import List, Dict, Optional, TYPE_CHECKING
 
 from ..types import ChatResult, PrivacyMode
 from ..prompts import SYSTEM_PROMPT
 from ..constants import CROSS_CONVERSATION_CONTEXT_COUNT
 from ..llm_client import LLMResponse
+
+if TYPE_CHECKING:
+    from ..storage.memory import MemoryStore
+
+logger = logging.getLogger(__name__)
 
 
 class ChatMixin:
@@ -18,14 +24,45 @@ class ChatMixin:
         _llm_client: Optional[AnthropicClient]
         _gateway: Optional[GatewayClient]
         _llm_loading: bool
+        _memory: Optional[MemoryStore]
         redact: Callable
         restore: Callable
         create_conversation: Callable
         set_current_conversation: Callable
     """
 
+    def _get_memory_context(self) -> str:
+        """Get extracted memories for context injection."""
+        if not hasattr(self, '_memory') or not self._memory:
+            return ""
+        
+        try:
+            memories = self._memory.get_memories_for_context(limit=10)
+            if not memories:
+                return ""
+            
+            lines = []
+            for mem in memories:
+                if mem.entity_token:
+                    lines.append(f"- {mem.entity_token}: {mem.fact}")
+                else:
+                    lines.append(f"- {mem.fact}")
+            
+            return "\n\nRelevant information from previous conversations:\n" + "\n".join(lines)
+        except Exception as e:
+            logger.warning(f"Failed to get memory context: {e}")
+            return ""
+
     def _get_cross_conversation_context(self, exclude_conv_id: Optional[str] = None) -> List[Dict[str, str]]:
         """Get last N messages from previous conversations for context."""
+        # Use memory store if available for better retrieval
+        if hasattr(self, '_memory') and self._memory:
+            return self._memory.get_recent_context(
+                exclude_conversation_id=exclude_conv_id,
+                limit=CROSS_CONVERSATION_CONTEXT_COUNT,
+            )
+        
+        # Fallback to direct conversation query
         if not self._conversations:
             return []
         
@@ -56,17 +93,29 @@ class ChatMixin:
         """Build full message array for LLM request."""
         messages = []
         
+        # Start with system prompt
         system_content = SYSTEM_PROMPT
         
-        cross_context = self._get_cross_conversation_context(exclude_conv_id=conv_id)
-        if cross_context:
-            system_content += "\n\nRecent context from previous conversations:\n"
-            for ctx_msg in cross_context:
-                role_label = "User" if ctx_msg["role"] == "user" else "Assistant"
-                system_content += f"- {role_label}: {ctx_msg['content'][:200]}{'...' if len(ctx_msg['content']) > 200 else ''}\n"
+        # Add extracted memories (Claude-style)
+        memory_context = self._get_memory_context()
+        if memory_context:
+            system_content += memory_context
+        
+        # Add cross-conversation context if enabled
+        if CROSS_CONVERSATION_CONTEXT_COUNT > 0:
+            cross_context = self._get_cross_conversation_context(exclude_conv_id=conv_id)
+            if cross_context:
+                system_content += "\n\nRecent context from previous conversations:\n"
+                for ctx_msg in cross_context:
+                    role_label = "User" if ctx_msg["role"] == "user" else "Assistant"
+                    content_preview = ctx_msg['content'][:200]
+                    if len(ctx_msg['content']) > 200:
+                        content_preview += '...'
+                    system_content += f"- {role_label}: {content_preview}\n"
         
         messages.append({"role": "system", "content": system_content})
         
+        # Add current conversation history
         if conv_id and self._conversations:
             conv_messages = self._conversations.get_messages(conv_id)
             for msg in conv_messages:
@@ -76,46 +125,92 @@ class ChatMixin:
                         "content": msg.redacted_content,
                     })
         
+        # Add new message
         messages.append({"role": "user", "content": new_message_redacted})
         
         return messages
 
-    def generate_title(self, text: str, max_length: int = 50) -> str:
-        """Generate a short title from text using LLM."""
+    def generate_title(
+        self, 
+        user_message: str, 
+        assistant_response: Optional[str] = None,
+        max_length: int = 50
+    ) -> str:
+        """
+        Generate a conversation title using LLM.
+        
+        Uses both the user's first message and assistant's response
+        for better context when generating the title.
+        
+        Args:
+            user_message: The user's first message (redacted)
+            assistant_response: The assistant's response (redacted, optional)
+            max_length: Maximum title length
+        
+        Returns:
+            Generated title string
+        """
         def truncate(s: str, n: int) -> str:
             if len(s) <= n:
                 return s
             return s[:n-3].rsplit(' ', 1)[0] + '...'
         
+        # Fallback if no LLM available
         if not self._llm_client or not self._llm_client.is_available():
-            return truncate(text, max_length)
+            return truncate(user_message, max_length)
+        
+        # Build context for title generation
+        if assistant_response:
+            context = f"User: {user_message[:300]}\n\nAssistant: {assistant_response[:300]}"
+        else:
+            context = user_message[:500]
         
         try:
             response = self._llm_client.chat(
                 messages=[{
                     "role": "user",
-                    "content": f"Summarize this in 5 words or less, no punctuation, for use as a chat title:\n\n{text[:500]}"
+                    "content": f"""Generate a short, descriptive title for this conversation.
+
+Rules:
+- Maximum 6 words
+- No punctuation at the end
+- Capture the main topic or intent
+- Use natural language, not technical jargon
+- Don't include tokens like [PATIENT_1] in the title - describe the topic instead
+
+Conversation:
+{context}
+
+Title:"""
                 }],
-                model="claude-3.5-haiku",
+                model="claude-3-5-haiku-latest",
             )
             
             if response.success and response.text:
-                title = response.text.strip().strip('"').strip("'")
+                title = response.text.strip()
+                # Clean up common LLM quirks
+                title = title.strip('"\'')
+                title = title.rstrip('.')
+                # Remove "Title:" prefix if LLM included it
+                if title.lower().startswith('title:'):
+                    title = title[6:].strip()
                 return truncate(title, max_length)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"Title generation failed: {e}")
         
-        return truncate(text, max_length)
+        return truncate(user_message, max_length)
 
     def chat(
         self,
         message: str,
-        model: str = "claude-3.5-sonnet",
+        model: str = "claude-sonnet-4-20250514",
         provider: Optional[str] = None,
         conversation_id: Optional[str] = None,
     ) -> ChatResult:
         """
         End-to-end: redact → LLM → restore.
+        
+        Includes memory context injection for Claude-like recall.
         """
         self._require_unlock()
         
@@ -131,7 +226,10 @@ class ChatMixin:
         else:
             self.set_current_conversation(conv_id)
 
+        # Redact user message
         redaction = self.redact(message)
+        
+        # Build LLM messages with memory context
         llm_messages = self._build_llm_messages(conv_id, redaction.redacted)
         
         from ..logging_utils import get_phi_safe_logger
@@ -143,6 +241,7 @@ class ChatMixin:
             message_count=len(llm_messages),
         )
 
+        # Call LLM
         if self._llm_client and self._llm_client.is_available():
             response = self._llm_client.chat(
                 messages=llm_messages,
@@ -178,6 +277,7 @@ class ChatMixin:
                 normalized_input=redaction.normalized_input,
             )
 
+        # Restore tokens in response
         restored = ""
         if response.success:
             restoration = self.restore(response.text, PrivacyMode.RESEARCH)
@@ -189,6 +289,7 @@ class ChatMixin:
                 tokens_unknown=len(restoration.tokens_unknown),
             )
 
+        # Store messages in conversation
         if self._conversations:
             spans_data = [
                 {
@@ -202,16 +303,19 @@ class ChatMixin:
                 for s in redaction.spans
             ] if redaction.spans else None
             
+            # Store user message
             self._conversations.add_message(
                 conv_id=conv_id,
                 role="user",
                 content=message,
                 redacted_content=redaction.redacted,
+                normalized_content=redaction.normalized_input,
                 spans=spans_data,
                 model=model,
                 provider=response.provider,
             )
             
+            # Store assistant message
             if response.success:
                 self._conversations.add_message(
                     conv_id=conv_id,
@@ -222,9 +326,14 @@ class ChatMixin:
                     provider=response.provider,
                 )
             
+            # Generate title for new conversations using both messages
             if is_new_conversation and response.success:
-                title = self.generate_title(redaction.redacted)
+                title = self.generate_title(
+                    user_message=redaction.redacted,
+                    assistant_response=response.text,
+                )
                 self._conversations.update(conv_id, title=title)
+                _logger.info_safe("Generated conversation title", title_length=len(title))
 
         return ChatResult(
             request_text=message,
@@ -240,3 +349,79 @@ class ChatMixin:
             error=response.error,
             normalized_input=redaction.normalized_input,
         )
+
+    def search_conversations(
+        self,
+        query: str,
+        exclude_current: bool = True,
+        limit: int = 10,
+    ) -> List[Dict]:
+        """
+        Search across conversation history.
+        
+        Args:
+            query: Search query
+            exclude_current: Exclude current conversation from results
+            limit: Maximum results
+        
+        Returns:
+            List of search results with content, conversation_id, and relevance
+        """
+        self._require_unlock()
+        
+        if not hasattr(self, '_memory') or not self._memory:
+            return []
+        
+        exclude_id = None
+        if exclude_current and hasattr(self, '_current_conversation_id'):
+            exclude_id = self._current_conversation_id
+        
+        results = self._memory.search_messages(
+            query=query,
+            exclude_conversation_id=exclude_id,
+            limit=limit,
+        )
+        
+        return [
+            {
+                "content": r.content,
+                "conversation_id": r.conversation_id,
+                "conversation_title": r.conversation_title,
+                "role": r.role,
+                "relevance": r.relevance,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in results
+        ]
+
+    async def extract_memories_from_conversation(self, conversation_id: str) -> int:
+        """
+        Extract and store memories from a conversation.
+        
+        Called after conversation ends or on-demand.
+        
+        Returns:
+            Number of memories extracted
+        """
+        self._require_unlock()
+        
+        if not hasattr(self, '_memory_extractor') or not self._memory_extractor:
+            return 0
+        
+        conv = self._conversations.get(conversation_id)
+        if not conv or not conv.messages:
+            return 0
+        
+        # Build message list (redacted content only)
+        messages = [
+            {"role": m.role, "content": m.redacted_content}
+            for m in conv.messages
+            if m.redacted_content and m.role in ('user', 'assistant')
+        ]
+        
+        memories = await self._memory_extractor.extract_from_conversation(
+            conversation_id=conversation_id,
+            messages=messages,
+        )
+        
+        return len(memories)

@@ -41,7 +41,7 @@ except ImportError:
         "=" * 60
     )
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 -- Key storage (encrypted DEK, salt, KDF parameters)
@@ -128,6 +128,24 @@ CREATE TABLE IF NOT EXISTS image_files (
 
 CREATE INDEX IF NOT EXISTS idx_image_files_job ON image_files(job_id);
 CREATE INDEX IF NOT EXISTS idx_image_files_session ON image_files(session_id);
+
+-- Memories - extracted facts from conversations (v7)
+CREATE TABLE IF NOT EXISTS memories (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    entity_token TEXT,  -- e.g., [PATIENT_1] or NULL for general facts
+    fact TEXT NOT NULL,  -- The extracted fact (uses tokens, no PHI)
+    category TEXT NOT NULL DEFAULT 'general',  -- medical, preference, action, relationship
+    confidence REAL NOT NULL DEFAULT 0.9,
+    source_message_id TEXT,  -- Which message this was extracted from
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_memories_conversation ON memories(conversation_id);
+CREATE INDEX IF NOT EXISTS idx_memories_entity ON memories(entity_token);
+CREATE INDEX IF NOT EXISTS idx_memories_category ON memories(category);
+CREATE INDEX IF NOT EXISTS idx_memories_created ON memories(created_at DESC);
 
 -- Schema version tracking
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -340,6 +358,39 @@ class Database:
             self._conn.execute("UPDATE schema_version SET version = ?", (to_version,))
             self._conn.commit()
             logger.info("Migration to v6 complete")
+            return
+        
+        # Migration from v6 to v7: Add memories table and FTS5 index
+        if from_version == 6 and to_version == 7:
+            logger.info("Migrating database schema from v6 to v7...")
+            self._conn.executescript("""
+                -- Memories table for extracted facts
+                CREATE TABLE IF NOT EXISTS memories (
+                    id TEXT PRIMARY KEY,
+                    conversation_id TEXT NOT NULL,
+                    entity_token TEXT,
+                    fact TEXT NOT NULL,
+                    category TEXT NOT NULL DEFAULT 'general',
+                    confidence REAL NOT NULL DEFAULT 0.9,
+                    source_message_id TEXT,
+                    created_at TEXT DEFAULT (datetime('now')),
+                    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS idx_memories_conversation ON memories(conversation_id);
+                CREATE INDEX IF NOT EXISTS idx_memories_entity ON memories(entity_token);
+                CREATE INDEX IF NOT EXISTS idx_memories_category ON memories(category);
+                CREATE INDEX IF NOT EXISTS idx_memories_created ON memories(created_at DESC);
+            """)
+            self._conn.execute("UPDATE schema_version SET version = ?", (to_version,))
+            self._conn.commit()
+            logger.info("Migration to v7 complete")
+            return
+        
+        # Chain migrations to v7
+        if from_version < 7 and to_version == 7:
+            if from_version < 6:
+                self._migrate(from_version, 6)
+            self._migrate(6, 7)
             return
         
         # Chain migrations to v6
