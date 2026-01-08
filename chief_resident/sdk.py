@@ -1008,10 +1008,11 @@ class Redactor:
         self._on_error = on_error
         
         # Storage location
+        # Priority: data_dir param > CHIEF_RESIDENT_HOME > CHIEF_RESIDENT_DATA_DIR > temp
         if data_dir:
             data_path = Path(data_dir).expanduser()
         else:
-            env_dir = os.environ.get("CHIEF_RESIDENT_DATA_DIR")
+            env_dir = os.environ.get("CHIEF_RESIDENT_HOME") or os.environ.get("CHIEF_RESIDENT_DATA_DIR")
             if env_dir:
                 data_path = Path(env_dir).expanduser()
             else:
