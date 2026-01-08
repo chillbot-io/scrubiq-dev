@@ -1149,9 +1149,9 @@ if HYPOTHESIS_AVAILABLE:
 else:
     class TestPropertyBasedRedaction:
         """Placeholder when Hypothesis is not available."""
-        
-        def test_hypothesis_not_available(self):
-            pytest.skip("Hypothesis not installed")
+
+        def test_hypothesis_required(self):
+            pytest.fail("Hypothesis not installed - required for property-based tests")
 
 
 # =============================================================================

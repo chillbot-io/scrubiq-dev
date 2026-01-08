@@ -1008,18 +1008,19 @@ class Redactor:
         self._on_error = on_error
         
         # Storage location
+        # Priority: data_dir param > CHIEF_RESIDENT_HOME > CHIEF_RESIDENT_DATA_DIR > temp
         if data_dir:
             data_path = Path(data_dir).expanduser()
         else:
-            env_dir = os.environ.get("CHIEF_RESIDENT_DATA_DIR")
+            env_dir = os.environ.get("CHIEF_RESIDENT_HOME") or os.environ.get("CHIEF_RESIDENT_DATA_DIR")
             if env_dir:
                 data_path = Path(env_dir).expanduser()
             else:
                 data_path = Path(tempfile.mkdtemp(prefix="chief_resident_"))
                 self._temp_dir = data_path  # Track for cleanup
-        
-        # Auto-generate PIN if not provided (must be numeric for core)
-        self._pin = pin or ''.join([str(secrets.randbelow(10)) for _ in range(16)])
+
+        # PIN: param > env var > auto-generate
+        self._pin = pin or os.environ.get("CHIEF_RESIDENT_PIN") or ''.join([str(secrets.randbelow(10)) for _ in range(16)])
         
         # Create core config
         core_config = Config(
@@ -1246,11 +1247,14 @@ class Redactor:
                 if entity.token and entity.token not in kept_tokens:
                     result_text = result_text.replace(entity.token, entity.text)
             
-            # Build token mapping
+            # Build token mapping - keep the longest text for each token
+            # This handles coreference where "John Smith" and "Smith" share a token
             mapping = {}
             for entity in entities:
                 if entity.token:
-                    mapping[entity.token] = entity.text
+                    existing = mapping.get(entity.token)
+                    if existing is None or len(entity.text) > len(existing):
+                        mapping[entity.token] = entity.text
             
             # Convert review items
             review_items = [
@@ -1300,16 +1304,18 @@ class Redactor:
             
         except Exception as e:
             self._stats["errors"] += 1
-            
+
             if self._on_error:
                 try:
                     self._on_error(e, {"operation": "redact", "text_length": len(text)})
                 except Exception:
                     pass
-            
+
             logger.exception(f"Redaction failed: {e}")
+            # SECURITY: Do not return original PHI on error - return placeholder
+            # This prevents PHI exposure when redaction fails
             return RedactionResult(
-                text=text,
+                text="[REDACTION_FAILED]",
                 entities=[],
                 tokens=[],
                 needs_review=[],
@@ -1340,37 +1346,67 @@ class Redactor:
     ) -> List[Entity]:
         """Filter entities based on constructor settings + per-call overrides."""
         result = []
-        
+
         # Combine constructor allowlist with per-call allowlist
         combined_allowlist = self._allowlist.copy()
         if allowlist:
             combined_allowlist.update(allowlist)
-        allowlist_lower = {a.lower() for a in combined_allowlist}
-        
+
+        # Normalize allowlist entries: lowercase, collapse whitespace, strip
+        def normalize(s: str) -> str:
+            return ' '.join(s.lower().split())
+
+        allowlist_normalized = {normalize(a) for a in combined_allowlist}
+
         # Use constructor defaults if per-call not specified
         effective_threshold = threshold if threshold is not None else self._threshold
         effective_entity_types = entity_types if entity_types is not None else self._entity_types
         effective_exclude_types = exclude_types if exclude_types is not None else self._exclude_types
-        
+
+        def _in_allowlist(entity_text: str) -> bool:
+            """Check if entity text should be allowed (not redacted).
+
+            Matches if:
+            1. Entity text exactly matches an allowlist entry (after normalization)
+            2. Entity text is a component of a multi-word allowlist entry
+               (e.g., "Mayo" matches allowlist entry "Mayo Clinic")
+            """
+            normalized_text = normalize(entity_text)
+
+            # Exact match
+            if normalized_text in allowlist_normalized:
+                return True
+
+            # Check if entity is part of a multi-word allowlist entry
+            # This handles cases where "Mayo Clinic" is in allowlist but
+            # model detects "Mayo" and "Clinic" as separate entities
+            for entry in allowlist_normalized:
+                # Check if entity is a word within the allowlist entry
+                entry_words = entry.split()
+                if len(entry_words) > 1 and normalized_text in entry_words:
+                    return True
+
+            return False
+
         for entity in entities:
             # Threshold filter
             if effective_threshold and entity.confidence < effective_threshold:
                 continue
-            
+
             # Type include filter (only keep entities matching these types)
             if effective_entity_types and entity.type not in effective_entity_types:
                 continue
-            
+
             # Type exclude filter (remove entities matching these types)
             if effective_exclude_types and entity.type in effective_exclude_types:
                 continue
-            
+
             # Allowlist filter
-            if entity.text.lower() in allowlist_lower:
+            if _in_allowlist(entity.text):
                 continue
-            
+
             result.append(entity)
-        
+
         return result
     
     def restore(self, text: str, mapping: Optional[Dict[str, str]] = None, mode: str = "original") -> str:

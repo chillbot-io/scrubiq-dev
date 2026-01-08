@@ -157,13 +157,18 @@ class DetectorOrchestrator:
         # PHI-BERT: Try ONNX first, then PyTorch
         if "phi_bert" not in disabled:
             phi_bert_added = False
-            if (models_dir / "phi_bert.onnx").exists():
+            # Check for either regular or INT8 quantized ONNX model
+            phi_onnx_exists = (
+                (models_dir / "phi_bert.onnx").exists() or
+                (models_dir / "phi_bert_int8.onnx").exists()
+            )
+            if phi_onnx_exists:
                 detector = PHIBertONNXDetector(models_dir)
                 if detector.is_available():
                     self._detectors.append(detector)
                     phi_bert_added = True
                     logger.info("PHI-BERT: Using ONNX model (fast)")
-            
+
             if not phi_bert_added and self.config.phi_bert_path.exists():
                 detector = PHIBertDetector(
                     self.config.phi_bert_path,
@@ -173,17 +178,22 @@ class DetectorOrchestrator:
                 if detector.is_available():
                     self._detectors.append(detector)
                     logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
-        
+
         # PII-BERT: Try ONNX first, then PyTorch
         if "pii_bert" not in disabled:
             pii_bert_added = False
-            if (models_dir / "pii_bert.onnx").exists():
+            # Check for either regular or INT8 quantized ONNX model
+            pii_onnx_exists = (
+                (models_dir / "pii_bert.onnx").exists() or
+                (models_dir / "pii_bert_int8.onnx").exists()
+            )
+            if pii_onnx_exists:
                 detector = PIIBertONNXDetector(models_dir)
                 if detector.is_available():
                     self._detectors.append(detector)
                     pii_bert_added = True
                     logger.info("PII-BERT: Using ONNX model (fast)")
-            
+
             if not pii_bert_added and self.config.pii_bert_path.exists():
                 detector = PIIBertDetector(
                     self.config.pii_bert_path,

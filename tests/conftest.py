@@ -1,7 +1,7 @@
 """
 Pytest configuration for Chief Resident tests.
 
-Ensures ML models are available during tests while keeping data isolated.
+Ensures ML models and dictionaries are available during tests.
 """
 
 import os
@@ -10,55 +10,64 @@ from pathlib import Path
 
 
 # =============================================================================
-# MODEL PATH CONFIGURATION
+# DATA DIRECTORY CONFIGURATION
 # =============================================================================
 
-# Find the real models directory (not in temp dirs)
-# Priority: CHIEF_RESIDENT_MODELS_DIR env var > local .chief_resident/models > home dir
-def _find_models_dir() -> Path:
-    """Find the models directory with trained ML models."""
-    
-    # 1. Explicit env var for models (highest priority)
-    if env_models := os.environ.get("CHIEF_RESIDENT_MODELS_DIR"):
-        path = Path(env_models)
+def _has_models(models_dir: Path) -> bool:
+    """Check if directory contains required ML models (regular or INT8 quantized)."""
+    return (
+        (models_dir / "phi_bert.onnx").exists() or
+        (models_dir / "phi_bert_int8.onnx").exists()
+    )
+
+
+def _find_data_dir() -> Path:
+    """Find the .chief_resident data directory with models and dictionaries."""
+
+    # 1. Explicit env var (highest priority)
+    if env_home := os.environ.get("CHIEF_RESIDENT_HOME"):
+        path = Path(env_home)
         if path.exists():
             return path
-    
+
     # 2. Check local project directory
-    local_models = Path.cwd() / ".chief_resident" / "models"
-    if local_models.exists() and (local_models / "phi_bert.onnx").exists():
-        return local_models
-    
+    local_dir = Path.cwd() / ".chief_resident"
+    if local_dir.exists() and _has_models(local_dir / "models"):
+        return local_dir
+
     # 3. Check home directory
-    home_models = Path.home() / ".chief_resident" / "models"
-    if home_models.exists() and (home_models / "phi_bert.onnx").exists():
-        return home_models
-    
+    home_dir = Path.home() / ".chief_resident"
+    if home_dir.exists() and _has_models(home_dir / "models"):
+        return home_dir
+
     # 4. Check relative to this file (for CI/CD)
-    repo_models = Path(__file__).parent.parent / ".chief_resident" / "models"
-    if repo_models.exists() and (repo_models / "phi_bert.onnx").exists():
-        return repo_models
-    
+    repo_dir = Path(__file__).parent.parent / ".chief_resident"
+    if repo_dir.exists() and _has_models(repo_dir / "models"):
+        return repo_dir
+
     return None
 
 
-MODELS_DIR = _find_models_dir()
+DATA_DIR = _find_data_dir()
+MODELS_DIR = DATA_DIR / "models" if DATA_DIR else None
 
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_models_path():
+def setup_paths():
     """
-    Ensure CHIEF_RESIDENT_MODELS_DIR is set so tests can find ML models.
-    
+    Configure paths so tests can find ML models and dictionaries.
+
     This runs once at the start of the test session.
-    Tests still use temp directories for data (isolation), but ML models
-    are loaded from the real models directory (read-only, shared).
+    Sets CHIEF_RESIDENT_HOME to enable access to models, dictionaries, etc.
     """
-    if MODELS_DIR:
+    if DATA_DIR:
+        os.environ["CHIEF_RESIDENT_HOME"] = str(DATA_DIR)
         os.environ["CHIEF_RESIDENT_MODELS_DIR"] = str(MODELS_DIR)
-        print(f"\n[conftest] Using models from: {MODELS_DIR}")
+        print(f"\n[conftest] Using data directory: {DATA_DIR}")
+        print(f"[conftest] Using models from: {MODELS_DIR}")
     else:
-        print("\n[conftest] WARNING: No models directory found - ML detectors will be unavailable")
+        print("\n[conftest] WARNING: No .chief_resident directory found")
+        print("[conftest] ML detectors and dictionaries will be unavailable")
 
 
 # =============================================================================

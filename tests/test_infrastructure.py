@@ -402,8 +402,7 @@ class TestPHISafeLogger:
         elif hasattr(logger, 'logger'):
             underlying_logger = logger.logger
         
-        if underlying_logger is None:
-            pytest.skip("Cannot access underlying logger for capture")
+        assert underlying_logger is not None, "Cannot access underlying logger for capture"
         
         underlying_logger.addHandler(handler)
         underlying_logger.setLevel(logging.DEBUG)
@@ -451,8 +450,7 @@ class TestPHISafeLogger:
         elif hasattr(logger, 'logger'):
             underlying_logger = logger.logger
         
-        if underlying_logger is None:
-            pytest.skip("Cannot access underlying logger for capture")
+        assert underlying_logger is not None, "Cannot access underlying logger for capture"
         
         underlying_logger.addHandler(handler)
         underlying_logger.setLevel(logging.DEBUG)
@@ -576,18 +574,12 @@ class TestGateway:
         
         client = GatewayClient(base_url="http://localhost:8080")
         
-        # Attempt chat
-        try:
-            result = client.chat("Hello")
-            # If it returns, verify we either made a request or got a result
-            assert mock_post.called or result is not None, (
-                "chat() should either make request or return result"
-            )
-        except NotImplementedError:
-            pytest.skip("GatewayClient.chat() not implemented")
-        except ConnectionError:
-            # Connection errors are expected since we're mocking
-            assert mock_post.called, "Should have attempted to make request"
+        # Attempt chat - should be implemented
+        result = client.chat("Hello")
+        # Verify we either made a request or got a result
+        assert mock_post.called or result is not None, (
+            "chat() should either make request or return result"
+        )
     
     @patch('requests.post')
     def test_gateway_handles_error_response(self, mock_post):
@@ -704,19 +696,29 @@ class TestReviewModule:
         assert isinstance(pending, list), f"Expected list, got {type(pending)}"
     
     def test_review_queue_has_add_method(self):
-        """Queue should have method to add items."""
+        """Queue should have method to add items for review."""
         from chief_resident.review import ReviewQueue
-        
-        assert hasattr(ReviewQueue, 'add') or hasattr(ReviewQueue, 'add_item')
-    
+
+        # ReviewQueue uses check_span/flag_spans to add items
+        has_add = (
+            hasattr(ReviewQueue, 'add') or
+            hasattr(ReviewQueue, 'add_item') or
+            hasattr(ReviewQueue, 'check_span') or
+            hasattr(ReviewQueue, 'flag_spans')
+        )
+        assert has_add, "ReviewQueue needs a way to add items"
+
     def test_review_queue_has_resolve_method(self):
         """Queue should have method to resolve items."""
         from chief_resident.review import ReviewQueue
-        
+
+        # ReviewQueue uses approve/reject to resolve items
         has_resolve = (
-            hasattr(ReviewQueue, 'resolve') or 
+            hasattr(ReviewQueue, 'resolve') or
             hasattr(ReviewQueue, 'mark_resolved') or
-            hasattr(ReviewQueue, 'complete')
+            hasattr(ReviewQueue, 'complete') or
+            hasattr(ReviewQueue, 'approve') or
+            hasattr(ReviewQueue, 'reject')
         )
         assert has_resolve, "ReviewQueue needs a way to resolve items"
 
@@ -776,8 +778,7 @@ class TestInfrastructureIntegration:
         elif hasattr(logger, 'logger'):
             underlying_logger = logger.logger
         
-        if underlying_logger is None:
-            pytest.skip("Cannot access underlying logger for capture")
+        assert underlying_logger is not None, "Cannot access underlying logger for capture"
         
         underlying_logger.addHandler(handler)
         underlying_logger.setLevel(logging.ERROR)

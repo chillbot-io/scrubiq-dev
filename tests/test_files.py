@@ -86,7 +86,7 @@ class TestFileValidator:
         """PDF extension with wrong magic bytes MUST be rejected."""
         # Not a real PDF
         fake_pdf = b"This is not a PDF file"
-        
+
         with pytest.raises(FileValidationError) as exc_info:
             validate_file(
                 filename="fake.pdf",
@@ -94,9 +94,12 @@ class TestFileValidator:
                 size_bytes=len(fake_pdf),
                 file_content=fake_pdf,
             )
-        
+
         error_msg = str(exc_info.value).lower()
-        assert "magic" in error_msg or "invalid" in error_msg or "mismatch" in error_msg
+        # Error should mention the type mismatch/spoofing
+        assert any(word in error_msg for word in ["magic", "invalid", "mismatch", "match", "spoofing"]), (
+            f"Error should mention file type validation issue: {error_msg}"
+        )
     
     def test_validate_empty_file_rejected(self):
         """Empty files MUST be rejected."""

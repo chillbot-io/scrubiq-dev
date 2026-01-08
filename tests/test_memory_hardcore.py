@@ -639,21 +639,21 @@ class TestMemoryPerformanceHardcore:
         # Insert 100 memories
         for i in range(100):
             store.add_memory(conversation_id=conv, fact=f"Fact {i}")
-        
-        # Time reading 100
+
+        # Time reading 100 (use limit=100 to get all)
         start = time.perf_counter()
-        _ = store.get_memories()
+        _ = store.get_memories(limit=100)
         time_100 = time.perf_counter() - start
-        
+
         # Insert 900 more (total 1000)
         for i in range(900):
             store.add_memory(conversation_id=conv, fact=f"Fact {100+i}")
-        
-        # Time reading 1000
+
+        # Time reading 1000 (use limit=1000 to get all)
         start = time.perf_counter()
-        memories = store.get_memories()
+        memories = store.get_memories(limit=1000)
         time_1000 = time.perf_counter() - start
-        
+
         assert len(memories) >= 1000, f"Only got {len(memories)} memories"
         
         # 1000 should take less than 20x the time of 100 (allows for overhead)
