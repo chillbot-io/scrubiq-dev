@@ -1,7 +1,7 @@
 """Tier 1: ML-based detectors (stubs for model integration)."""
 
 from pathlib import Path
-from typing import List, Optional, Dict
+from typing import Any, Dict, List, Optional
 import logging
 import os
 
@@ -78,7 +78,7 @@ def get_device(device_config: str = "auto", cuda_device_id: int = 0) -> int:
         return -1
 
 
-def get_device_info() -> Dict[str, any]:
+def get_device_info() -> Dict[str, Any]:
     """
     Get detailed device information for diagnostics.
     

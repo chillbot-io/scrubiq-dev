@@ -40,7 +40,7 @@ def redact(req: RedactRequest, cr: ChiefResident = Depends(require_unlocked)):
             entity_type=s.entity_type,
             confidence=s.confidence,
             detector=s.detector,
-            token=getattr(s, 'token', None),
+            token=s.token,
         ) for s in result.spans],
         tokens_created=result.tokens_created,
         needs_review=[ReviewInfo(**r) for r in result.needs_review],
@@ -106,7 +106,7 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
             entity_type=s.entity_type,
             confidence=s.confidence,
             detector=s.detector,
-            token=getattr(s, 'token', None),
+            token=s.token,
         ) for s in result.spans],
         conversation_id=result.conversation_id,
         error=result.error,
@@ -191,7 +191,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked))
                     "entity_type": s.entity_type,
                     "confidence": s.confidence,
                     "detector": s.detector,
-                    "token": getattr(s, 'token', None),
+                    "token": s.token,
                 }
                 for s in redaction.spans
             ]

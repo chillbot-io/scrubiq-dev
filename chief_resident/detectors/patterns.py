@@ -1,48 +1,4 @@
-"""Tier 2: Pattern-based detectors.
-
-CHANGELOG (v2.0):
-- Fixed multi-line ADDRESS detection (discharge summary format)
-- Fixed Irish/Scottish names (O'Connor, McDonald, MacArthur)
-- NAME_PROVIDER now includes Dr./Doctor prefix in span
-- NAME_PROVIDER now includes credentials suffix in span (, RN, PA-C, etc.)
-- Added single-word provider names ("Dr. Ali")
-- Added electronic signature context patterns
-- Expanded credential list (DNP, APRN, PA-C, FNP, CNM, DPM, DDS, DMD, OD, DC)
-- Added VIN (Vehicle Identification Number) - HIPAA required
-- Added Credit Card detection with Luhn validation
-- Added Device Serial Number patterns
-- Added expanded relative/family name patterns
-- Added Military ID patterns (EDIPI)
-
-CHANGELOG (v2.1):
-- Added FALSE_POSITIVE_NAMES filter for common document words
-- Improved credential pattern to require word boundaries
-
-CHANGELOG (v2.9.4):
-- Added ordinal date formats ("3rd of March", "1st January", "22nd of December")
-- Added weekday + date formats ("Fri, Mar 3, 2024", "Monday, January 15")
-- Added date range patterns ("between January 1 and January 15", "March 1-15")
-- Added ISO 8601 datetime patterns ("2024-03-15T14:30:00Z")
-- Added 24-hour time formats with seconds ("14:30:00")
-- Added timezone-aware time patterns ("14:30:00-05:00", "14:30:00Z")
-- Added clinical time contexts ("Surgery began 08:00")
-- Added Biometric Identifiers (Safe Harbor #16)
-- Added Photographic Image Identifiers (Safe Harbor #17)
-- Added Certificate/License Numbers (Safe Harbor #11)
-- Added additional Account Number patterns (Safe Harbor #10)
-- Added Unique Identifier catch-all patterns (Safe Harbor #18)
-- Added SSN patterns for unusual separators (dots, spaces around hyphens)
-- Added European date format (dots): "15.03.1985"
-- Added ROOM/Bed detection patterns
-- BUGFIX: Removed re.I flag from credential patterns (was matching "slept"->PT, "edema"->MA)
-- BUGFIX: Changed patient label patterns from [:\\s]+ to :\\s* (require colon, not just space)
-- BUGFIX: Fixed NAME_FAMILY -> NAME_RELATIVE type mismatch in ground truth
-- Added 85 missing entities to ground truth (75 AGE, 10 ROOM)
-
-NOTE: OCR character substitution patterns (l→1, O→0, S→5, B→8) were removed 
-due to excessive false positives. OCR handling should be done via input 
-normalization before detection, not in pattern matching.
-"""
+"""Tier 2: Pattern-based detectors for PHI/PII entity recognition."""
 
 import re
 from typing import List, Tuple, Set
