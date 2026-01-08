@@ -80,3 +80,70 @@ def temp_data_dir(tmp_path):
     data_dir = tmp_path / ".chief_resident"
     data_dir.mkdir(parents=True, exist_ok=True)
     return data_dir
+
+
+@pytest.fixture(autouse=True)
+def reset_sdk_singleton(tmp_path):
+    """
+    Reset the SDK's global _default_redactor before each test.
+
+    This ensures test isolation by:
+    1. Resetting any existing singleton
+    2. Setting up a unique temp directory for this test
+    3. Cleaning up after the test
+    """
+    from chief_resident.sdk import _reset_default
+
+    # Reset before test
+    _reset_default()
+
+    # Create unique temp data dir for this test
+    test_data_dir = tmp_path / ".chief_resident"
+    test_data_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy models if available (symlink for speed)
+    if MODELS_DIR and MODELS_DIR.exists():
+        test_models_dir = test_data_dir / "models"
+        test_models_dir.mkdir(parents=True, exist_ok=True)
+        for model_file in MODELS_DIR.glob("*"):
+            dest = test_models_dir / model_file.name
+            if not dest.exists():
+                try:
+                    dest.symlink_to(model_file)
+                except OSError:
+                    # Fallback if symlinks not supported
+                    import shutil
+                    shutil.copy2(model_file, dest)
+
+    # Copy dictionaries if available
+    if DATA_DIR:
+        src_dict_dir = DATA_DIR / "dictionaries"
+        if src_dict_dir.exists():
+            test_dict_dir = test_data_dir / "dictionaries"
+            test_dict_dir.mkdir(parents=True, exist_ok=True)
+            for dict_file in src_dict_dir.rglob("*"):
+                if dict_file.is_file():
+                    rel_path = dict_file.relative_to(src_dict_dir)
+                    dest = test_dict_dir / rel_path
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    if not dest.exists():
+                        try:
+                            dest.symlink_to(dict_file)
+                        except OSError:
+                            import shutil
+                            shutil.copy2(dict_file, dest)
+
+    # Set env var to use this test's data directory
+    old_home = os.environ.get("CHIEF_RESIDENT_HOME")
+    os.environ["CHIEF_RESIDENT_HOME"] = str(test_data_dir)
+
+    yield test_data_dir
+
+    # Cleanup after test
+    _reset_default()
+
+    # Restore original env var
+    if old_home:
+        os.environ["CHIEF_RESIDENT_HOME"] = old_home
+    elif "CHIEF_RESIDENT_HOME" in os.environ:
+        del os.environ["CHIEF_RESIDENT_HOME"]
