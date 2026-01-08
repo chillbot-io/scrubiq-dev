@@ -374,8 +374,7 @@ class TestMisconfigurationHandling:
             except (PermissionError, OSError):
                 can_write = False
 
-            if can_write:
-                pytest.skip("Cannot test read-only directory (chmod ineffective in this environment)")
+            assert not can_write, "Cannot test read-only directory (chmod ineffective in this environment)"
 
             config = Config(data_dir=readonly_dir)
 

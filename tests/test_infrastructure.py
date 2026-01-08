@@ -402,8 +402,7 @@ class TestPHISafeLogger:
         elif hasattr(logger, 'logger'):
             underlying_logger = logger.logger
         
-        if underlying_logger is None:
-            pytest.skip("Cannot access underlying logger for capture")
+        assert underlying_logger is not None, "Cannot access underlying logger for capture"
         
         underlying_logger.addHandler(handler)
         underlying_logger.setLevel(logging.DEBUG)
@@ -451,8 +450,7 @@ class TestPHISafeLogger:
         elif hasattr(logger, 'logger'):
             underlying_logger = logger.logger
         
-        if underlying_logger is None:
-            pytest.skip("Cannot access underlying logger for capture")
+        assert underlying_logger is not None, "Cannot access underlying logger for capture"
         
         underlying_logger.addHandler(handler)
         underlying_logger.setLevel(logging.DEBUG)
@@ -576,18 +574,12 @@ class TestGateway:
         
         client = GatewayClient(base_url="http://localhost:8080")
         
-        # Attempt chat
-        try:
-            result = client.chat("Hello")
-            # If it returns, verify we either made a request or got a result
-            assert mock_post.called or result is not None, (
-                "chat() should either make request or return result"
-            )
-        except NotImplementedError:
-            pytest.skip("GatewayClient.chat() not implemented")
-        except ConnectionError:
-            # Connection errors are expected since we're mocking
-            assert mock_post.called, "Should have attempted to make request"
+        # Attempt chat - should be implemented
+        result = client.chat("Hello")
+        # Verify we either made a request or got a result
+        assert mock_post.called or result is not None, (
+            "chat() should either make request or return result"
+        )
     
     @patch('requests.post')
     def test_gateway_handles_error_response(self, mock_post):
@@ -786,8 +778,7 @@ class TestInfrastructureIntegration:
         elif hasattr(logger, 'logger'):
             underlying_logger = logger.logger
         
-        if underlying_logger is None:
-            pytest.skip("Cannot access underlying logger for capture")
+        assert underlying_logger is not None, "Cannot access underlying logger for capture"
         
         underlying_logger.addHandler(handler)
         underlying_logger.setLevel(logging.ERROR)

@@ -78,23 +78,19 @@ def corpus_path(test_dir) -> Path:
 @pytest.fixture(scope="session")
 def ground_truth_corpus(corpus_path) -> List[Dict]:
     """Load ground truth test corpus."""
-    if not corpus_path.exists():
-        pytest.skip(f"Corpus not found: {corpus_path}")
-    
+    assert corpus_path.exists(), f"Corpus not found: {corpus_path}"
+
     with open(corpus_path) as f:
         data = json.load(f)
-    
+
     return data.get("samples", [])
 
 
 @pytest.fixture(scope="session")
 def chief_resident_class():
     """Import ChiefResident class."""
-    try:
-        from chief_resident.core import ChiefResident
-        return ChiefResident
-    except ImportError as e:
-        pytest.skip(f"chief_resident not installed: {e}")
+    from chief_resident.core import ChiefResident
+    return ChiefResident
 
 
 @pytest.fixture(scope="function")
@@ -112,26 +108,25 @@ def temp_data_dir():
 @pytest.fixture(scope="function")
 def chief_resident(chief_resident_class, temp_data_dir):
     """Create unlocked ChiefResident instance.
-    
+
     This fixture requires ML models to be available.
-    Tests will skip if models aren't loaded within timeout.
+    Tests will fail if models aren't loaded within timeout.
     """
     from chief_resident.config import Config
-    
+
     config = Config(data_dir=temp_data_dir)
-    
+
     cr = chief_resident_class(config=config, pin=TEST_PIN)
-    
+
     # Wait for models to load
     start = time.time()
     while time.time() - start < MODELS_TIMEOUT:
         if cr.is_models_ready():
             break
         time.sleep(0.5)
-    
-    if not cr.is_models_ready():
-        pytest.skip("ML models not available within timeout")
-    
+
+    assert cr.is_models_ready(), "ML models not available within timeout"
+
     yield cr
     
     # Cleanup
@@ -402,8 +397,7 @@ class TestPHIRecall:
     
     def test_critical_phi_types_high_recall(self, chief_resident, ground_truth_corpus):
         """Critical PHI types must have >99.5% recall."""
-        if not ground_truth_corpus:
-            pytest.skip("Ground truth corpus not loaded")
+        assert ground_truth_corpus, "Ground truth corpus not loaded"
         
         results = {phi_type: {"total": 0, "detected": 0} for phi_type in CRITICAL_PHI_TYPES}
         
@@ -607,9 +601,8 @@ class TestEdgeCases:
     def test_extremely_long_text(self, chief_resident):
         """Real long clinical document from fixture."""
         doc_path = Path(__file__).parent / "fixtures" / "synthetic_hospital_record.txt"
-        
-        if not doc_path.exists():
-            pytest.skip(f"Fixture not found: {doc_path}")
+
+        assert doc_path.exists(), f"Fixture not found: {doc_path}"
         
         text = doc_path.read_text()
         print(f"\nDocument size: {len(text):,} chars ({len(text)//1024}KB)")

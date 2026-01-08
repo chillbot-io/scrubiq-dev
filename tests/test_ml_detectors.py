@@ -38,37 +38,33 @@ def config():
 
 @pytest.fixture(scope="module")
 def onnx_detector(config):
-    """Create ONNX detector, skip if unavailable."""
+    """Create ONNX detector."""
     detector = ONNXDetector(config.models_dir)
-    if not detector.is_available():
-        pytest.skip("ONNX detector not available (models not loaded)")
+    assert detector.is_available(), "ONNX detector not available (models not loaded)"
     return detector
 
 
 @pytest.fixture(scope="module")
 def phi_bert_detector(config):
-    """Create PHI-BERT ONNX detector, skip if unavailable."""
+    """Create PHI-BERT ONNX detector."""
     detector = PHIBertONNXDetector(config.models_dir)
-    if not detector.is_available():
-        pytest.skip("PHI-BERT ONNX detector not available")
+    assert detector.is_available(), "PHI-BERT ONNX detector not available"
     return detector
 
 
 @pytest.fixture(scope="module")
 def pii_bert_detector(config):
-    """Create PII-BERT ONNX detector, skip if unavailable."""
+    """Create PII-BERT ONNX detector."""
     detector = PIIBertONNXDetector(config.models_dir)
-    if not detector.is_available():
-        pytest.skip("PII-BERT ONNX detector not available")
+    assert detector.is_available(), "PII-BERT ONNX detector not available"
     return detector
 
 
 @pytest.fixture(scope="module")
 def dictionary_detector(config):
-    """Create dictionary detector, skip if unavailable."""
+    """Create dictionary detector."""
     detector = DictionaryDetector(config.dictionaries_dir)
-    if not detector.is_available():
-        pytest.skip("Dictionary detector not available")
+    assert detector.is_available(), "Dictionary detector not available"
     return detector
 
 
@@ -381,11 +377,10 @@ class TestDictionaryDetector:
             else:
                 missed_drugs.append(drug)
         
-        # Should detect at least half the drugs, or skip if dictionary is minimal
-        if len(detected_drugs) == 0:
-            pytest.skip(f"Dictionary doesn't include common drugs: {drugs}")
-        
-        # If some drugs detected, verify reasonable coverage
+        # Should detect at least some drugs
+        assert len(detected_drugs) > 0, f"Dictionary doesn't include common drugs: {drugs}"
+
+        # Verify reasonable coverage
         assert len(detected_drugs) >= len(drugs) // 2, (
             f"Only detected {detected_drugs}, missed {missed_drugs}"
         )
@@ -784,9 +779,8 @@ class TestDetectorIntegration:
         
         onnx_available = onnx.is_available()
         ml_available = ml.is_available()
-        
-        if not onnx_available and not ml_available:
-            pytest.skip("No ML detectors available")
+
+        assert onnx_available or ml_available, "No ML detectors available"
         
         if onnx_available:
             onnx_spans = onnx.detect(text)

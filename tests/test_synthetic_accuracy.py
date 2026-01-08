@@ -18,11 +18,10 @@ REPORTS_PATH = Path("tests/reports")
 @pytest.fixture(scope="module")
 def samples():
     """Load synthetic test samples."""
-    if not FIXTURES_PATH.exists():
-        pytest.skip(
-            f"Fixtures not found. Generate first:\n"
-            f"  python scripts/generate_synthetic_phi.py -n 100"
-        )
+    assert FIXTURES_PATH.exists(), (
+        f"Fixtures not found. Generate first:\n"
+        f"  python scripts/generate_synthetic_phi.py -n 100"
+    )
     with open(FIXTURES_PATH) as f:
         data = json.load(f)
     print(f"\nLoaded {len(data)} samples from {FIXTURES_PATH}")
@@ -209,9 +208,8 @@ class TestByDifficulty:
     def test_minimum_recall_by_difficulty(self, samples, redactor, difficulty, threshold):
         """Each difficulty level must meet minimum recall."""
         filtered = [s for s in samples if s.get("difficulty") == difficulty]
-        
-        if not filtered:
-            pytest.skip(f"No {difficulty} samples in fixtures")
+
+        assert filtered, f"No {difficulty} samples in fixtures"
         
         total = 0
         detected = 0
@@ -270,9 +268,8 @@ class TestByCategory:
     def test_phi_recall_minimum(self, samples, redactor):
         """PHI (healthcare) must have high recall - it's our core use case."""
         phi_samples = [s for s in samples if s.get("category") == "PHI"]
-        
-        if not phi_samples:
-            pytest.skip("No PHI samples")
+
+        assert phi_samples, "No PHI samples in fixtures"
         
         total = 0
         detected = 0
@@ -421,9 +418,8 @@ class TestAdversarial:
     def test_unicode_evasion(self, samples, redactor):
         """Test detection of unicode lookalike attacks."""
         adversarial = [s for s in samples if s.get("difficulty") == "adversarial"]
-        
-        if not adversarial:
-            pytest.skip("No adversarial samples")
+
+        assert adversarial, "No adversarial samples in fixtures"
         
         # Look for samples with unicode tricks
         unicode_missed = []

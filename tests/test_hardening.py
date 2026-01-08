@@ -76,11 +76,8 @@ CHAOS_CONFIG = {
 @pytest.fixture(scope="session")
 def chief_resident_class():
     """Import ChiefResident class."""
-    try:
-        from chief_resident.core import ChiefResident
-        return ChiefResident
-    except ImportError as e:
-        pytest.skip(f"chief_resident not installed: {e}")
+    from chief_resident.core import ChiefResident
+    return ChiefResident
 
 
 @pytest.fixture(scope="function")
@@ -895,9 +892,8 @@ class TestMemory:
         """Memory should not leak over iterations."""
         gc.collect()
         baseline = self._get_memory_mb()
-        
-        if baseline == 0:
-            pytest.skip("psutil not available")
+
+        assert baseline > 0, "psutil not available - required for memory tests"
         
         for iteration in range(CHAOS_CONFIG["stress_iterations"]):
             text = f"Patient John Smith #{iteration}, SSN 123-45-{iteration:04d}"
