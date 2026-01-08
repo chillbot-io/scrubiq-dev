@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Set
 import logging
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ def validate_data_path(path: Path) -> bool:
     Validate data directory path is safe.
     
     Returns False if path is:
+    - Root directory (/)
     - A forbidden system directory
     - A subdirectory of a forbidden path (e.g., /etc/chief_resident)
     
@@ -44,6 +45,11 @@ def validate_data_path(path: Path) -> bool:
     """
     resolved = path.resolve()
     path_str = str(resolved)
+    
+    # Reject root directory explicitly
+    if path_str == "/" or path_str == "\\":
+        logger.warning(f"Data path {path} is root directory - rejected")
+        return False
     
     # Check forbidden paths - reject exact match or any subdirectory
     for forbidden in FORBIDDEN_PATHS:
@@ -182,6 +188,11 @@ class Config:
     api_host: str = "127.0.0.1"
     api_port: int = 8741
 
+    # Model Loading Behavior
+    model_timeout_seconds: int = 45
+    on_model_timeout: str = "error"  # "error" | "degraded"
+    disabled_detectors: Set[str] = field(default_factory=set)
+
     def __post_init__(self):
         """Validate configuration values."""
         # Validate face_redaction_method
@@ -218,6 +229,18 @@ class Config:
         
         if self.api_port < 1 or self.api_port > 65535:
             raise ValueError("api_port must be between 1 and 65535")
+        
+        # Validate on_model_timeout
+        valid_timeout_modes = {"error", "degraded"}
+        if self.on_model_timeout not in valid_timeout_modes:
+            raise ValueError(
+                f"Invalid on_model_timeout '{self.on_model_timeout}'. "
+                f"Must be one of: {', '.join(valid_timeout_modes)}"
+            )
+        
+        # Validate model_timeout_seconds
+        if self.model_timeout_seconds < 1:
+            raise ValueError("model_timeout_seconds must be at least 1")
 
     def ensure_directories(self) -> None:
         """Create data directories with secure permissions (0700)."""

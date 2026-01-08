@@ -697,7 +697,9 @@ class TestTokenSecurity:
     def test_token_collision_resistance(self, token_store):
         """Different entity types should not have token collisions."""
         tokens = {}
-        entity_types = ["NAME_PATIENT", "NAME_PROVIDER", "SSN", "MRN", "EMAIL"]
+        # Use non-NAME types since NAME types intentionally fuzzy match
+        # (same person as patient/provider should get same token)
+        entity_types = ["SSN", "MRN", "EMAIL", "PHONE", "ADDRESS"]
         
         for etype in entity_types:
             token = token_store.get_or_create(
@@ -902,7 +904,8 @@ class TestSQLInjection:
         
         for injection in injection_values:
             # Should not raise or corrupt database
-            token = token_store.get_or_create(injection, "NAME_PATIENT")
+            # Use SSN type to avoid fuzzy matching (NAME types fuzzy match on "last name")
+            token = token_store.get_or_create(injection, "SSN")
             
             # Should be able to retrieve the value
             retrieved = token_store.get(token)

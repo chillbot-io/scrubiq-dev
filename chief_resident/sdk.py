@@ -404,6 +404,11 @@ class RedactionResult:
         """Set of entity types found."""
         return {e.type for e in self._entities}
     
+    @property
+    def spans(self) -> List[Entity]:
+        """Alias for entities (backward compatibility)."""
+        return self._entities
+    
     # ─── Methods ───
     
     def restore(self, mode: str = "original") -> str:
@@ -433,6 +438,7 @@ class RedactionResult:
         return {
             "text": self._text,
             "entities": [e.to_dict() for e in self._entities],
+            "spans": [e.to_dict() for e in self._entities],  # Backward compat
             "tokens": self._tokens,
             "has_phi": self.has_phi,
             "mapping": self._mapping,
@@ -516,6 +522,7 @@ class ScanResult:
         return {
             "has_phi": self.has_phi,
             "entities": [e.to_dict() for e in self._entities],
+            "spans": [e.to_dict() for e in self._entities],  # Backward compat
             "entity_types": list(self.entity_types),
             "stats": self._stats,
             "error": self._error,
@@ -580,6 +587,7 @@ class ChatResult:
             "tokens_used": self.tokens_used,
             "latency_ms": self.latency_ms,
             "entities": [e.to_dict() for e in self.entities],
+            "spans": [e.to_dict() for e in self.entities],  # Backward compat
             "conversation_id": self.conversation_id,
             "error": self.error,
         }
@@ -621,10 +629,16 @@ class FileResult:
     def has_phi(self) -> bool:
         return len(self.entities) > 0
     
+    @property
+    def spans(self) -> List[Entity]:
+        """Alias for entities (backward compatibility)."""
+        return self.entities
+    
     def to_dict(self) -> Dict[str, Any]:
         return {
             "text": self.text,
             "entities": [e.to_dict() for e in self.entities],
+            "spans": [e.to_dict() for e in self.entities],  # Backward compat
             "tokens": self.tokens,
             "pages": self.pages,
             "job_id": self.job_id,
@@ -959,6 +973,17 @@ class Redactor:
         self._review_threshold = review_threshold if review_threshold is not None else self._config.review_threshold
         self._patterns = patterns if patterns is not None else self._config.patterns
         
+        # Sync overrides back to config for property access
+        self._config.thresholds = self._thresholds
+        self._config.entity_types = self._entity_types
+        self._config.exclude_types = self._exclude_types
+        self._config.safe_harbor = self._safe_harbor
+        self._config.coreference = self._coreference
+        self._config.device = self._device
+        self._config.workers = self._workers
+        self._config.review_threshold = self._review_threshold
+        self._config.patterns = self._patterns
+        
         # Allowlist
         self._allowlist: Set[str] = set(allowlist or self._config.allowlist or [])
         env_allowlist = _env_list("CHIEF_RESIDENT_ALLOWLIST")
@@ -1192,11 +1217,11 @@ class Redactor:
             core_result = self._cr.redact(text)
             
             # Convert spans to entities
-            entities = [Entity.from_span(s) for s in core_result.spans]
+            all_entities = [Entity.from_span(s) for s in core_result.spans]
             
             # Add custom pattern matches
             for span in custom_spans:
-                entities.append(Entity(
+                all_entities.append(Entity(
                     text=span["text"],
                     type=span["type"],
                     confidence=1.0,
@@ -1205,15 +1230,21 @@ class Redactor:
                     detector="custom_pattern",
                 ))
             
-            # Apply per-call filters
-            if effective_threshold or allowlist or entity_types or exclude_types:
-                entities = self._filter_entities(
-                    entities,
-                    threshold=effective_threshold,
-                    allowlist=allowlist,
-                    entity_types=entity_types,
-                    exclude_types=exclude_types,
-                )
+            # Apply filters (constructor settings + per-call overrides) and restore filtered-out tokens
+            result_text = core_result.redacted
+            entities = self._filter_entities(
+                all_entities,
+                threshold=effective_threshold,
+                allowlist=allowlist,
+                entity_types=entity_types,
+                exclude_types=exclude_types,
+            )
+            
+            # Find tokens that were filtered out and restore them
+            kept_tokens = {e.token for e in entities if e.token}
+            for entity in all_entities:
+                if entity.token and entity.token not in kept_tokens:
+                    result_text = result_text.replace(entity.token, entity.text)
             
             # Build token mapping
             mapping = {}
@@ -1244,7 +1275,7 @@ class Redactor:
                 self._stats_by_type[entity.type] = self._stats_by_type.get(entity.type, 0) + 1
             
             result = RedactionResult(
-                text=core_result.redacted,
+                text=result_text,
                 entities=entities,
                 tokens=core_result.tokens_created,
                 needs_review=review_items,
@@ -1307,25 +1338,31 @@ class Redactor:
         entity_types: Optional[List[str]] = None,
         exclude_types: Optional[List[str]] = None,
     ) -> List[Entity]:
-        """Filter entities based on per-call overrides."""
+        """Filter entities based on constructor settings + per-call overrides."""
         result = []
         
+        # Combine constructor allowlist with per-call allowlist
         combined_allowlist = self._allowlist.copy()
         if allowlist:
             combined_allowlist.update(allowlist)
         allowlist_lower = {a.lower() for a in combined_allowlist}
         
+        # Use constructor defaults if per-call not specified
+        effective_threshold = threshold if threshold is not None else self._threshold
+        effective_entity_types = entity_types if entity_types is not None else self._entity_types
+        effective_exclude_types = exclude_types if exclude_types is not None else self._exclude_types
+        
         for entity in entities:
             # Threshold filter
-            if threshold and entity.confidence < threshold:
+            if effective_threshold and entity.confidence < effective_threshold:
                 continue
             
-            # Type include filter
-            if entity_types and entity.type not in entity_types:
+            # Type include filter (only keep entities matching these types)
+            if effective_entity_types and entity.type not in effective_entity_types:
                 continue
             
-            # Type exclude filter
-            if exclude_types and entity.type in exclude_types:
+            # Type exclude filter (remove entities matching these types)
+            if effective_exclude_types and entity.type in effective_exclude_types:
                 continue
             
             # Allowlist filter

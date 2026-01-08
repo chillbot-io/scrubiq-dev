@@ -103,8 +103,11 @@ class TestConfigCreation:
         assert config.coref_enabled is False
         assert config.pin_min_length == 8
     
-    def test_config_paths_computed_from_data_dir(self):
+    def test_config_paths_computed_from_data_dir(self, monkeypatch):
         """db_path and models_dir must be computed from data_dir."""
+        # Clear env var so models_dir is computed from data_dir
+        monkeypatch.delenv("CHIEF_RESIDENT_MODELS_DIR", raising=False)
+        
         with tempfile.TemporaryDirectory() as td:
             data_dir = Path(td)
             config = Config(data_dir=data_dir)

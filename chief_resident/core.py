@@ -251,6 +251,46 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     def is_models_loading(self) -> bool:
         return self._models_loading or self._llm_loading
 
+    def _wait_for_models(self, timeout: float = None) -> bool:
+        """
+        Block until models are loaded or timeout.
+        
+        Args:
+            timeout: Seconds to wait (default: config.model_timeout_seconds)
+            
+        Returns:
+            True if models ready, False if degraded mode
+            
+        Raises:
+            TimeoutError: If timeout and on_model_timeout == "error"
+        """
+        if timeout is None:
+            timeout = self.config.model_timeout_seconds
+        
+        if not self._models_loading:
+            return True
+        
+        start = time.time()
+        poll_interval = 0.1  # 100ms
+        
+        while self._models_loading:
+            elapsed = time.time() - start
+            if elapsed >= timeout:
+                if self.config.on_model_timeout == "error":
+                    raise TimeoutError(
+                        f"Models failed to load within {timeout}s. "
+                        "Set on_model_timeout='degraded' to continue with pattern-based detection."
+                    )
+                else:
+                    logger.warning(
+                        f"Models not loaded after {timeout}s, continuing in degraded mode "
+                        "(pattern-based detection only)"
+                    )
+                    return False
+            time.sleep(poll_interval)
+        
+        return True
+
     def get_token_count(self) -> int:
         if self._store is None:
             return 0
@@ -331,6 +371,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
             self._audit = AuditLog(self._db, self._session_id)
             self._conversations = ConversationStore(self._db)
+            
+            # Save previous conversation to restore after unlock
+            _prev_conv_id = self._current_conversation_id
+            
             self._current_conversation_id = None
             self._store = None
             self._entity_graph = None  # Reset entity graph
@@ -364,6 +408,13 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
                 t = threading.Thread(target=target, daemon=True, name=name)
                 self._background_threads.append(t)
                 t.start()
+
+            # Restore previous conversation if there was one
+            if _prev_conv_id is not None:
+                try:
+                    self.set_current_conversation(_prev_conv_id)
+                except Exception:
+                    pass  # Conversation may have been deleted
 
             _add_timing_jitter()
             return True
@@ -573,8 +624,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         
         start = time.time()
         
-        if self._models_loading:
-            raise RuntimeError("MODELS_LOADING")
+        self._wait_for_models()
         if self._detectors is None:
             raise RuntimeError("Detectors not initialized")
 
@@ -641,8 +691,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         """Detect PHI for visual redaction (image black boxes)."""
         self._require_unlock()
         
-        if self._models_loading:
-            raise RuntimeError("MODELS_LOADING")
+        self._wait_for_models()
         if self._detectors is None:
             raise RuntimeError("Detectors not initialized")
         

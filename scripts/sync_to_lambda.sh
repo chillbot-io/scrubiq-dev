@@ -2,7 +2,7 @@
 # sync_to_lambda.sh - Run from local machine to sync code to Lambda
 # Usage: ./sync_to_lambda.sh [setup|sync|test|ssh]
 
-LAMBDA_HOST="ubuntu@132.145.129.134"
+LAMBDA_HOST="ubuntu@129.80.217.9"
 LAMBDA_DIR="~/chief_resident"
 LOCAL_DIR="/mnt/d/chief_resident"
 

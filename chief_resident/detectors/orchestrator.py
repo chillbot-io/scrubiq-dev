@@ -110,23 +110,29 @@ class DetectorOrchestrator:
         self.parallel = parallel
         self.enable_structured = enable_structured
 
-        # Initialize core detectors (always enabled)
-        self._detectors: List[BaseDetector] = [
-            ChecksumDetector(),
-            PatternDetector(),
-            AdditionalPatternDetector(),  # NEW: EMPLOYER, AGE, HEALTH_PLAN_ID
-        ]
+        # Get disabled detectors from config
+        disabled = self.config.disabled_detectors if self.config else set()
+
+        # Initialize core detectors (unless disabled)
+        self._detectors: List[BaseDetector] = []
+        
+        if "checksum" not in disabled:
+            self._detectors.append(ChecksumDetector())
+        if "patterns" not in disabled:
+            self._detectors.append(PatternDetector())
+        if "additional_patterns" not in disabled:
+            self._detectors.append(AdditionalPatternDetector())
         
         # Add domain-specific detectors based on configuration
-        if enable_secrets:
+        if enable_secrets and "secrets" not in disabled:
             self._detectors.append(SecretsDetector())
             logger.info("SecretsDetector enabled (API keys, tokens, credentials)")
         
-        if enable_financial:
+        if enable_financial and "financial" not in disabled:
             self._detectors.append(FinancialDetector())
             logger.info("FinancialDetector enabled (CUSIP, ISIN, crypto)")
         
-        if enable_government:
+        if enable_government and "government" not in disabled:
             self._detectors.append(GovernmentDetector())
             logger.info("GovernmentDetector enabled (classification, contracts)")
 
@@ -134,7 +140,7 @@ class DetectorOrchestrator:
         self._add_ml_detectors()
 
         # Add dictionary detector if dictionaries exist
-        if self.config.dictionaries_dir.exists():
+        if "dictionaries" not in disabled and self.config.dictionaries_dir.exists():
             self._detectors.append(DictionaryDetector(self.config.dictionaries_dir))
             logger.info(f"DictionaryDetector enabled ({self.config.dictionaries_dir})")
         
@@ -143,47 +149,50 @@ class DetectorOrchestrator:
 
     def _add_ml_detectors(self):
         """Add ML detectors, preferring ONNX over PyTorch."""
+        disabled = self.config.disabled_detectors if self.config else set()
         models_dir = self.config.models_dir
         device = self.config.device
         cuda_device_id = self.config.cuda_device_id
         
         # PHI-BERT: Try ONNX first, then PyTorch
-        phi_bert_added = False
-        if (models_dir / "phi_bert.onnx").exists():
-            detector = PHIBertONNXDetector(models_dir)
-            if detector.is_available():
-                self._detectors.append(detector)
-                phi_bert_added = True
-                logger.info("PHI-BERT: Using ONNX model (fast)")
-        
-        if not phi_bert_added and self.config.phi_bert_path.exists():
-            detector = PHIBertDetector(
-                self.config.phi_bert_path,
-                device=device,
-                cuda_device_id=cuda_device_id,
-            )
-            if detector.is_available():
-                self._detectors.append(detector)
-                logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
+        if "phi_bert" not in disabled:
+            phi_bert_added = False
+            if (models_dir / "phi_bert.onnx").exists():
+                detector = PHIBertONNXDetector(models_dir)
+                if detector.is_available():
+                    self._detectors.append(detector)
+                    phi_bert_added = True
+                    logger.info("PHI-BERT: Using ONNX model (fast)")
+            
+            if not phi_bert_added and self.config.phi_bert_path.exists():
+                detector = PHIBertDetector(
+                    self.config.phi_bert_path,
+                    device=device,
+                    cuda_device_id=cuda_device_id,
+                )
+                if detector.is_available():
+                    self._detectors.append(detector)
+                    logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
         
         # PII-BERT: Try ONNX first, then PyTorch
-        pii_bert_added = False
-        if (models_dir / "pii_bert.onnx").exists():
-            detector = PIIBertONNXDetector(models_dir)
-            if detector.is_available():
-                self._detectors.append(detector)
-                pii_bert_added = True
-                logger.info("PII-BERT: Using ONNX model (fast)")
-        
-        if not pii_bert_added and self.config.pii_bert_path.exists():
-            detector = PIIBertDetector(
-                self.config.pii_bert_path,
-                device=device,
-                cuda_device_id=cuda_device_id,
-            )
-            if detector.is_available():
-                self._detectors.append(detector)
-                logger.info(f"PII-BERT: Using PyTorch model on {detector.get_device_used()}")
+        if "pii_bert" not in disabled:
+            pii_bert_added = False
+            if (models_dir / "pii_bert.onnx").exists():
+                detector = PIIBertONNXDetector(models_dir)
+                if detector.is_available():
+                    self._detectors.append(detector)
+                    pii_bert_added = True
+                    logger.info("PII-BERT: Using ONNX model (fast)")
+            
+            if not pii_bert_added and self.config.pii_bert_path.exists():
+                detector = PIIBertDetector(
+                    self.config.pii_bert_path,
+                    device=device,
+                    cuda_device_id=cuda_device_id,
+                )
+                if detector.is_available():
+                    self._detectors.append(detector)
+                    logger.info(f"PII-BERT: Using PyTorch model on {detector.get_device_used()}")
 
     def detect(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> List[Span]:
         """
