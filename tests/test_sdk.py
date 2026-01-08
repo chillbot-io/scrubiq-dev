@@ -602,15 +602,12 @@ class TestRedactorClass:
         assert r.token_count == 0
 
         result1 = r.redact("John Smith")
-        # Only check token count if redaction succeeded
-        if not result1.error:
-            assert r.token_count >= 1
+        assert result1.error is None, f"Redaction failed: {result1.error}"
+        assert r.token_count >= 1
 
-            result2 = r.redact("Jane Doe")
-            if not result2.error:
-                assert r.token_count >= 2
-        else:
-            pytest.skip(f"Redaction failed: {result1.error}")
+        result2 = r.redact("Jane Doe")
+        assert result2.error is None, f"Redaction failed: {result2.error}"
+        assert r.token_count >= 2
     
     def test_redactor_config_property(self):
         """config property should return current configuration."""
@@ -1048,10 +1045,7 @@ class TestIntegration:
 
         result = redact(note)
 
-        # Skip if redaction failed
-        if result.error:
-            pytest.skip(f"Redaction failed: {result.error}")
-
+        assert result.error is None, f"Redaction failed: {result.error}"
         assert "John Smith" not in result.text
         assert "12345678" not in result.text
         assert "[" in result.text and "]" in result.text
@@ -1093,9 +1087,8 @@ class TestIntegration:
         result1 = r1.redact("John Smith")
         result2 = r2.redact("Jane Doe")
 
-        # Skip if redaction failed (models not loaded)
-        if result1.error or result2.error:
-            pytest.skip(f"Redaction failed: {result1.error or result2.error}")
+        assert result1.error is None, f"Redaction 1 failed: {result1.error}"
+        assert result2.error is None, f"Redaction 2 failed: {result2.error}"
 
         # Tokens should start at _1 for both (isolated)
         assert (
