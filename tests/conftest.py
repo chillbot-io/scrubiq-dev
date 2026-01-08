@@ -15,30 +15,38 @@ from pathlib import Path
 
 # Find the real models directory (not in temp dirs)
 # Priority: CHIEF_RESIDENT_MODELS_DIR env var > local .chief_resident/models > home dir
+def _has_models(models_dir: Path) -> bool:
+    """Check if directory contains required ML models (regular or INT8 quantized)."""
+    return (
+        (models_dir / "phi_bert.onnx").exists() or
+        (models_dir / "phi_bert_int8.onnx").exists()
+    )
+
+
 def _find_models_dir() -> Path:
     """Find the models directory with trained ML models."""
-    
+
     # 1. Explicit env var for models (highest priority)
     if env_models := os.environ.get("CHIEF_RESIDENT_MODELS_DIR"):
         path = Path(env_models)
         if path.exists():
             return path
-    
+
     # 2. Check local project directory
     local_models = Path.cwd() / ".chief_resident" / "models"
-    if local_models.exists() and (local_models / "phi_bert.onnx").exists():
+    if local_models.exists() and _has_models(local_models):
         return local_models
-    
+
     # 3. Check home directory
     home_models = Path.home() / ".chief_resident" / "models"
-    if home_models.exists() and (home_models / "phi_bert.onnx").exists():
+    if home_models.exists() and _has_models(home_models):
         return home_models
-    
+
     # 4. Check relative to this file (for CI/CD)
     repo_models = Path(__file__).parent.parent / ".chief_resident" / "models"
-    if repo_models.exists() and (repo_models / "phi_bert.onnx").exists():
+    if repo_models.exists() and _has_models(repo_models):
         return repo_models
-    
+
     return None
 
 
