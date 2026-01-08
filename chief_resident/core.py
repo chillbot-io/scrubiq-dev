@@ -711,6 +711,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._require_unlock()
         self._timeout.touch()
 
+        if not isinstance(text, str):
+            raise TypeError("text must be a string")
+
         mode = mode or self._privacy_mode
         use_safe_harbor = mode == PrivacyMode.SAFE_HARBOR
 

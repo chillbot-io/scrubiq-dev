@@ -1300,16 +1300,18 @@ class Redactor:
             
         except Exception as e:
             self._stats["errors"] += 1
-            
+
             if self._on_error:
                 try:
                     self._on_error(e, {"operation": "redact", "text_length": len(text)})
                 except Exception:
                     pass
-            
+
             logger.exception(f"Redaction failed: {e}")
+            # SECURITY: Do not return original PHI on error - return placeholder
+            # This prevents PHI exposure when redaction fails
             return RedactionResult(
-                text=text,
+                text="[REDACTION_FAILED]",
                 entities=[],
                 tokens=[],
                 needs_review=[],

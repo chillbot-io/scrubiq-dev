@@ -704,19 +704,29 @@ class TestReviewModule:
         assert isinstance(pending, list), f"Expected list, got {type(pending)}"
     
     def test_review_queue_has_add_method(self):
-        """Queue should have method to add items."""
+        """Queue should have method to add items for review."""
         from chief_resident.review import ReviewQueue
-        
-        assert hasattr(ReviewQueue, 'add') or hasattr(ReviewQueue, 'add_item')
-    
+
+        # ReviewQueue uses check_span/flag_spans to add items
+        has_add = (
+            hasattr(ReviewQueue, 'add') or
+            hasattr(ReviewQueue, 'add_item') or
+            hasattr(ReviewQueue, 'check_span') or
+            hasattr(ReviewQueue, 'flag_spans')
+        )
+        assert has_add, "ReviewQueue needs a way to add items"
+
     def test_review_queue_has_resolve_method(self):
         """Queue should have method to resolve items."""
         from chief_resident.review import ReviewQueue
-        
+
+        # ReviewQueue uses approve/reject to resolve items
         has_resolve = (
-            hasattr(ReviewQueue, 'resolve') or 
+            hasattr(ReviewQueue, 'resolve') or
             hasattr(ReviewQueue, 'mark_resolved') or
-            hasattr(ReviewQueue, 'complete')
+            hasattr(ReviewQueue, 'complete') or
+            hasattr(ReviewQueue, 'approve') or
+            hasattr(ReviewQueue, 'reject')
         )
         assert has_resolve, "ReviewQueue needs a way to resolve items"
 
