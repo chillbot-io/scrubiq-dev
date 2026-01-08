@@ -1018,9 +1018,9 @@ class Redactor:
             else:
                 data_path = Path(tempfile.mkdtemp(prefix="chief_resident_"))
                 self._temp_dir = data_path  # Track for cleanup
-        
-        # Auto-generate PIN if not provided (must be numeric for core)
-        self._pin = pin or ''.join([str(secrets.randbelow(10)) for _ in range(16)])
+
+        # PIN: param > env var > auto-generate
+        self._pin = pin or os.environ.get("CHIEF_RESIDENT_PIN") or ''.join([str(secrets.randbelow(10)) for _ in range(16)])
         
         # Create core config
         core_config = Config(
