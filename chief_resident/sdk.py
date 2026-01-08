@@ -1247,11 +1247,14 @@ class Redactor:
                 if entity.token and entity.token not in kept_tokens:
                     result_text = result_text.replace(entity.token, entity.text)
             
-            # Build token mapping
+            # Build token mapping - keep the longest text for each token
+            # This handles coreference where "John Smith" and "Smith" share a token
             mapping = {}
             for entity in entities:
                 if entity.token:
-                    mapping[entity.token] = entity.text
+                    existing = mapping.get(entity.token)
+                    if existing is None or len(entity.text) > len(existing):
+                        mapping[entity.token] = entity.text
             
             # Convert review items
             review_items = [

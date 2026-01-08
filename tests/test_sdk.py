@@ -1052,8 +1052,8 @@ class TestIntegration:
 
         restored = restore(result.text, result.mapping)
         # The full name "John Smith" should be restored
-        # Note: If coref matches "Smith" to "John Smith", both should restore correctly
-        assert "Smith" in restored, f"Expected 'Smith' in restored text: {restored}"
+        # Coreference links "Mr. Smith" to "John Smith", so restore uses the full name
+        assert "John Smith" in restored, f"Expected 'John Smith' in restored text: {restored}"
     
     def test_multiple_same_entity(self):
         """Same entity appearing multiple times should use same token."""
