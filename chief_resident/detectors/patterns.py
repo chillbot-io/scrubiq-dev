@@ -360,10 +360,12 @@ _CREDENTIALS = (
 # These patterns capture the FULL span including Dr./Doctor prefix and credential suffixes
 
 # Single-word provider name with Dr.: "Dr. Ali", "Dr. Singh" (common in consult notes)
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME})\b', 'NAME_PROVIDER', 0.88, 1, re.I)
+# NOTE: No re.I - _NAME must stay case-sensitive to avoid matching "from", "the", etc.
+add_pattern(rf'((?:[Dd][Rr]\.?|[Dd]octor)[ \t]+{_NAME})\b', 'NAME_PROVIDER', 0.88, 1)
 
 # Dr./Doctor + First Last: "Dr. John Smith", "Doctor Jane Doe"
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1, re.I)
+# NOTE: No re.I - _NAME must stay case-sensitive to avoid matching lowercase words
+add_pattern(rf'((?:[Dd][Rr]\.?|[Dd]octor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{1,2}})\b', 'NAME_PROVIDER', 0.94, 1)
 
 # Dr./Doctor + Initial + Last: "Dr. J. Smith", "Dr. R.J. Thompson"
 add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.90, 1, re.I)
@@ -655,7 +657,9 @@ add_pattern(
 add_pattern(r'P\.?O\.?\s*Box\s+\d+', 'ADDRESS', 0.88, 0, re.I)
 
 # Context-based location: "lives in Springfield", "from Chicago"
-add_pattern(rf'(?:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1, re.I)
+# NOTE: No re.I flag - _CITY_NAME requires capitalized words to avoid matching
+# everything after "from" (e.g., "from Los Angeles treated" would match too much)
+add_pattern(rf'(?:[Ll]ives?\s+in|[Ff]rom|[Rr]esident\s+of|[Ll]ocated\s+in|[Bb]ased\s+in|[Bb]orn\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1)
 
 # === ZIP Code (standalone, labeled only) ===
 add_pattern(r'(?:ZIP|Postal|Zip\s*Code)[:\s]+(\d{5}(?:-\d{4})?)', 'ZIP', 0.95, 1, re.I)
