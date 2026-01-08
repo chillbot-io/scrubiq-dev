@@ -1342,37 +1342,67 @@ class Redactor:
     ) -> List[Entity]:
         """Filter entities based on constructor settings + per-call overrides."""
         result = []
-        
+
         # Combine constructor allowlist with per-call allowlist
         combined_allowlist = self._allowlist.copy()
         if allowlist:
             combined_allowlist.update(allowlist)
-        allowlist_lower = {a.lower() for a in combined_allowlist}
-        
+
+        # Normalize allowlist entries: lowercase, collapse whitespace, strip
+        def normalize(s: str) -> str:
+            return ' '.join(s.lower().split())
+
+        allowlist_normalized = {normalize(a) for a in combined_allowlist}
+
         # Use constructor defaults if per-call not specified
         effective_threshold = threshold if threshold is not None else self._threshold
         effective_entity_types = entity_types if entity_types is not None else self._entity_types
         effective_exclude_types = exclude_types if exclude_types is not None else self._exclude_types
-        
+
+        def _in_allowlist(entity_text: str) -> bool:
+            """Check if entity text should be allowed (not redacted).
+
+            Matches if:
+            1. Entity text exactly matches an allowlist entry (after normalization)
+            2. Entity text is a component of a multi-word allowlist entry
+               (e.g., "Mayo" matches allowlist entry "Mayo Clinic")
+            """
+            normalized_text = normalize(entity_text)
+
+            # Exact match
+            if normalized_text in allowlist_normalized:
+                return True
+
+            # Check if entity is part of a multi-word allowlist entry
+            # This handles cases where "Mayo Clinic" is in allowlist but
+            # model detects "Mayo" and "Clinic" as separate entities
+            for entry in allowlist_normalized:
+                # Check if entity is a word within the allowlist entry
+                entry_words = entry.split()
+                if len(entry_words) > 1 and normalized_text in entry_words:
+                    return True
+
+            return False
+
         for entity in entities:
             # Threshold filter
             if effective_threshold and entity.confidence < effective_threshold:
                 continue
-            
+
             # Type include filter (only keep entities matching these types)
             if effective_entity_types and entity.type not in effective_entity_types:
                 continue
-            
+
             # Type exclude filter (remove entities matching these types)
             if effective_exclude_types and entity.type in effective_exclude_types:
                 continue
-            
+
             # Allowlist filter
-            if entity.text.lower() in allowlist_lower:
+            if _in_allowlist(entity.text):
                 continue
-            
+
             result.append(entity)
-        
+
         return result
     
     def restore(self, text: str, mapping: Optional[Dict[str, str]] = None, mode: str = "original") -> str:
