@@ -543,24 +543,6 @@ class TestExtractionResult:
 
 
 # =============================================================================
-# OCR TESTS
-# =============================================================================
-
-class TestOCR:
-    """Test OCR functionality."""
-    
-    def test_ocr_engine_importable(self):
-        """OCREngine should be importable."""
-        from chief_resident.files import OCREngine
-        assert OCREngine is not None
-    
-    def test_ocr_result_importable(self):
-        """OCRResult should be importable."""
-        from chief_resident.files import OCRResult
-        assert OCRResult is not None
-
-
-# =============================================================================
 # ERROR HANDLING TESTS
 # =============================================================================
 

@@ -54,6 +54,8 @@ class TestKeyManager:
         """KeyManager must be creatable with valid PIN."""
         km = KeyManager(pin=TEST_PIN)
         assert km is not None
+        assert isinstance(km, KeyManager)
+        assert km.salt is not None  # Salt should be generated
     
     def test_key_manager_has_32_byte_dek(self, key_manager):
         """DEK must be exactly 32 bytes (256 bits for AES-256)."""
@@ -232,6 +234,9 @@ class TestAESCipher:
     def test_cipher_creation_with_32_byte_key(self, cipher):
         """Cipher must be creatable with 32-byte key."""
         assert cipher is not None
+        assert isinstance(cipher, AESCipher)
+        assert hasattr(cipher, 'encrypt')
+        assert hasattr(cipher, 'decrypt')
     
     def test_cipher_rejects_short_key(self):
         """Cipher must reject keys shorter than 32 bytes."""
@@ -405,11 +410,6 @@ class TestPinManager:
         from chief_resident.auth.pin import PinManager
         return PinManager(db)
     
-    def test_pin_manager_importable(self):
-        """PinManager must be importable."""
-        from chief_resident.auth.pin import PinManager
-        assert PinManager is not None
-    
     def test_validate_format_correct_pin(self, pin_manager):
         """Valid PIN format should pass validation."""
         valid, error = pin_manager.validate_format(TEST_PIN)
@@ -529,11 +529,6 @@ class TestSessionTimeout:
         """Create timeout manager with 5 minute timeout."""
         from chief_resident.auth.timeout import SessionTimeout
         return SessionTimeout(db, timeout_minutes=5)
-    
-    def test_timeout_importable(self):
-        """SessionTimeout must be importable."""
-        from chief_resident.auth.timeout import SessionTimeout
-        assert SessionTimeout is not None
     
     def test_touch_creates_activity(self, timeout):
         """touch() must update activity timestamp."""

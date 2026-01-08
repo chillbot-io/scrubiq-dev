@@ -835,16 +835,18 @@ class TestHostileClientInputs:
     """Test handling of malicious/malformed inputs."""
     
     def test_oversized_payload_handled(self, chief_resident):
-        """Large payloads should be handled safely."""
+        """Large payloads should be handled safely - either process or reject cleanly."""
         large_text = "A" * (10 * 1024 * 1024)  # 10MB
-        
+
         try:
             result = chief_resident.redact(large_text)
-            # If it succeeds, verify it completed
+            # If it succeeds, verify it returned a proper result
             assert result is not None
+            assert hasattr(result, 'redacted')
+            assert isinstance(result.redacted, str)
         except (ValueError, MemoryError) as e:
-            # Clean rejection is acceptable
-            pass
+            # Clean rejection is acceptable - verify it's meaningful
+            assert str(e), "Exception should have a message"
     
     def test_null_bytes_handled(self, chief_resident):
         """Null bytes should not crash the system."""
@@ -853,13 +855,15 @@ class TestHostileClientInputs:
             f"SSN: 123\x00-45-6789",
             f"\x00\x00\x00{TEST_PHI['name']}\x00\x00",
         ]
-        
+
         for text in inputs_with_nulls:
             try:
                 result = chief_resident.redact(text)
                 assert result is not None
-            except ValueError:
-                pass
+                assert hasattr(result, 'redacted')
+            except ValueError as e:
+                # Clean rejection is acceptable
+                assert str(e), "Exception should have a message"
     
     def test_control_characters_handled(self, chief_resident):
         """Control characters should not break processing."""
@@ -868,10 +872,12 @@ class TestHostileClientInputs:
             f"Name:\x1b[31mJohn Smith\x1b[0m",
             f"Patient\r\n\t John Smith",
         ]
-        
+
         for text in control_chars:
             result = chief_resident.redact(text)
             assert result is not None
+            assert hasattr(result, 'redacted')
+            assert isinstance(result.redacted, str)
     
     def test_regex_dos_patterns_handled(self, chief_resident):
         """Patterns that could cause regex DoS should be handled."""
@@ -925,14 +931,20 @@ class TestSQLInjection:
         keys.generate_dek()
         
         injection_session = "'; DROP TABLE tokens; --"
-        
+
         # Should not raise or corrupt
         store = TokenStore(db, keys, session_id=injection_session)
         token = store.get_or_create("John Smith", "NAME_PATIENT")
-        
+
         # Database should still work
         assert token is not None
-        
+        assert isinstance(token, str)
+        assert token.startswith("[") and token.endswith("]")  # Token format
+
+        # Verify we can retrieve the stored value
+        retrieved = store.get(token)
+        assert retrieved == "John Smith", "Should retrieve original value"
+
         keys.destroy()
         db.close()
 

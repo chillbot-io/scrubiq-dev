@@ -629,13 +629,10 @@ class TestChiefResidentCleanup:
 
 class TestSystemPrompt:
     """Test system prompt for LLM integration."""
-    
-    def test_system_prompt_exists(self):
-        """SYSTEM_PROMPT must be defined."""
-        assert SYSTEM_PROMPT is not None
-    
-    def test_system_prompt_is_string(self):
+
+    def test_system_prompt_is_non_empty_string(self):
         """SYSTEM_PROMPT must be a non-empty string."""
+        assert SYSTEM_PROMPT is not None
         assert isinstance(SYSTEM_PROMPT, str)
         assert len(SYSTEM_PROMPT) > 0
     

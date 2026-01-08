@@ -498,12 +498,7 @@ class TestLoggerIntegration:
 
 class TestGateway:
     """Test gateway module functionality."""
-    
-    def test_gateway_module_importable(self):
-        """Gateway module should be importable."""
-        from chief_resident import gateway
-        assert gateway is not None
-    
+
     def test_gateway_client_class_exists(self):
         """GatewayClient class should exist with proper interface."""
         from chief_resident.gateway import GatewayClient
@@ -630,12 +625,7 @@ class TestGateway:
 
 class TestServer:
     """Test server module."""
-    
-    def test_server_module_importable(self):
-        """Server module must be importable."""
-        from chief_resident import server
-        assert server is not None
-    
+
     def test_run_server_function_exists(self):
         """run_server function must exist and be callable."""
         from chief_resident.server import run_server
@@ -671,12 +661,7 @@ class TestServer:
 
 class TestReviewModule:
     """Test review queue module."""
-    
-    def test_review_queue_importable(self):
-        """ReviewQueue should be importable."""
-        from chief_resident.review import ReviewQueue
-        assert ReviewQueue is not None
-    
+
     def test_review_queue_creation(self):
         """Should create review queue instance with proper interface."""
         from chief_resident.review import ReviewQueue
