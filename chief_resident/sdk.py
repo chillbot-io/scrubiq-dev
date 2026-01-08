@@ -1740,6 +1740,17 @@ def _get_default() -> Redactor:
     return _default_redactor
 
 
+def _reset_default() -> None:
+    """Reset the default Redactor instance. Used for test isolation."""
+    global _default_redactor
+    if _default_redactor is not None:
+        try:
+            _default_redactor.close()
+        except Exception:
+            pass
+        _default_redactor = None
+
+
 def redact(
     text: str,
     *,

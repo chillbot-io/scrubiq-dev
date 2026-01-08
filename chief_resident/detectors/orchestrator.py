@@ -164,7 +164,8 @@ class DetectorOrchestrator:
             )
             if phi_onnx_exists:
                 detector = PHIBertONNXDetector(models_dir)
-                if detector.is_available():
+                # Must call load() before is_available() - load() sets _loaded=True
+                if detector.load() and detector.is_available():
                     self._detectors.append(detector)
                     phi_bert_added = True
                     logger.info("PHI-BERT: Using ONNX model (fast)")
@@ -175,7 +176,8 @@ class DetectorOrchestrator:
                     device=device,
                     cuda_device_id=cuda_device_id,
                 )
-                if detector.is_available():
+                # Must call load() before is_available()
+                if detector.load() and detector.is_available():
                     self._detectors.append(detector)
                     logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
 
@@ -189,7 +191,8 @@ class DetectorOrchestrator:
             )
             if pii_onnx_exists:
                 detector = PIIBertONNXDetector(models_dir)
-                if detector.is_available():
+                # Must call load() before is_available() - load() sets _loaded=True
+                if detector.load() and detector.is_available():
                     self._detectors.append(detector)
                     pii_bert_added = True
                     logger.info("PII-BERT: Using ONNX model (fast)")
@@ -200,7 +203,8 @@ class DetectorOrchestrator:
                     device=device,
                     cuda_device_id=cuda_device_id,
                 )
-                if detector.is_available():
+                # Must call load() before is_available()
+                if detector.load() and detector.is_available():
                     self._detectors.append(detector)
                     logger.info(f"PII-BERT: Using PyTorch model on {detector.get_device_used()}")
 
