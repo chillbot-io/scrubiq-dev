@@ -352,7 +352,10 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     
     # Use provided config or create default
     app_config = config or Config()
-    
+    logger.info(f"Using data directory: {app_config.data_dir}")
+    logger.info(f"Using models directory: {app_config.models_dir}")
+    logger.info(f"Using dictionaries directory: {app_config.dictionaries_dir}")
+
     # Define lifespan as closure to capture config
     @asynccontextmanager
     async def lifespan(app: FastAPI):

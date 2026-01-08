@@ -113,7 +113,7 @@ class FaceDetector:
             nms_threshold: NMS IoU threshold. Default 0.3.
             top_k: Max detections before NMS. Default 5000.
         """
-        self.model_path = Path(model_path) if model_path else DEFAULT_MODEL_PATH
+        self.model_path = Path(model_path).expanduser() if model_path else DEFAULT_MODEL_PATH
         self.score_threshold = score_threshold
         self.nms_threshold = nms_threshold
         self.top_k = top_k

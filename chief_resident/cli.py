@@ -25,7 +25,7 @@ def cmd_redact(args):
     config = Config()
 
     if args.data_dir:
-        config.data_dir = Path(args.data_dir)
+        config.data_dir = Path(args.data_dir).expanduser()
 
     pin = get_pin()
 
@@ -50,7 +50,7 @@ def cmd_restore(args):
     config = Config()
 
     if args.data_dir:
-        config.data_dir = Path(args.data_dir)
+        config.data_dir = Path(args.data_dir).expanduser()
 
     pin = get_pin()
 
@@ -73,7 +73,7 @@ def cmd_tokens(args):
     config = Config()
 
     if args.data_dir:
-        config.data_dir = Path(args.data_dir)
+        config.data_dir = Path(args.data_dir).expanduser()
 
     pin = get_pin()
 
@@ -93,7 +93,7 @@ def cmd_audit(args):
     config = Config()
 
     if args.data_dir:
-        config.data_dir = Path(args.data_dir)
+        config.data_dir = Path(args.data_dir).expanduser()
 
     pin = get_pin()
 
@@ -121,7 +121,7 @@ def cmd_bench(args):
     config = Config()
 
     if args.data_dir:
-        config.data_dir = Path(args.data_dir)
+        config.data_dir = Path(args.data_dir).expanduser()
 
     pin = get_pin()
 
@@ -161,7 +161,7 @@ def cmd_demo(args):
     config = Config()
 
     if args.data_dir:
-        config.data_dir = Path(args.data_dir)
+        config.data_dir = Path(args.data_dir).expanduser()
 
     pin = get_pin()
 
