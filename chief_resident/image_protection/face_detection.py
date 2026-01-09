@@ -25,8 +25,8 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# Default model path - relative to package
-DEFAULT_MODEL_PATH = Path(__file__).parent.parent / "models" / "face_detection_yunet_2023mar.onnx"
+# Default model path - .chief_resident/models/ at project root
+DEFAULT_MODEL_PATH = Path(__file__).parent.parent.parent / ".chief_resident" / "models" / "face_detection_yunet_2023mar.onnx"
 
 
 @dataclass
