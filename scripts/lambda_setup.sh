@@ -17,11 +17,12 @@ NC='\033[0m'
 
 # Parse args
 USE_VENV=true
-GPU_MODE=true
+GPU_MODE=false  # Default to CPU - faster for single requests, no cuDNN hassle
 for arg in "$@"; do
     case $arg in
         --no-venv) USE_VENV=false ;;
         --cpu-only) GPU_MODE=false ;;
+        --gpu) GPU_MODE=true ;;  # Opt-in to GPU mode
     esac
 done
 
@@ -204,6 +205,16 @@ for candidate in \
         break
     fi
 done
+
+# If models found in repo but not in ~/.chief_resident, symlink it
+if [ -n "$MODELS_DIR" ] && [ "$MODELS_DIR" != "$HOME/.chief_resident/models" ]; then
+    REPO_CR_DIR="$REPO_ROOT/.chief_resident"
+    if [ -d "$REPO_CR_DIR" ] && [ ! -L "$HOME/.chief_resident" ]; then
+        echo "Symlinking ~/.chief_resident -> $REPO_CR_DIR"
+        rm -rf "$HOME/.chief_resident" 2>/dev/null || true
+        ln -sf "$REPO_CR_DIR" "$HOME/.chief_resident"
+    fi
+fi
 
 if [ -n "$MODELS_DIR" ]; then
     echo "Models directory: $MODELS_DIR"

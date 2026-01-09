@@ -268,12 +268,19 @@ class TestPathValidation:
         assert result is False
     
     def test_tmp_rejected(self):
-        """/tmp must be rejected (security risk)."""
-        result = validate_data_path(Path("/tmp"))
-        assert result is False
-        
-        result = validate_data_path(Path("/tmp/chief_resident"))
-        assert result is False
+        """/tmp must be rejected (security risk) in production mode."""
+        # Temporarily disable testing mode to verify production behavior
+        import os
+        old_val = os.environ.pop("CHIEF_RESIDENT_TESTING", None)
+        try:
+            result = validate_data_path(Path("/tmp"))
+            assert result is False
+
+            result = validate_data_path(Path("/tmp/chief_resident"))
+            assert result is False
+        finally:
+            if old_val is not None:
+                os.environ["CHIEF_RESIDENT_TESTING"] = old_val
     
     def test_root_rejected(self):
         """Root directory must be rejected."""
