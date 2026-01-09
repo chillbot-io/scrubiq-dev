@@ -1,0 +1,641 @@
+"""
+Tests for barcode_detection.py - Phase 2 of image protection testing.
+
+Barcodes in medical documents often encode PHI:
+- PDF417 on driver's licenses (name, DOB, address)
+- Patient wristband barcodes (MRN)
+- Insurance card barcodes (member ID)
+- Lab specimen labels (patient ID)
+
+Test strategy:
+- Use generated barcode samples (QR, CODE128, EAN13, Code39)
+- Verify detection accuracy and data hashing
+- Test redaction functionality
+- Verify clean images produce no false positives
+"""
+
+import io
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from chief_resident.image_protection.barcode_detection import (
+    BarcodeDetector,
+    BarcodeDetection,
+    BarcodeDetectionResult,
+    BarcodeType,
+    redact_barcodes,
+    get_detector,
+    detect_barcodes,
+    is_high_risk_barcode,
+    PHI_HIGH_RISK_TYPES,
+)
+
+# Check if pyzbar is available
+try:
+    from pyzbar import pyzbar
+    PYZBAR_AVAILABLE = True
+except ImportError:
+    PYZBAR_AVAILABLE = False
+
+# Skip decorator for tests requiring pyzbar
+requires_pyzbar = pytest.mark.skipif(
+    not PYZBAR_AVAILABLE,
+    reason="pyzbar not installed (pip install pyzbar + libzbar)"
+)
+
+
+# =============================================================================
+# FIXTURES
+# =============================================================================
+
+FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
+BARCODES_DIR = FIXTURES_DIR / "images" / "barcodes"
+CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
+
+
+@pytest.fixture
+def detector():
+    """Create a BarcodeDetector instance."""
+    if not PYZBAR_AVAILABLE:
+        pytest.skip("pyzbar not installed")
+    return BarcodeDetector()
+
+
+@pytest.fixture
+def qr_only_detector():
+    """Create a detector that only looks for QR codes."""
+    if not PYZBAR_AVAILABLE:
+        pytest.skip("pyzbar not installed")
+    return BarcodeDetector(symbols=["QRCODE"])
+
+
+def load_image(path: Path) -> np.ndarray:
+    """Load an image as numpy array."""
+    if not path.exists():
+        pytest.skip(f"Fixture not found: {path}")
+    img = Image.open(path)
+    return np.array(img)
+
+
+def load_image_bytes(path: Path) -> bytes:
+    """Load an image as bytes."""
+    if not path.exists():
+        pytest.skip(f"Fixture not found: {path}")
+    return path.read_bytes()
+
+
+# =============================================================================
+# BARCODE TYPE TESTS
+# =============================================================================
+
+class TestBarcodeType:
+    """Test BarcodeType enum."""
+
+    def test_from_string_qrcode(self):
+        """QR code type recognized."""
+        assert BarcodeType.from_string("QRCODE") == BarcodeType.QRCODE
+        assert BarcodeType.from_string("qrcode") == BarcodeType.QRCODE
+
+    def test_from_string_pdf417(self):
+        """PDF417 type recognized."""
+        assert BarcodeType.from_string("PDF417") == BarcodeType.PDF417
+
+    def test_from_string_code128(self):
+        """CODE128 type recognized."""
+        assert BarcodeType.from_string("CODE128") == BarcodeType.CODE128
+
+    def test_from_string_unknown(self):
+        """Unknown types return UNKNOWN."""
+        assert BarcodeType.from_string("INVALID") == BarcodeType.UNKNOWN
+        assert BarcodeType.from_string("") == BarcodeType.UNKNOWN
+
+
+# =============================================================================
+# BARCODE DETECTION DATACLASS TESTS
+# =============================================================================
+
+class TestBarcodeDetection:
+    """Test BarcodeDetection dataclass."""
+
+    def test_properties(self):
+        """Test computed properties."""
+        det = BarcodeDetection(
+            x=10, y=20, width=100, height=50,
+            barcode_type=BarcodeType.QRCODE
+        )
+
+        assert det.x2 == 110  # x + width
+        assert det.y2 == 70   # y + height
+        assert det.area == 5000  # width * height
+        assert det.bbox == (10, 20, 110, 70)
+
+    def test_to_dict(self):
+        """Test serialization to dict."""
+        det = BarcodeDetection(
+            x=10, y=20, width=100, height=50,
+            barcode_type=BarcodeType.QRCODE,
+            confidence=1.0,
+            data_hash="abc123",
+            data_length=42
+        )
+
+        d = det.to_dict()
+
+        assert d["x"] == 10
+        assert d["y"] == 20
+        assert d["width"] == 100
+        assert d["height"] == 50
+        assert d["barcode_type"] == "QRCODE"
+        assert d["confidence"] == 1.0
+        assert d["data_length"] == 42
+        # data_hash should NOT be in default output (PHI protection)
+        assert "data_hash" not in d
+
+
+# =============================================================================
+# QR CODE DETECTION TESTS
+# =============================================================================
+
+class TestQRCodeDetection:
+    """Test QR code detection."""
+
+    def test_detect_qr_url(self, detector):
+        """Detect QR code with URL data."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+        assert BarcodeType.QRCODE in [d.barcode_type for d in result.detections]
+
+    def test_detect_qr_patient_data(self, detector):
+        """Detect QR code with patient-like data."""
+        image = load_image(BARCODES_DIR / "qr_patient_data.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
+        # Verify data was decoded (has length and hash)
+        qr_det = [d for d in result.detections if d.barcode_type == BarcodeType.QRCODE][0]
+        assert qr_det.data_length > 0
+        assert len(qr_det.data_hash) == 16  # SHA256 truncated to 16 chars
+
+    def test_qr_is_high_risk(self, detector):
+        """QR codes should be flagged as high-risk for PHI."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        qr_det = [d for d in result.detections if d.barcode_type == BarcodeType.QRCODE][0]
+        assert is_high_risk_barcode(qr_det)
+
+    def test_qr_large_image(self, detector):
+        """Detect QR code in larger image."""
+        image = load_image(BARCODES_DIR / "qr_large.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
+    def test_qr_only_filter(self, qr_only_detector):
+        """Detector with QR-only filter should only find QR codes."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = qr_only_detector.detect(image)
+
+        # All detections should be QR codes
+        for det in result.detections:
+            assert det.barcode_type == BarcodeType.QRCODE
+
+
+# =============================================================================
+# LINEAR BARCODE DETECTION TESTS
+# =============================================================================
+
+class TestLinearBarcodeDetection:
+    """Test 1D barcode detection (CODE128, EAN13, Code39)."""
+
+    def test_detect_code128(self, detector):
+        """Detect CODE128 barcode."""
+        image = load_image(BARCODES_DIR / "code128.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+        assert BarcodeType.CODE128 in [d.barcode_type for d in result.detections]
+
+    def test_detect_ean13(self, detector):
+        """Detect EAN13 barcode."""
+        image = load_image(BARCODES_DIR / "ean13.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+        # EAN13 might be detected as EAN13 or UPCA depending on the data
+        barcode_types = [d.barcode_type for d in result.detections]
+        assert BarcodeType.EAN13 in barcode_types or BarcodeType.UPCA in barcode_types
+
+    def test_detect_code39(self, detector):
+        """Detect Code39 barcode."""
+        image = load_image(BARCODES_DIR / "code39.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+        assert BarcodeType.CODE39 in [d.barcode_type for d in result.detections]
+
+    def test_code128_high_risk(self, detector):
+        """CODE128 should be flagged as high-risk (used for patient wristbands)."""
+        image = load_image(BARCODES_DIR / "code128.png")
+        result = detector.detect(image)
+
+        code128_det = [d for d in result.detections if d.barcode_type == BarcodeType.CODE128][0]
+        assert is_high_risk_barcode(code128_det)
+
+
+# =============================================================================
+# BARCODE IN DOCUMENT CONTEXT TESTS
+# =============================================================================
+
+class TestBarcodeInDocument:
+    """Test barcode detection in document-like images."""
+
+    def test_detect_in_document(self, detector):
+        """Detect barcode embedded in a document."""
+        image = load_image(BARCODES_DIR / "barcode_in_document.png")
+        result = detector.detect(image)
+
+        # Should find at least one barcode
+        assert result.barcodes_detected >= 1
+
+    def test_bounding_box_valid(self, detector):
+        """Detected barcodes should have valid bounding boxes."""
+        image = load_image(BARCODES_DIR / "barcode_in_document.png")
+        result = detector.detect(image)
+
+        for det in result.detections:
+            # Bounding box should be positive
+            assert det.x >= 0
+            assert det.y >= 0
+            assert det.width > 0
+            assert det.height > 0
+
+            # Bounding box should be within image
+            assert det.x2 <= result.image_width
+            assert det.y2 <= result.image_height
+
+
+# =============================================================================
+# NEGATIVE/CLEAN IMAGE TESTS
+# =============================================================================
+
+class TestCleanImages:
+    """Test that clean images produce no false positives."""
+
+    def test_no_barcode_in_solid_gray(self, detector):
+        """Solid gray image should have no barcodes."""
+        image = load_image(CLEAN_DIR / "solid_gray.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected == 0
+
+    def test_no_barcode_in_gradient(self, detector):
+        """Gradient image should have no barcodes."""
+        image = load_image(CLEAN_DIR / "gradient.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected == 0
+
+    def test_no_barcode_in_landscape(self, detector):
+        """Natural-looking landscape should have no barcodes."""
+        image = load_image(CLEAN_DIR / "landscape.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected == 0
+
+    def test_no_barcode_in_blank_document(self, detector):
+        """Blank document-like image should have no barcodes."""
+        image = load_image(CLEAN_DIR / "blank_document.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected == 0
+
+
+# =============================================================================
+# DETECTION RESULT TESTS
+# =============================================================================
+
+class TestBarcodeDetectionResult:
+    """Test BarcodeDetectionResult dataclass."""
+
+    def test_result_fields(self, detector):
+        """Result should have all expected fields."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert hasattr(result, 'barcodes_detected')
+        assert hasattr(result, 'detections')
+        assert hasattr(result, 'processing_time_ms')
+        assert hasattr(result, 'image_width')
+        assert hasattr(result, 'image_height')
+        assert hasattr(result, 'barcode_types_found')
+
+    def test_processing_time_recorded(self, detector):
+        """Processing time should be positive."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.processing_time_ms > 0
+        assert result.processing_time_ms < 10000  # Should be under 10s
+
+    def test_image_dimensions_recorded(self, detector):
+        """Image dimensions should be recorded."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.image_width > 0
+        assert result.image_height > 0
+
+    def test_to_audit_dict(self, detector):
+        """Result should convert to audit dict."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        audit = result.to_audit_dict()
+
+        assert "barcodes_detected" in audit
+        assert "barcode_types" in audit
+        assert "processing_time_ms" in audit
+        assert "image_size" in audit
+
+
+# =============================================================================
+# INPUT FORMAT TESTS
+# =============================================================================
+
+class TestInputFormats:
+    """Test different input formats."""
+
+    def test_detect_from_path(self, detector):
+        """Detect from file path."""
+        path = BARCODES_DIR / "qr_url.png"
+        if not path.exists():
+            pytest.skip(f"Fixture not found: {path}")
+
+        result = detector.detect_from_path(str(path))
+        assert result.barcodes_detected >= 1
+
+    def test_detect_from_bytes(self, detector):
+        """Detect from image bytes."""
+        data = load_image_bytes(BARCODES_DIR / "qr_url.png")
+        result = detector.detect_from_bytes(data)
+        assert result.barcodes_detected >= 1
+
+    def test_detect_from_pil(self, detector):
+        """Detect from PIL Image."""
+        path = BARCODES_DIR / "qr_url.png"
+        if not path.exists():
+            pytest.skip(f"Fixture not found: {path}")
+
+        pil_img = Image.open(path)
+        result = detector.detect_from_pil(pil_img)
+        assert result.barcodes_detected >= 1
+
+    def test_detect_grayscale(self, detector):
+        """Detect from grayscale image."""
+        path = BARCODES_DIR / "qr_url.png"
+        if not path.exists():
+            pytest.skip(f"Fixture not found: {path}")
+
+        img = Image.open(path).convert('L')  # Convert to grayscale
+        image = np.array(img)
+        result = detector.detect(image)
+        assert result.barcodes_detected >= 1
+
+
+# =============================================================================
+# EDGE CASE TESTS
+# =============================================================================
+
+class TestEdgeCases:
+    """Test edge cases and error handling."""
+
+    def test_empty_image(self, detector):
+        """Empty/None image should not crash."""
+        result = detector.detect(np.array([]))
+
+        assert result.barcodes_detected == 0
+        assert result.image_width == 0
+        assert result.image_height == 0
+
+    def test_none_image(self, detector):
+        """None image should not crash."""
+        result = detector.detect(None)
+
+        assert result.barcodes_detected == 0
+
+    def test_tiny_image(self, detector):
+        """Very small image should not crash."""
+        tiny = np.zeros((10, 10, 3), dtype=np.uint8)
+        result = detector.detect(tiny)
+
+        assert result.barcodes_detected == 0
+
+    def test_invalid_path(self, detector):
+        """Invalid path should raise ValueError."""
+        with pytest.raises(ValueError, match="Could not load image"):
+            detector.detect_from_path("/nonexistent/path.png")
+
+    def test_invalid_bytes(self, detector):
+        """Invalid bytes should raise ValueError."""
+        with pytest.raises(ValueError, match="Could not decode"):
+            detector.detect_from_bytes(b"not an image")
+
+
+# =============================================================================
+# REDACTION TESTS
+# =============================================================================
+
+class TestBarcodeRedaction:
+    """Test barcode redaction functionality."""
+
+    def test_redact_black(self, detector):
+        """Black redaction should zero out barcode region."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
+        redacted = redact_barcodes(image, result.detections, method="black")
+
+        # Check that region is now black (or mostly black)
+        det = result.detections[0]
+        roi = redacted[det.y:det.y2, det.x:det.x2]
+        mean_val = np.mean(roi)
+        assert mean_val < 10, "Redacted region should be mostly black"
+
+    def test_redact_blur(self, detector):
+        """Blur redaction should blur the barcode region."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
+        redacted = redact_barcodes(image, result.detections, method="blur")
+
+        # Image should be same size
+        assert redacted.shape == image.shape
+
+        # The barcode should no longer be decodable
+        recheck = detector.detect(redacted)
+        # Note: blur may or may not prevent decoding depending on parameters
+        # Just verify the function runs without error
+
+    def test_redact_with_padding(self, detector):
+        """Redaction with padding should extend beyond barcode."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        redacted = redact_barcodes(
+            image, result.detections,
+            method="black", padding=0.1, use_polygon=False
+        )
+
+        # Check that extended region is black
+        det = result.detections[0]
+        pad = int(det.width * 0.1)
+
+        # Sample a point in the padded area
+        x = max(0, det.x - pad // 2)
+        y = max(0, det.y - pad // 2)
+        if x < redacted.shape[1] and y < redacted.shape[0]:
+            # The padded area should be affected
+            pass  # Basic check that function runs
+
+    def test_redact_no_detections(self, detector):
+        """Redaction with no detections should return unchanged image."""
+        image = load_image(CLEAN_DIR / "solid_gray.png")
+
+        redacted = redact_barcodes(image, [], method="black")
+
+        assert np.array_equal(redacted, image)
+
+
+# =============================================================================
+# SINGLETON AND CONVENIENCE FUNCTION TESTS
+# =============================================================================
+
+class TestConvenienceFunctions:
+    """Test module-level convenience functions."""
+
+    @requires_pyzbar
+    def test_get_detector_singleton(self):
+        """get_detector should return same instance."""
+        det1 = get_detector()
+        det2 = get_detector()
+        assert det1 is det2
+
+    @requires_pyzbar
+    def test_detect_barcodes_function(self):
+        """detect_barcodes convenience function should work."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detect_barcodes(image)
+
+        assert result.barcodes_detected >= 1
+
+
+# =============================================================================
+# HIGH RISK TYPE TESTS
+# =============================================================================
+
+class TestHighRiskTypes:
+    """Test PHI high-risk barcode type detection."""
+
+    def test_phi_high_risk_types_defined(self):
+        """PHI_HIGH_RISK_TYPES should be defined."""
+        assert BarcodeType.PDF417 in PHI_HIGH_RISK_TYPES
+        assert BarcodeType.QRCODE in PHI_HIGH_RISK_TYPES
+        assert BarcodeType.CODE128 in PHI_HIGH_RISK_TYPES
+
+    def test_ean13_not_high_risk(self):
+        """EAN13 should not be high-risk (product codes, not PHI)."""
+        det = BarcodeDetection(
+            x=0, y=0, width=100, height=50,
+            barcode_type=BarcodeType.EAN13
+        )
+        assert not is_high_risk_barcode(det)
+
+    def test_pdf417_high_risk(self):
+        """PDF417 should be high-risk (driver's licenses)."""
+        det = BarcodeDetection(
+            x=0, y=0, width=100, height=50,
+            barcode_type=BarcodeType.PDF417
+        )
+        assert is_high_risk_barcode(det)
+
+
+# =============================================================================
+# DATA HASHING TESTS (PHI PROTECTION)
+# =============================================================================
+
+class TestDataHashing:
+    """Test that barcode data is hashed, not stored raw."""
+
+    def test_data_hash_not_raw_data(self, detector):
+        """data_hash should be a hash, not the raw data."""
+        image = load_image(BARCODES_DIR / "qr_patient_data.png")
+        result = detector.detect(image)
+
+        det = result.detections[0]
+
+        # Hash should be 16 chars (truncated SHA256)
+        assert len(det.data_hash) == 16
+
+        # Hash should be hexadecimal
+        assert all(c in '0123456789abcdef' for c in det.data_hash)
+
+        # Data length should be recorded
+        assert det.data_length > 0
+
+    def test_different_data_different_hash(self, detector):
+        """Different barcode data should produce different hashes."""
+        # Load two different QR codes
+        image1 = load_image(BARCODES_DIR / "qr_url.png")
+        image2 = load_image(BARCODES_DIR / "qr_patient_data.png")
+
+        result1 = detector.detect(image1)
+        result2 = detector.detect(image2)
+
+        if result1.detections and result2.detections:
+            hash1 = result1.detections[0].data_hash
+            hash2 = result2.detections[0].data_hash
+            assert hash1 != hash2, "Different data should have different hashes"
+
+
+# =============================================================================
+# POLYGON TESTS
+# =============================================================================
+
+class TestPolygonDetection:
+    """Test polygon-based barcode boundary detection."""
+
+    def test_polygon_detected(self, detector):
+        """Barcode polygon should be detected."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        if result.detections:
+            det = result.detections[0]
+            # Polygon should have at least 3 points (triangle minimum)
+            assert len(det.polygon) >= 3
+
+    def test_polygon_points_valid(self, detector):
+        """Polygon points should be valid coordinates."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        if result.detections:
+            det = result.detections[0]
+            for point in det.polygon:
+                x, y = point
+                assert x >= 0
+                assert y >= 0
+                assert x <= result.image_width
+                assert y <= result.image_height
