@@ -59,8 +59,8 @@ FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 FACES_DIR = FIXTURES_DIR / "images" / "faces"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
-# Check if YuNet model is available (check chief_resident/models/ first)
-YUNET_MODEL_PATH = Path(__file__).parent.parent.parent / "chief_resident" / "models" / "face_detection_yunet_2023mar.onnx"
+# Check if YuNet model is available (check chief_resident/.chief_resident/models/ first)
+YUNET_MODEL_PATH = Path(__file__).parent.parent.parent / "chief_resident" / ".chief_resident" / "models" / "face_detection_yunet_2023mar.onnx"
 if not YUNET_MODEL_PATH.exists():
     # Fallback to DEFAULT_MODEL_PATH from production code
     YUNET_MODEL_PATH = DEFAULT_MODEL_PATH

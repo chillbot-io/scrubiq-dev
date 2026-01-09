@@ -845,8 +845,8 @@ class TestBarcodeIntegration:
 # FACE DETECTION INTEGRATION TESTS (requires YuNet model)
 # =============================================================================
 
-# Models dir - check both project root and chief_resident package locations
-MODELS_DIR = Path(__file__).parent.parent.parent / "chief_resident" / "models"
+# Models dir - check chief_resident/.chief_resident/models/
+MODELS_DIR = Path(__file__).parent.parent.parent / "chief_resident" / ".chief_resident" / "models"
 YUNET_MODEL = MODELS_DIR / "face_detection_yunet_2023mar.onnx"
 YUNET_AVAILABLE = YUNET_MODEL.exists()
 
