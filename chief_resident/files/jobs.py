@@ -9,7 +9,7 @@ import logging
 import threading
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Dict, List, Optional, TYPE_CHECKING
 
@@ -82,13 +82,13 @@ class FileJob:
         self.status = status
         if progress is not None:
             self.progress = progress
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)
     
     def set_error(self, error: str) -> None:
         """Mark job as failed with error message."""
         self.status = JobStatus.FAILED
         self.error = error
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)
     
     def set_complete(
         self,
@@ -109,7 +109,7 @@ class FileJob:
         self.processing_time_ms = processing_time_ms
         self.ocr_confidence = ocr_confidence
         self.has_redacted_image = has_redacted_image
-        self.updated_at = datetime.utcnow()
+        self.updated_at = datetime.now(timezone.utc)
     
     def to_dict(self) -> dict:
         """Convert to dictionary for API response."""
@@ -262,7 +262,7 @@ class JobManager:
             if status_message is not None:
                 job.status_message = status_message
             
-            job.updated_at = datetime.utcnow()
+            job.updated_at = datetime.now(timezone.utc)
             return job
     
     def complete_job(

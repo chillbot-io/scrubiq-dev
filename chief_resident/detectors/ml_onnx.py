@@ -152,12 +152,17 @@ class ONNXDetector(BaseDetector):
             # === Logging ===
             # Reduce logging overhead in production (3 = Error only)
             sess_options.log_severity_level = 3
-            
+
             # === Create Session ===
+            # Filter providers to only those available (avoids CUDA warning on CPU-only systems)
+            available = set(ort.get_available_providers())
+            requested = ['CUDAExecutionProvider', 'CPUExecutionProvider']
+            providers = [p for p in requested if p in available]
+
             self._session = ort.InferenceSession(
                 str(onnx_path),
                 sess_options,
-                providers=['CUDAExecutionProvider', 'CPUExecutionProvider'],
+                providers=providers,
             )
             
             # Try loading standalone tokenizer (preferred)

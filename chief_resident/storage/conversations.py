@@ -8,7 +8,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 
 from .database import Database
@@ -57,7 +57,7 @@ class ConversationStore:
     def create(self, title: str = "New conversation") -> Conversation:
         """Create a new conversation."""
         conv_id = str(uuid.uuid4())
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         
         self._db.execute("""
             INSERT INTO conversations (id, title, created_at, updated_at)
@@ -129,7 +129,7 @@ class ConversationStore:
         if title is None:
             return False
         
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         cursor = self._db.execute("""
             UPDATE conversations
             SET title = ?, updated_at = ?
@@ -154,7 +154,7 @@ class ConversationStore:
 
     def touch(self, conv_id: str) -> None:
         """Update the updated_at timestamp."""
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         self._db.execute("""
             UPDATE conversations SET updated_at = ? WHERE id = ?
         """, (now, conv_id))
@@ -173,7 +173,7 @@ class ConversationStore:
     ) -> Message:
         """Add a message to a conversation."""
         msg_id = str(uuid.uuid4())
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         
         # Serialize spans to JSON
         spans_json = json.dumps(spans) if spans else None
