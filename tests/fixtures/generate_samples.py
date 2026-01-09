@@ -260,32 +260,43 @@ def create_qr_codes():
     """Create QR code images."""
     print("Creating QR code samples...")
 
-    # QR with URL - convert to RGB for pyzbar compatibility
-    qr = qrcode.QRCode(version=1, box_size=10, border=4)
+    # QR with URL - save as grayscale PNG for pyzbar compatibility
+    qr = qrcode.QRCode(version=1, box_size=10, border=4, error_correction=qrcode.constants.ERROR_CORRECT_L)
     qr.add_data("https://hospital.example.com/patient/12345")
     qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white").convert('RGB')
+    # Create white background, paste QR code on it
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    # Convert to proper grayscale
+    pil_img = Image.new('L', qr_img.size, 255)  # White background
+    qr_pil = qr_img.get_image().convert('L')
+    pil_img.paste(qr_pil, (0, 0))
     output_path = IMAGES_DIR / "barcodes" / "qr_url.png"
-    img.save(output_path)
-    print(f"  Created: {output_path}")
+    pil_img.save(output_path)
+    print(f"  Created: {output_path} (mode: {pil_img.mode}, size: {pil_img.size})")
 
     # QR with text data (simulating patient info)
-    qr2 = qrcode.QRCode(version=2, box_size=8, border=4)
+    qr2 = qrcode.QRCode(version=2, box_size=8, border=4, error_correction=qrcode.constants.ERROR_CORRECT_L)
     qr2.add_data("MRN:12345678|DOB:1990-01-15|NAME:John Doe")
     qr2.make(fit=True)
-    img2 = qr2.make_image(fill_color="black", back_color="white").convert('RGB')
+    qr_img2 = qr2.make_image(fill_color="black", back_color="white")
+    pil_img2 = Image.new('L', qr_img2.size, 255)
+    qr_pil2 = qr_img2.get_image().convert('L')
+    pil_img2.paste(qr_pil2, (0, 0))
     output_path = IMAGES_DIR / "barcodes" / "qr_patient_data.png"
-    img2.save(output_path)
-    print(f"  Created: {output_path}")
+    pil_img2.save(output_path)
+    print(f"  Created: {output_path} (mode: {pil_img2.mode}, size: {pil_img2.size})")
 
     # Large QR
-    qr3 = qrcode.QRCode(version=5, box_size=6, border=4)
+    qr3 = qrcode.QRCode(version=5, box_size=6, border=4, error_correction=qrcode.constants.ERROR_CORRECT_L)
     qr3.add_data("A" * 500)  # Lots of data
     qr3.make(fit=True)
-    img3 = qr3.make_image(fill_color="black", back_color="white").convert('RGB')
+    qr_img3 = qr3.make_image(fill_color="black", back_color="white")
+    pil_img3 = Image.new('L', qr_img3.size, 255)
+    qr_pil3 = qr_img3.get_image().convert('L')
+    pil_img3.paste(qr_pil3, (0, 0))
     output_path = IMAGES_DIR / "barcodes" / "qr_large.png"
-    img3.save(output_path)
-    print(f"  Created: {output_path}")
+    pil_img3.save(output_path)
+    print(f"  Created: {output_path} (mode: {pil_img3.mode}, size: {pil_img3.size})")
 
 
 def create_linear_barcodes():
