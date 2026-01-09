@@ -61,8 +61,8 @@ FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 SIGNATURES_DIR = FIXTURES_DIR / "images" / "signatures"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
-# Check if YOLOX signature model is available
-MODELS_DIR = Path(__file__).parent.parent.parent / "models"
+# Check if YOLOX signature model is available (check chief_resident/models/ first)
+MODELS_DIR = Path(__file__).parent.parent.parent / "chief_resident" / "models"
 YOLOX_MODEL_PATH = MODELS_DIR / "yolox_signature.onnx"
 YOLOX_AVAILABLE = YOLOX_MODEL_PATH.exists()
 
