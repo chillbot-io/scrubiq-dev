@@ -138,7 +138,7 @@ class ImagePHIProcessor:
             from .face_detection import FaceDetector
             model_path = None
             if self.models_dir:
-                model_path = self.models_dir / "face_detection" / "yunet_2023mar.onnx"
+                model_path = self.models_dir / "face_detection_yunet_2023mar.onnx"
             self._face_detector = FaceDetector(
                 model_path=model_path,
                 score_threshold=self.face_confidence,
