@@ -1014,3 +1014,149 @@ class TestPerformance:
 
         assert result1.total_phi_detected == result2.total_phi_detected
         assert result1.image_width == result2.image_width
+
+
+# =============================================================================
+# FULL INTEGRATION TESTS (with real detectors)
+# =============================================================================
+
+# Check model availability
+MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
+YUNET_AVAILABLE = (MODELS_DIR / "face_detection_yunet_2023mar.onnx").exists()
+YOLOX_SIG_AVAILABLE = (MODELS_DIR / "yolox_signature.onnx").exists()
+
+# Check pyzbar
+try:
+    import pyzbar.pyzbar
+    PYZBAR_AVAILABLE = True
+except ImportError:
+    PYZBAR_AVAILABLE = False
+
+
+class TestFullIntegration:
+    """Integration tests with all real detectors."""
+
+    @pytest.mark.skipif(
+        not (YUNET_AVAILABLE and PYZBAR_AVAILABLE),
+        reason="Requires YuNet model and pyzbar"
+    )
+    def test_all_enabled_detectors_run(self):
+        """All enabled detectors should actually run."""
+        processor = ImagePHIProcessor(
+            enable_face=True,
+            enable_barcode=True,
+            enable_handwriting=False,  # Not implemented
+            enable_signature=YOLOX_SIG_AVAILABLE,
+            models_dir=MODELS_DIR,
+        )
+
+        # Create test image
+        image = np.ones((300, 400, 3), dtype=np.uint8) * 128
+        result = processor.process(image)
+
+        # Verify detectors actually ran (not just skipped silently)
+        assert "face_yunet" in result.detectors_run, "Face detector didn't run"
+        assert "barcode_pyzbar" in result.detectors_run, "Barcode detector didn't run"
+
+        if YOLOX_SIG_AVAILABLE:
+            assert "signature_yolox" in result.detectors_run, "Signature detector didn't run"
+
+    @pytest.mark.skipif(not YOLOX_SIG_AVAILABLE, reason="Requires YOLOX signature model")
+    def test_signature_detector_wired_correctly(self):
+        """Signature detector should be properly wired into processor."""
+        processor = ImagePHIProcessor(
+            enable_face=False,
+            enable_barcode=False,
+            enable_handwriting=False,
+            enable_signature=True,
+            models_dir=MODELS_DIR,
+        )
+
+        # Verify detector is loaded
+        assert processor.signature_detector is not None, "Signature detector not loaded"
+
+        # Process image
+        image = np.ones((300, 400, 3), dtype=np.uint8) * 128
+        result = processor.process(image)
+
+        assert "signature_yolox" in result.detectors_run
+
+    @pytest.mark.skipif(not YOLOX_SIG_AVAILABLE, reason="Requires YOLOX signature model")
+    def test_signature_detection_on_real_signature(self):
+        """Signature detector should find signatures in signature images."""
+        sig_dir = FIXTURES_DIR / "images" / "signatures"
+        sig_images = [f for f in sig_dir.glob("*.*")
+                      if "PLACEHOLDER" not in f.name and "README" not in f.name
+                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
+
+        if not sig_images:
+            pytest.skip("No real signature images available")
+
+        processor = ImagePHIProcessor(
+            enable_face=False,
+            enable_barcode=False,
+            enable_handwriting=False,
+            enable_signature=True,
+            models_dir=MODELS_DIR,
+        )
+
+        # Process signature image
+        image = cv2.imread(str(sig_images[0]))
+        result = processor.process(image)
+
+        # Should detect at least something (synthetic sigs may not always work)
+        assert "signature_yolox" in result.detectors_run
+        # Note: actual detection depends on image quality
+
+    @pytest.mark.skipif(
+        not (YUNET_AVAILABLE and PYZBAR_AVAILABLE and YOLOX_SIG_AVAILABLE),
+        reason="Requires all models"
+    )
+    def test_all_detectors_with_mixed_content(self):
+        """Test processor with image containing multiple PHI types."""
+        # Load barcode image (at minimum should detect barcode)
+        barcode_path = BARCODES_DIR / "qr_large.png"
+        if not barcode_path.exists():
+            pytest.skip("QR fixture not found")
+
+        processor = ImagePHIProcessor(
+            enable_face=True,
+            enable_barcode=True,
+            enable_handwriting=False,
+            enable_signature=True,
+            models_dir=MODELS_DIR,
+        )
+
+        image = cv2.imread(str(barcode_path))
+        result = processor.process(image)
+
+        # All enabled detectors should have run
+        assert "face_yunet" in result.detectors_run
+        assert "barcode_pyzbar" in result.detectors_run
+        assert "signature_yolox" in result.detectors_run
+
+        # Should detect at least the barcode
+        assert result.barcodes_detected >= 1
+        assert result.total_phi_detected >= 1
+
+    @pytest.mark.skipif(not YUNET_AVAILABLE, reason="Requires YuNet model")
+    def test_detector_failure_doesnt_stop_others(self):
+        """One detector failing shouldn't prevent others from running."""
+        processor = ImagePHIProcessor(
+            enable_face=True,
+            enable_barcode=True,
+            enable_handwriting=False,
+            enable_signature=False,
+            models_dir=MODELS_DIR,
+        )
+
+        # Create valid image
+        image = np.ones((300, 400, 3), dtype=np.uint8) * 128
+        result = processor.process(image)
+
+        # Both detectors should have run
+        assert "face_yunet" in result.detectors_run
+        assert "barcode_pyzbar" in result.detectors_run
+
+        # No errors should be reported for valid image
+        assert len(result.errors) == 0

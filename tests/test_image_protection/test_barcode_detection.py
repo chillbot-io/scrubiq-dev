@@ -477,37 +477,69 @@ class TestBarcodeRedaction:
         result = detector.detect(image)
 
         assert result.barcodes_detected >= 1
+        original_count = result.barcodes_detected
 
         redacted = redact_barcodes(image, result.detections, method="blur")
 
         # Image should be same size
         assert redacted.shape == image.shape
 
-        # The barcode should no longer be decodable
-        recheck = detector.detect(redacted)
-        # Note: blur may or may not prevent decoding depending on parameters
-        # Just verify the function runs without error
+        # The blurred region should visually differ from original
+        det = result.detections[0]
+        original_roi = image[det.y:det.y2, det.x:det.x2]
+        blurred_roi = redacted[det.y:det.y2, det.x:det.x2]
+        assert not np.array_equal(original_roi, blurred_roi), "Blur didn't change the region"
 
-    def test_redact_with_padding(self, detector):
-        """Redaction with padding should extend beyond barcode."""
+    def test_redact_blur_prevents_decoding(self, detector):
+        """SECURITY: Blurred barcode should not be decodable."""
         image = load_image(BARCODES_DIR / "qr_url.png")
         result = detector.detect(image)
 
+        assert result.barcodes_detected >= 1
+
+        # Apply blur redaction
+        redacted = redact_barcodes(image, result.detections, method="blur")
+
+        # Attempt to decode the blurred image
+        recheck = detector.detect(redacted)
+
+        # The barcode should no longer be decodable (or have fewer detections)
+        # This is a security-critical test
+        assert recheck.barcodes_detected < result.barcodes_detected, \
+            "SECURITY ISSUE: Blurred barcode is still decodable!"
+
+    def test_redact_with_padding(self, detector):
+        """Redaction with padding should extend beyond barcode bounds."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
         redacted = redact_barcodes(
             image, result.detections,
-            method="black", padding=0.1, use_polygon=False
+            method="black", padding=0.2, use_polygon=False
         )
 
-        # Check that extended region is black
         det = result.detections[0]
-        pad = int(det.width * 0.1)
+        pad_w = int(det.width * 0.2)
+        pad_h = int(det.height * 0.2)
 
-        # Sample a point in the padded area
-        x = max(0, det.x - pad // 2)
-        y = max(0, det.y - pad // 2)
-        if x < redacted.shape[1] and y < redacted.shape[0]:
-            # The padded area should be affected
-            pass  # Basic check that function runs
+        # Calculate padded bounds (clipped to image)
+        h, w = image.shape[:2]
+        x1 = max(0, det.x - pad_w)
+        y1 = max(0, det.y - pad_h)
+        x2 = min(w, det.x2 + pad_w)
+        y2 = min(h, det.y2 + pad_h)
+
+        # The padded region should be black
+        padded_roi = redacted[y1:y2, x1:x2]
+        assert np.mean(padded_roi) < 10, "Padded region should be mostly black"
+
+        # The padding should extend beyond the original barcode bounds
+        # Check a point that's in padding but outside original barcode
+        if det.x > pad_w:
+            padding_point = redacted[det.y + det.height // 2, det.x - pad_w // 2]
+            assert np.mean(padding_point) < 10, "Padding area should be black"
 
     def test_redact_no_detections(self, detector):
         """Redaction with no detections should return unchanged image."""
@@ -639,3 +671,158 @@ class TestPolygonDetection:
                 assert y >= 0
                 assert x <= result.image_width
                 assert y <= result.image_height
+
+
+# =============================================================================
+# ADDITIONAL REDACTION TESTS
+# =============================================================================
+
+@requires_pyzbar
+class TestAdditionalRedaction:
+    """Additional redaction tests for full coverage."""
+
+    def test_redact_pixelate(self, detector):
+        """Pixelate redaction should create blocky effect."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
+        redacted = redact_barcodes(image, result.detections, method="pixelate")
+
+        # Image should be same size
+        assert redacted.shape == image.shape
+
+        # Region should be changed
+        det = result.detections[0]
+        original_roi = image[det.y:det.y2, det.x:det.x2]
+        pixelated_roi = redacted[det.y:det.y2, det.x:det.x2]
+        assert not np.array_equal(original_roi, pixelated_roi), "Pixelate didn't change region"
+
+        # Pixelated region should have fewer unique colors (due to downsampling)
+        if pixelated_roi.size > 0:
+            unique_colors = len(np.unique(pixelated_roi.reshape(-1, 3), axis=0))
+            original_colors = len(np.unique(original_roi.reshape(-1, 3), axis=0))
+            assert unique_colors <= original_colors, "Pixelate should reduce color variation"
+
+    def test_redact_pixelate_prevents_decoding(self, detector):
+        """SECURITY: Pixelated barcode should not be decodable."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1
+
+        redacted = redact_barcodes(image, result.detections, method="pixelate")
+        recheck = detector.detect(redacted)
+
+        assert recheck.barcodes_detected < result.barcodes_detected, \
+            "SECURITY ISSUE: Pixelated barcode is still decodable!"
+
+    def test_redact_grayscale_image(self, detector):
+        """Redaction should work on grayscale images."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+
+        # Convert to grayscale
+        import cv2
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        result = detector.detect(gray)
+        if result.barcodes_detected == 0:
+            pytest.skip("Grayscale detection not supported in this fixture")
+
+        redacted = redact_barcodes(gray, result.detections, method="black")
+
+        # Should still work
+        assert redacted.shape == gray.shape
+
+    def test_redact_multiple_barcodes(self, detector):
+        """Multiple barcodes should all be redacted."""
+        # Use barcode_in_document which may have multiple barcodes
+        image = load_image(BARCODES_DIR / "barcode_in_document.png")
+        result = detector.detect(image)
+
+        if result.barcodes_detected < 1:
+            pytest.skip("Need image with barcodes for this test")
+
+        redacted = redact_barcodes(image, result.detections, method="black")
+
+        # All detected barcodes should be redacted
+        for det in result.detections:
+            roi = redacted[det.y:det.y2, det.x:det.x2]
+            assert np.mean(roi) < 10, f"Barcode at ({det.x},{det.y}) not fully redacted"
+
+
+# =============================================================================
+# HIGH RISK BARCODE TESTS
+# =============================================================================
+
+class TestHighRiskBarcodesExtended:
+    """Extended tests for high-risk barcode identification."""
+
+    def test_all_high_risk_types(self):
+        """All high-risk types should be properly identified."""
+        from chief_resident.image_protection.barcode_detection import is_high_risk_barcode
+
+        high_risk_types = [BarcodeType.QRCODE, BarcodeType.PDF417, BarcodeType.CODE128,
+                          BarcodeType.DATAMATRIX, BarcodeType.AZTEC]
+
+        for barcode_type in high_risk_types:
+            det = BarcodeDetection(
+                x=0, y=0, width=100, height=100,
+                barcode_type=barcode_type, data_hash="abc123",
+                data_length=50, confidence=1.0, polygon=[]
+            )
+            assert is_high_risk_barcode(det), f"{barcode_type} should be high-risk"
+
+    def test_low_risk_types(self):
+        """Low-risk types should not be flagged."""
+        from chief_resident.image_protection.barcode_detection import is_high_risk_barcode
+
+        low_risk_types = [BarcodeType.EAN13, BarcodeType.EAN8, BarcodeType.UPCA, BarcodeType.UPCE]
+
+        for barcode_type in low_risk_types:
+            det = BarcodeDetection(
+                x=0, y=0, width=100, height=100,
+                barcode_type=barcode_type, data_hash="abc123",
+                data_length=13, confidence=1.0, polygon=[]
+            )
+            assert not is_high_risk_barcode(det), f"{barcode_type} should NOT be high-risk"
+
+
+# =============================================================================
+# EDGE CASE TESTS
+# =============================================================================
+
+@requires_pyzbar
+class TestBarcodeEdgeCases:
+    """Edge case tests for barcode detection."""
+
+    def test_very_small_barcode_region(self, detector):
+        """Very small barcode should be handled gracefully."""
+        # Create tiny image
+        tiny = np.zeros((20, 20, 3), dtype=np.uint8)
+        result = detector.detect(tiny)
+
+        # Should not crash
+        assert result is not None
+        assert result.barcodes_detected == 0
+
+    def test_empty_detection_list_redact(self):
+        """Redacting empty detection list should return original."""
+        image = np.ones((100, 100, 3), dtype=np.uint8) * 128
+        redacted = redact_barcodes(image, [], method="black")
+        assert np.array_equal(image, redacted)
+
+    def test_detection_at_image_boundary(self, detector):
+        """Detection at image edge should be handled properly."""
+        # Use real barcode image
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        if result.detections:
+            det = result.detections[0]
+            # Verify bounds are within image
+            assert det.x >= 0
+            assert det.y >= 0
+            assert det.x2 <= result.image_width
+            assert det.y2 <= result.image_height

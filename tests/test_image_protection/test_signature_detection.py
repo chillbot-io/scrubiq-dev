@@ -514,3 +514,208 @@ class TestModelAvailability:
         detections = detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
 
         assert isinstance(detections, list)  # No crash = success
+
+
+# =============================================================================
+# PREPROCESSING TESTS
+# =============================================================================
+
+@requires_yolox
+class TestSignaturePreprocessing:
+    """Test signature detector preprocessing."""
+
+    def test_preprocess_maintains_aspect_ratio(self, detector):
+        """Preprocessing should maintain aspect ratio via letterboxing."""
+        # Wide image
+        wide = np.zeros((100, 400, 3), dtype=np.uint8)
+        blob, scale, pad_w, pad_h = detector._preprocess(wide)
+
+        # Blob should be input size
+        assert blob.shape == (1, 3, 416, 416)
+
+        # Scale should preserve aspect ratio
+        assert scale == 416 / 400  # Scale based on width (limiting dimension)
+
+        # Padding should be applied to height
+        assert pad_h > 0
+        assert pad_w == 0  # No horizontal padding for wide image
+
+    def test_preprocess_tall_image(self, detector):
+        """Tall images should be padded horizontally."""
+        tall = np.zeros((400, 100, 3), dtype=np.uint8)
+        blob, scale, pad_w, pad_h = detector._preprocess(tall)
+
+        assert blob.shape == (1, 3, 416, 416)
+        assert pad_w > 0  # Horizontal padding for tall image
+
+    def test_preprocess_square_image(self, detector):
+        """Square images should have minimal padding."""
+        square = np.zeros((416, 416, 3), dtype=np.uint8)
+        blob, scale, pad_w, pad_h = detector._preprocess(square)
+
+        assert blob.shape == (1, 3, 416, 416)
+        assert scale == 1.0
+        assert pad_w == 0
+        assert pad_h == 0
+
+    def test_preprocess_values_normalized(self, detector):
+        """Preprocessed values should be normalized to [0, 1]."""
+        image = np.ones((100, 100, 3), dtype=np.uint8) * 255
+        blob, _, _, _ = detector._preprocess(image)
+
+        # Values should be in [0, 1] after normalization
+        assert blob.max() <= 1.0
+        assert blob.min() >= 0.0
+
+
+# =============================================================================
+# BOX EXPANSION TESTS
+# =============================================================================
+
+@requires_yolox
+class TestBoxExpansion:
+    """Test signature detection box expansion."""
+
+    def test_expand_box_normal(self, detector):
+        """Box expansion should increase dimensions."""
+        det = SignatureDetection(
+            x=100, y=100, width=100, height=50,
+            confidence=0.9, class_name="signature"
+        )
+
+        expanded = detector._expand_box(det, img_w=500, img_h=500)
+
+        # Box should be larger
+        assert expanded.width >= det.width
+        assert expanded.height >= det.height
+        assert expanded.x <= det.x
+        assert expanded.y <= det.y
+
+    def test_expand_box_at_boundary(self, detector):
+        """Box expansion at image boundary should clip."""
+        # Box at top-left corner
+        det = SignatureDetection(
+            x=5, y=5, width=100, height=50,
+            confidence=0.9, class_name="signature"
+        )
+
+        expanded = detector._expand_box(det, img_w=500, img_h=500)
+
+        # Should not go negative
+        assert expanded.x >= 0
+        assert expanded.y >= 0
+
+    def test_expand_box_at_bottom_right(self, detector):
+        """Box expansion at bottom-right should clip to image size."""
+        det = SignatureDetection(
+            x=400, y=450, width=100, height=50,
+            confidence=0.9, class_name="signature"
+        )
+
+        expanded = detector._expand_box(det, img_w=500, img_h=500)
+
+        # Should not exceed image bounds
+        assert expanded.x2 <= 500
+        assert expanded.y2 <= 500
+
+
+# =============================================================================
+# NMS TESTS
+# =============================================================================
+
+@requires_yolox
+class TestSignatureNMS:
+    """Test Non-Maximum Suppression for signature detection."""
+
+    def test_nms_removes_overlapping(self, detector):
+        """NMS should remove overlapping boxes."""
+        detections = [
+            SignatureDetection(x=100, y=100, width=100, height=50, confidence=0.9, class_name="signature"),
+            SignatureDetection(x=110, y=105, width=100, height=50, confidence=0.7, class_name="signature"),
+            SignatureDetection(x=105, y=100, width=100, height=50, confidence=0.8, class_name="signature"),
+        ]
+
+        result = detector._nms(detections)
+
+        # Should keep only the highest confidence one
+        assert len(result) == 1
+        assert result[0].confidence == 0.9
+
+    def test_nms_keeps_non_overlapping(self, detector):
+        """NMS should keep non-overlapping boxes."""
+        detections = [
+            SignatureDetection(x=0, y=0, width=100, height=50, confidence=0.9, class_name="signature"),
+            SignatureDetection(x=300, y=300, width=100, height=50, confidence=0.8, class_name="signature"),
+        ]
+
+        result = detector._nms(detections)
+
+        # Both should be kept (no overlap)
+        assert len(result) == 2
+
+    def test_nms_empty_list(self, detector):
+        """NMS on empty list should return empty."""
+        result = detector._nms([])
+        assert result == []
+
+    def test_nms_single_detection(self, detector):
+        """NMS on single detection should return it."""
+        det = SignatureDetection(x=0, y=0, width=100, height=50, confidence=0.9, class_name="signature")
+        result = detector._nms([det])
+
+        assert len(result) == 1
+        assert result[0] == det
+
+
+# =============================================================================
+# BACKGROUND LOADING TESTS
+# =============================================================================
+
+@requires_yolox
+class TestBackgroundLoading:
+    """Test background/async model loading."""
+
+    def test_background_loading_completes(self, detector):
+        """Background loading should complete successfully."""
+        detector.start_loading()
+        ready = detector.await_ready(timeout=60.0)
+
+        assert ready
+        assert detector.is_initialized
+
+    def test_multiple_start_loading_calls(self, detector):
+        """Multiple start_loading calls should be safe."""
+        detector.start_loading()
+        detector.start_loading()  # Should not crash
+        detector.start_loading()
+
+        ready = detector.await_ready(timeout=60.0)
+        assert ready
+
+
+# =============================================================================
+# REDACTION TESTS
+# =============================================================================
+
+class TestSignatureRedactionExtended:
+    """Extended tests for signature redaction."""
+
+    def test_redact_preserves_image_type(self, redactor):
+        """Redaction should preserve image dtype."""
+        image = np.ones((200, 400, 3), dtype=np.uint8) * 128
+        det = SignatureDetection(x=50, y=50, width=100, height=30, confidence=0.9, class_name="signature")
+
+        redacted = redactor.redact(image, [det])
+
+        assert redacted.dtype == image.dtype
+
+    def test_redact_returns_copy(self, redactor):
+        """Redaction should return a copy, not modify in place."""
+        image = np.ones((200, 400, 3), dtype=np.uint8) * 128
+        original_mean = np.mean(image)
+
+        det = SignatureDetection(x=50, y=50, width=100, height=30, confidence=0.9, class_name="signature")
+        _ = redactor.redact(image, [det])
+
+        # Original should be unchanged
+        assert np.mean(image) == original_mean

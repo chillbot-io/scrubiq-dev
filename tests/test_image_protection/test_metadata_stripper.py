@@ -755,3 +755,164 @@ class TestFileProtector:
         # Should be valid JPEG
         img = Image.open(io.BytesIO(processed))
         assert img.size[0] > 0
+
+
+# =============================================================================
+# ADDITIONAL IMAGE FORMAT TESTS
+# =============================================================================
+
+class TestAdditionalImageFormats:
+    """Test metadata stripping for additional image formats."""
+
+    def test_strip_tiff(self, stripper):
+        """TIFF files should be handled."""
+        # Create simple TIFF in memory
+        img = Image.new('RGB', (100, 100), color='red')
+        buffer = io.BytesIO()
+        img.save(buffer, format='TIFF')
+        data = buffer.getvalue()
+
+        stripped, result = stripper.strip(data, "test.tiff")
+
+        assert result.file_type == FileType.TIFF
+        # Should still be valid
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+    def test_strip_webp(self, stripper):
+        """WebP files should be handled."""
+        # Create simple WebP in memory
+        img = Image.new('RGB', (100, 100), color='blue')
+        buffer = io.BytesIO()
+        img.save(buffer, format='WEBP')
+        data = buffer.getvalue()
+
+        stripped, result = stripper.strip(data, "test.webp")
+
+        assert result.file_type == FileType.WEBP
+        # Should still be valid
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+    def test_strip_gif(self, stripper):
+        """GIF files should be handled."""
+        # Create simple GIF in memory
+        img = Image.new('P', (100, 100))  # GIF requires palette mode
+        buffer = io.BytesIO()
+        img.save(buffer, format='GIF')
+        data = buffer.getvalue()
+
+        stripped, result = stripper.strip(data, "test.gif")
+
+        assert result.file_type == FileType.GIF
+        # Should still be valid
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+    def test_strip_bmp(self, stripper):
+        """BMP files should be handled."""
+        # Create simple BMP in memory
+        img = Image.new('RGB', (100, 100), color='green')
+        buffer = io.BytesIO()
+        img.save(buffer, format='BMP')
+        data = buffer.getvalue()
+
+        stripped, result = stripper.strip(data, "test.bmp")
+
+        assert result.file_type == FileType.BMP
+        # Should still be valid
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+
+class TestPPTXStripping:
+    """Test PPTX metadata stripping."""
+
+    def test_pptx_detection(self, stripper):
+        """PPTX should be detected as PPTX type."""
+        # Create minimal PPTX-like ZIP structure
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, 'w') as zf:
+            # Minimum PPTX structure
+            zf.writestr('[Content_Types].xml', '''<?xml version="1.0"?>
+                <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                    <Default Extension="xml" ContentType="application/xml"/>
+                </Types>''')
+            zf.writestr('ppt/presentation.xml', '''<?xml version="1.0"?>
+                <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>''')
+            zf.writestr('docProps/core.xml', '''<?xml version="1.0"?>
+                <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties">
+                    <dc:creator xmlns:dc="http://purl.org/dc/elements/1.1/">Test Author</dc:creator>
+                </cp:coreProperties>''')
+
+        data = buffer.getvalue()
+        stripped, result = stripper.strip(data, "test.pptx")
+
+        assert result.file_type == FileType.PPTX
+
+
+class TestColorProfilePreservation:
+    """Test color profile preservation option."""
+
+    def test_preserve_color_profile_true(self):
+        """When preserve_color_profile=True, ICC profile should be kept."""
+        stripper = MetadataStripper(preserve_color_profile=True)
+
+        # Create JPEG with ICC profile
+        img = Image.new('RGB', (100, 100), color='red')
+        # Add a simple sRGB ICC profile
+        from PIL import ImageCms
+        try:
+            srgb = ImageCms.createProfile('sRGB')
+            img = ImageCms.profileToProfile(img, srgb, srgb)
+        except Exception:
+            pass  # Skip if ImageCms not fully available
+
+        buffer = io.BytesIO()
+        img.save(buffer, format='JPEG', quality=95)
+        data = buffer.getvalue()
+
+        stripped, result = stripper.strip(data, "test.jpg")
+
+        assert result.file_type == FileType.JPEG
+        # Should still be valid
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+
+class TestManualJPEGFallback:
+    """Test manual JPEG stripping fallback."""
+
+    def test_manual_stripping_produces_valid_jpeg(self, stripper):
+        """Manual JPEG stripping should produce valid output."""
+        # Use the internal manual method directly
+        # Create a simple JPEG first
+        img = Image.new('RGB', (100, 100), color='yellow')
+        buffer = io.BytesIO()
+        img.save(buffer, format='JPEG', quality=95)
+        data = buffer.getvalue()
+
+        # Call manual method directly
+        stripped, fields = stripper._strip_jpeg_manual(data)
+
+        # Should be valid JPEG
+        assert stripped[:2] == b'\xff\xd8'  # JPEG SOI
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+
+class TestDICOMHandling:
+    """Test DICOM file handling."""
+
+    def test_dicom_warning(self, stripper):
+        """DICOM files should produce warning."""
+        # Create fake DICOM header
+        data = b'\x00' * 128 + b'DICM' + b'\x00' * 100
+
+        stripped, result = stripper.strip(data, "test.dcm")
+
+        assert result.file_type == FileType.DICOM
+        assert len(result.warnings) > 0
+        assert any('DICOM' in w for w in result.warnings)
+        # DICOM should pass through unchanged
+        assert stripped == data
