@@ -8,6 +8,9 @@ import os
 import pytest
 from pathlib import Path
 
+# Enable testing mode to allow /tmp directories
+os.environ["CHIEF_RESIDENT_TESTING"] = "1"
+
 
 # =============================================================================
 # DATA DIRECTORY CONFIGURATION

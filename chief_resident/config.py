@@ -35,31 +35,39 @@ FORBIDDEN_PATHS = frozenset([
 def validate_data_path(path: Path) -> bool:
     """
     Validate data directory path is safe.
-    
+
     Returns False if path is:
     - Root directory (/)
     - A forbidden system directory
     - A subdirectory of a forbidden path (e.g., /etc/chief_resident)
-    
+
     Note: /root is allowed since it's a valid home directory.
+    Note: Set CHIEF_RESIDENT_TESTING=1 to allow /tmp paths for tests.
     """
+    # Allow test mode to bypass /tmp restriction
+    testing_mode = os.environ.get("CHIEF_RESIDENT_TESTING", "").lower() in ("1", "true", "yes")
+
     resolved = path.resolve()
     path_str = str(resolved)
-    
+
     # Reject root directory explicitly
     if path_str == "/" or path_str == "\\":
         logger.warning(f"Data path {path} is root directory - rejected")
         return False
-    
+
     # Check forbidden paths - reject exact match or any subdirectory
     for forbidden in FORBIDDEN_PATHS:
+        # Skip /tmp check in testing mode
+        if testing_mode and forbidden == "/tmp":
+            continue
+
         if path_str == forbidden:
             logger.warning(f"Data path {path} is forbidden system directory")
             return False
         if path_str.startswith(forbidden + os.sep):
             logger.warning(f"Data path {path} is inside forbidden directory {forbidden}")
             return False
-    
+
     return True
 
 
