@@ -260,11 +260,11 @@ def create_qr_codes():
     """Create QR code images."""
     print("Creating QR code samples...")
 
-    # QR with URL
+    # QR with URL - convert to RGB for pyzbar compatibility
     qr = qrcode.QRCode(version=1, box_size=10, border=4)
     qr.add_data("https://hospital.example.com/patient/12345")
     qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
+    img = qr.make_image(fill_color="black", back_color="white").convert('RGB')
     output_path = IMAGES_DIR / "barcodes" / "qr_url.png"
     img.save(output_path)
     print(f"  Created: {output_path}")
@@ -273,7 +273,7 @@ def create_qr_codes():
     qr2 = qrcode.QRCode(version=2, box_size=8, border=4)
     qr2.add_data("MRN:12345678|DOB:1990-01-15|NAME:John Doe")
     qr2.make(fit=True)
-    img2 = qr2.make_image(fill_color="black", back_color="white")
+    img2 = qr2.make_image(fill_color="black", back_color="white").convert('RGB')
     output_path = IMAGES_DIR / "barcodes" / "qr_patient_data.png"
     img2.save(output_path)
     print(f"  Created: {output_path}")
@@ -282,7 +282,7 @@ def create_qr_codes():
     qr3 = qrcode.QRCode(version=5, box_size=6, border=4)
     qr3.add_data("A" * 500)  # Lots of data
     qr3.make(fit=True)
-    img3 = qr3.make_image(fill_color="black", back_color="white")
+    img3 = qr3.make_image(fill_color="black", back_color="white").convert('RGB')
     output_path = IMAGES_DIR / "barcodes" / "qr_large.png"
     img3.save(output_path)
     print(f"  Created: {output_path}")
