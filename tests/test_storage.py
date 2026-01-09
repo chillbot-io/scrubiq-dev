@@ -27,7 +27,7 @@ import threading
 import time
 import json
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from chief_resident.config import Config
@@ -725,7 +725,7 @@ class TestAuditLogExport:
         
         # Export all entries (use future date)
         export = audit_log.export_entries(
-            before=datetime.utcnow() + timedelta(days=1),
+            before=datetime.now(timezone.utc) + timedelta(days=1),
             format="jsonl"
         )
         

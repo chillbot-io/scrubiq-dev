@@ -89,7 +89,7 @@ class Memory:
     category: str  # medical, preference, action, relationship
     confidence: float
     source_message_id: Optional[str]  # Which message this was extracted from
-    created_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     
     def to_dict(self) -> Dict[str, Any]:
         return {

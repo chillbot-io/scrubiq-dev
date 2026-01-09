@@ -29,7 +29,7 @@ class Message:
     spans: Optional[List[dict]] = None  # Span info for redaction panel
     model: Optional[str] = None
     provider: Optional[str] = None
-    created_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 @dataclass

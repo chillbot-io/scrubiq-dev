@@ -68,8 +68,8 @@ class FileJob:
     has_redacted_image: bool = False  # True if redacted image available for download
     
     # Metadata
-    created_at: datetime = field(default_factory=datetime.utcnow)
-    updated_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     conversation_id: Optional[str] = None
     
     # Processing metadata

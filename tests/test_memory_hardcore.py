@@ -18,7 +18,7 @@ import threading
 import time
 import re
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -138,9 +138,9 @@ class TestMemoryCRUDHardcore:
     def test_add_memory_created_at_is_recent(self, store, db):
         """created_at should be within last 5 seconds."""
         conv_id = create_conversation(db)
-        before = datetime.utcnow()
+        before = datetime.now(timezone.utc)
         memory = store.add_memory(conversation_id=conv_id, fact="test")
-        after = datetime.utcnow()
+        after = datetime.now(timezone.utc)
         
         # Parse created_at
         if isinstance(memory.created_at, str):
@@ -349,7 +349,7 @@ class TestMemoryPHISecurityHardcore:
         conv = create_conversation(db)
         db.execute(
             "INSERT INTO messages (id, conversation_id, role, content, redacted_content, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (str(uuid.uuid4()), conv, "user", "test", "test", datetime.utcnow().isoformat())
+            (str(uuid.uuid4()), conv, "user", "test", "test", datetime.now(timezone.utc).isoformat())
         )
         db.conn.commit()
         
@@ -395,7 +395,7 @@ class TestFTSSearchHardcore:
         db.execute("""
             INSERT INTO messages (id, conversation_id, role, content, redacted_content, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (str(uuid.uuid4()), conv, "user", original_content, redacted_content, datetime.utcnow().isoformat()))
+        """, (str(uuid.uuid4()), conv, "user", original_content, redacted_content, datetime.now(timezone.utc).isoformat()))
         db.conn.commit()
         
         # NEGATIVE TEST: Search for PHI term - should NOT find it
@@ -433,12 +433,12 @@ class TestFTSSearchHardcore:
         db.execute("""
             INSERT INTO messages (id, conversation_id, role, content, redacted_content, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (str(uuid.uuid4()), conv1, "user", unique_word1, unique_word1, datetime.utcnow().isoformat()))
+        """, (str(uuid.uuid4()), conv1, "user", unique_word1, unique_word1, datetime.now(timezone.utc).isoformat()))
         
         db.execute("""
             INSERT INTO messages (id, conversation_id, role, content, redacted_content, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (str(uuid.uuid4()), conv2, "user", unique_word2, unique_word2, datetime.utcnow().isoformat()))
+        """, (str(uuid.uuid4()), conv2, "user", unique_word2, unique_word2, datetime.now(timezone.utc).isoformat()))
         
         db.conn.commit()
         
@@ -669,7 +669,7 @@ class TestMemoryPerformanceHardcore:
             db.execute("""
                 INSERT INTO messages (id, conversation_id, role, content, redacted_content, created_at)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (str(uuid.uuid4()), conv, "user", f"Message {i}", f"Message {i} about topic", datetime.utcnow().isoformat()))
+            """, (str(uuid.uuid4()), conv, "user", f"Message {i}", f"Message {i} about topic", datetime.now(timezone.utc).isoformat()))
         db.conn.commit()
         
         # Time search
