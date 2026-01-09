@@ -148,3 +148,4 @@ chief_resident_corpus_clean.zip
 node_modules/
 *.zip
 .env
+uv.lock
