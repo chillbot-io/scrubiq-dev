@@ -200,11 +200,15 @@ class BarcodeDetector:
         if len(image.shape) == 3:
             gray = np.mean(image, axis=2).astype(np.uint8)
         else:
-            # Ensure grayscale is uint8 (handles bool arrays from 1-bit images)
-            gray = image.astype(np.uint8)
-            # If image was boolean (0/1), scale to 0-255
-            if image.dtype == bool or image.max() <= 1:
-                gray = (gray * 255).astype(np.uint8)
+            # Handle 1-bit images (mode '1' from PIL): True=white(1), False=black(0)
+            # Scale to 0-255 for pyzbar: True->255 (white), False->0 (black)
+            if image.dtype == bool:
+                gray = (image.astype(np.uint8) * 255)
+            elif image.dtype != np.uint8 or image.max() <= 1:
+                # Handle other cases: ensure uint8 and proper range
+                gray = (image.astype(np.float32) / max(image.max(), 1) * 255).astype(np.uint8)
+            else:
+                gray = image
         
         pyzbar = _get_pyzbar()
         
