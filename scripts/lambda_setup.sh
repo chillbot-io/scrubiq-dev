@@ -1,6 +1,10 @@
 #!/bin/bash
 # lambda_setup.sh - Run on Lambda to set up perfect environment
 # This script is idempotent - safe to run multiple times
+#
+# Usage: ./scripts/lambda_setup.sh [--no-venv] [--cpu-only]
+#
+# Run from the repo root: ~/chief-resident/
 
 set -e  # Exit on error
 
@@ -11,21 +15,39 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
+# Parse args
+USE_VENV=true
+GPU_MODE=true
+for arg in "$@"; do
+    case $arg in
+        --no-venv) USE_VENV=false ;;
+        --cpu-only) GPU_MODE=false ;;
+    esac
+done
+
+# Detect repo root (script is in scripts/, so go up one level)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+cd "$REPO_ROOT"
+
 echo -e "${CYAN}========================================${NC}"
 echo -e "${CYAN}   Chief Resident Lambda Setup${NC}"
 echo -e "${CYAN}========================================${NC}"
+echo -e "Repo root: $REPO_ROOT"
+echo -e "GPU mode: $GPU_MODE"
+echo -e "Using venv: $USE_VENV"
 
 # -----------------------------------------------------------------------------
 # System Dependencies
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[1/7] Checking system dependencies...${NC}"
+echo -e "\n${YELLOW}[1/8] Checking system dependencies...${NC}"
 
-# Check if we need sudo for apt
 if command -v apt &> /dev/null; then
-    # Only install if missing
     PACKAGES_NEEDED=""
     command -v sqlite3 &> /dev/null || PACKAGES_NEEDED="$PACKAGES_NEEDED sqlite3"
-    
+    dpkg -s libsqlcipher-dev &>/dev/null || PACKAGES_NEEDED="$PACKAGES_NEEDED libsqlcipher-dev"
+    dpkg -s libmagic1 &>/dev/null || PACKAGES_NEEDED="$PACKAGES_NEEDED libmagic1"
+
     if [ -n "$PACKAGES_NEEDED" ]; then
         echo "Installing: $PACKAGES_NEEDED"
         sudo apt-get update -qq
@@ -38,148 +60,217 @@ fi
 # -----------------------------------------------------------------------------
 # GPU / cuDNN Setup
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[2/7] Checking GPU and cuDNN...${NC}"
+echo -e "\n${YELLOW}[2/8] Checking GPU and cuDNN...${NC}"
 
-# Check for NVIDIA GPU
-if command -v nvidia-smi &> /dev/null; then
+HAS_GPU=false
+if [ "$GPU_MODE" = true ] && command -v nvidia-smi &> /dev/null; then
     GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1)
+    CUDA_VERSION=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
     echo "GPU detected: $GPU_NAME"
-    
-    # Check for cuDNN
+    echo "Driver: $CUDA_VERSION"
+    HAS_GPU=true
+
+    # Check CUDA version from nvcc
+    if command -v nvcc &> /dev/null; then
+        NVCC_VERSION=$(nvcc --version | grep "release" | sed 's/.*release //' | sed 's/,.*//')
+        echo "CUDA toolkit: $NVCC_VERSION"
+    fi
+
+    # Check for cuDNN - required for onnxruntime-gpu
     if ldconfig -p 2>/dev/null | grep -q libcudnn; then
         CUDNN_VERSION=$(ldconfig -p | grep libcudnn | head -1 | grep -oP 'libcudnn.so.\K[0-9]+' || echo "unknown")
-        echo "cuDNN found: version $CUDNN_VERSION"
+        echo -e "${GREEN}cuDNN found: version $CUDNN_VERSION${NC}"
     else
         echo "cuDNN not found, attempting install..."
-        
-        # Try to install cuDNN 9 for CUDA 12
+
+        # For CUDA 12.x, try cuDNN 9 first, then 8
         if sudo apt-get install -y -qq libcudnn9-cuda-12 2>/dev/null; then
             echo -e "${GREEN}cuDNN 9 installed${NC}"
+        elif sudo apt-get install -y -qq libcudnn8-cuda12 2>/dev/null; then
+            echo -e "${GREEN}cuDNN 8 installed${NC}"
         elif sudo apt-get install -y -qq libcudnn8 2>/dev/null; then
-            echo -e "${YELLOW}cuDNN 8 installed (may need onnxruntime-gpu 1.16.x)${NC}"
+            echo -e "${YELLOW}cuDNN 8 installed${NC}"
         else
-            echo -e "${YELLOW}cuDNN install failed - will use CPU${NC}"
+            echo -e "${YELLOW}cuDNN install failed - GPU may not work for ONNX${NC}"
         fi
+        sudo ldconfig 2>/dev/null || true
     fi
-    
-    # Update library cache
-    sudo ldconfig 2>/dev/null || true
 else
-    echo "No NVIDIA GPU detected - will use CPU"
+    echo "GPU mode disabled or no NVIDIA GPU detected - will use CPU"
 fi
 
 # -----------------------------------------------------------------------------
-# Python Dependencies  
+# Virtual Environment Setup
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[3/7] Installing Python dependencies...${NC}"
+echo -e "\n${YELLOW}[3/8] Setting up Python virtual environment...${NC}"
 
-# Core dependencies
-pip install --quiet --break-system-packages \
-    pytest pytest-cov pytest-timeout pytest-xdist pytest-mock pytest-asyncio pytest-html \
-    hypothesis httpx requests psutil coverage
+VENV_DIR="$REPO_ROOT/venv"
+if [ "$USE_VENV" = true ]; then
+    if [ ! -d "$VENV_DIR" ]; then
+        echo "Creating venv at $VENV_DIR"
+        python3 -m venv "$VENV_DIR"
+    else
+        echo "Using existing venv at $VENV_DIR"
+    fi
+    source "$VENV_DIR/bin/activate"
+    PIP="pip"
+else
+    PIP="pip install --break-system-packages"
+fi
 
-# ML/AI dependencies
-pip install --quiet --break-system-packages \
-    torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121 2>/dev/null || \
-    pip install --quiet --break-system-packages torch torchvision torchaudio
+# Upgrade pip
+$PIP install --quiet --upgrade pip
 
-pip install --quiet --break-system-packages \
-    transformers datasets accelerate tokenizers \
-    onnxruntime-gpu || pip install --quiet --break-system-packages onnxruntime
+# -----------------------------------------------------------------------------
+# Python Dependencies
+# -----------------------------------------------------------------------------
+echo -e "\n${YELLOW}[4/8] Installing Python dependencies...${NC}"
 
-# App dependencies
-pip install --quiet --break-system-packages \
-    fastapi uvicorn pydantic cryptography rich \
-    anthropic openai fastcoref numpy
+# Install from requirements.txt first (gets most dependencies)
+if [ -f "$REPO_ROOT/requirements.txt" ]; then
+    echo "Installing from requirements.txt..."
+    $PIP install --quiet -r "$REPO_ROOT/requirements.txt" || true
+fi
 
-# Optional dependencies (don't fail if unavailable)
-pip install --quiet --break-system-packages sqlcipher3-binary 2>/dev/null || true
-pip install --quiet --break-system-packages rapidocr-onnxruntime 2>/dev/null || true
+# -----------------------------------------------------------------------------
+# ONNX Runtime (GPU vs CPU)
+# -----------------------------------------------------------------------------
+echo -e "\n${YELLOW}[5/8] Setting up ONNX Runtime...${NC}"
 
-echo "Python dependencies installed"
+# CRITICAL: Remove any existing onnxruntime to avoid conflicts
+$PIP uninstall -y onnxruntime onnxruntime-gpu 2>/dev/null || true
+
+# Clear pip cache to avoid stale packages
+$PIP cache purge 2>/dev/null || true
+
+if [ "$HAS_GPU" = true ]; then
+    echo "Installing onnxruntime-gpu for CUDA..."
+    $PIP install --force-reinstall onnxruntime-gpu
+else
+    echo "Installing onnxruntime (CPU)..."
+    $PIP install --force-reinstall onnxruntime
+fi
+
+echo "ONNX Runtime installed"
 
 # -----------------------------------------------------------------------------
 # Clear Python Cache
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[4/7] Clearing Python cache...${NC}"
-find . -name '*.pyc' -delete 2>/dev/null || true
-find . -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
-find . -name '*.egg-info' -type d -exec rm -rf {} + 2>/dev/null || true
+echo -e "\n${YELLOW}[6/8] Clearing Python cache...${NC}"
+find "$REPO_ROOT" -name '*.pyc' -delete 2>/dev/null || true
+find "$REPO_ROOT" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
+find "$REPO_ROOT" -name '*.egg-info' -type d -exec rm -rf {} + 2>/dev/null || true
 echo "Cache cleared"
 
 # -----------------------------------------------------------------------------
 # Install Package
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[5/7] Installing chief_resident in editable mode...${NC}"
-pip install --quiet --break-system-packages -e .
+echo -e "\n${YELLOW}[7/8] Installing chief_resident in editable mode...${NC}"
+$PIP install --quiet -e "$REPO_ROOT"
 echo "Package installed"
 
 # -----------------------------------------------------------------------------
 # Verify Models
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[6/7] Checking ML models...${NC}"
-MODELS_DIR="$HOME/chief_resident/.chief_resident/models"
+echo -e "\n${YELLOW}[8/8] Checking ML models...${NC}"
 
-if [ -d "$MODELS_DIR" ]; then
+# Try multiple possible locations for models
+MODELS_DIR=""
+for candidate in \
+    "$REPO_ROOT/.chief_resident/models" \
+    "$HOME/chief-resident/.chief_resident/models" \
+    "$HOME/.chief_resident/models"; do
+    if [ -d "$candidate" ]; then
+        MODELS_DIR="$candidate"
+        break
+    fi
+done
+
+if [ -n "$MODELS_DIR" ]; then
     echo "Models directory: $MODELS_DIR"
-    
+
     # Check for key model files
+    MODELS_OK=true
     for model in phi_bert.onnx pii_bert.onnx; do
         if [ -f "$MODELS_DIR/$model" ]; then
             SIZE=$(du -h "$MODELS_DIR/$model" | cut -f1)
             echo -e "  ${GREEN}✓${NC} $model ($SIZE)"
         else
             echo -e "  ${RED}✗${NC} $model missing"
+            MODELS_OK=false
         fi
     done
 else
-    echo -e "${RED}Models directory not found: $MODELS_DIR${NC}"
+    echo -e "${YELLOW}Models directory not found${NC}"
+    echo "Checked:"
+    echo "  - $REPO_ROOT/.chief_resident/models"
+    echo "  - $HOME/chief-resident/.chief_resident/models"
+    echo "  - $HOME/.chief_resident/models"
+    echo ""
     echo "You may need to sync models separately"
+    MODELS_OK=false
 fi
 
 # -----------------------------------------------------------------------------
 # Verify Installation
 # -----------------------------------------------------------------------------
-echo -e "\n${YELLOW}[7/7] Verifying installation...${NC}"
+echo -e "\n${CYAN}========================================${NC}"
+echo -e "${CYAN}   Verifying Installation${NC}"
+echo -e "${CYAN}========================================${NC}"
 
 # Test import
+echo -n "Testing imports... "
 python3 -c "
 from chief_resident import ChiefResident
 from chief_resident.config import Config
-from chief_resident.detectors.ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
-print('Imports OK')
+from chief_resident.sdk import Redactor
+print('OK')
 " 2>/dev/null && echo -e "${GREEN}✓${NC} chief_resident imports work" || echo -e "${RED}✗${NC} Import failed"
 
-# Test ONNX
-python3 -c "
+# Test ONNX providers
+echo -n "Testing ONNX Runtime... "
+ONNX_RESULT=$(python3 -c "
 import onnxruntime as ort
 providers = ort.get_available_providers()
-print(f'ONNX providers: {providers}')
-if 'CUDAExecutionProvider' in providers:
-    # Test if CUDA actually works
-    try:
-        sess_opts = ort.SessionOptions()
-        # This will fail fast if CUDA doesn't work
-        print('Testing CUDA provider...')
-    except Exception as e:
-        print(f'CUDA test failed: {e}')
-" 2>/dev/null || echo "ONNX check skipped"
+print(','.join(providers))
+" 2>/dev/null)
+
+if [ -n "$ONNX_RESULT" ]; then
+    echo "$ONNX_RESULT"
+    if echo "$ONNX_RESULT" | grep -q "CUDAExecutionProvider"; then
+        echo -e "${GREEN}✓${NC} CUDA provider available"
+    else
+        echo -e "${YELLOW}⚠${NC} CUDA provider not available (CPU only)"
+    fi
+else
+    echo -e "${RED}✗${NC} ONNX Runtime not working"
+fi
 
 # Test GPU with actual model if available
-if [ -f "$MODELS_DIR/phi_bert.onnx" ]; then
-    python3 -c "
+if [ -n "$MODELS_DIR" ] && [ -f "$MODELS_DIR/phi_bert.onnx" ]; then
+    echo -n "Testing model loading... "
+    GPU_TEST=$(python3 -c "
 import onnxruntime as ort
+import warnings
+warnings.filterwarnings('ignore')
 sess = ort.InferenceSession('$MODELS_DIR/phi_bert.onnx', providers=['CUDAExecutionProvider', 'CPUExecutionProvider'])
 active = sess.get_providers()
 if 'CUDAExecutionProvider' in active:
-    print('✓ GPU acceleration ENABLED')
+    print('GPU')
 else:
-    print('⚠ Running on CPU (GPU not available)')
-" 2>&1 | grep -v "^\[E:" | grep -v "^\[W:" || true
+    print('CPU')
+" 2>&1 | grep -E "^(GPU|CPU)$" | head -1)
+
+    if [ "$GPU_TEST" = "GPU" ]; then
+        echo -e "${GREEN}✓ GPU acceleration ENABLED${NC}"
+    else
+        echo -e "${YELLOW}⚠ Running on CPU${NC}"
+    fi
 fi
 
 # Test pytest
-pytest --version &>/dev/null && echo -e "${GREEN}✓${NC} pytest available" || echo -e "${RED}✗${NC} pytest missing"
+echo -n "Testing pytest... "
+python3 -m pytest --version &>/dev/null && echo -e "${GREEN}✓${NC} pytest available" || echo -e "${RED}✗${NC} pytest missing"
 
 # -----------------------------------------------------------------------------
 # Summary
@@ -188,8 +279,22 @@ echo -e "\n${CYAN}========================================${NC}"
 echo -e "${GREEN}Setup complete!${NC}"
 echo -e "${CYAN}========================================${NC}"
 echo ""
+if [ "$USE_VENV" = true ]; then
+    echo -e "${YELLOW}Activate venv with:${NC}"
+    echo "  source $VENV_DIR/bin/activate"
+    echo ""
+fi
 echo "Quick commands:"
-echo "  pytest tests/test_chief_resident.py -v          # Run main tests"
-echo "  pytest tests/ --cov=chief_resident -q           # Run with coverage"
-echo "  pytest -k 'test_redact' -v                      # Run specific tests"
+echo "  python -m pytest tests/test_detection_hardcore.py -v  # Hardcore PHI tests"
+echo "  python -m pytest tests/ -v --tb=short                 # All tests"
+echo "  python -m pytest tests/ --cov=chief_resident -q       # With coverage"
+echo ""
+if [ "$HAS_GPU" = true ]; then
+    echo -e "${CYAN}GPU Status:${NC} A10 detected"
+    if [ "$GPU_TEST" = "GPU" ]; then
+        echo -e "${GREEN}ONNX is using GPU acceleration${NC}"
+    else
+        echo -e "${YELLOW}ONNX falling back to CPU - check cuDNN installation${NC}"
+    fi
+fi
 echo ""
