@@ -229,9 +229,9 @@ class TestJPEGStripping:
         assert img.size[1] > 0
         assert img.mode in ('RGB', 'L', 'RGBA')
 
-        # Pixels should be readable
-        pixels = list(img.getdata())
-        assert len(pixels) > 0
+        # Pixels should be readable (use load() to avoid deprecated getdata())
+        img.load()
+        assert img.size[0] * img.size[1] > 0
 
     def test_clean_jpeg_unchanged_content(self, stripper):
         """Clean JPEG should produce valid output."""

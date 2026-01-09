@@ -392,10 +392,11 @@ class MetadataStripper:
             # Recreate image without metadata
             # This is the nuclear option but guarantees clean output
             output = io.BytesIO()
-            
-            # Get pixel data and mode
-            clean_img = Image.new(img.mode, img.size)
-            clean_img.putdata(list(img.getdata()))
+
+            # Get pixel data via numpy to avoid deprecated getdata()
+            import numpy as np
+            pixel_data = np.array(img)
+            clean_img = Image.fromarray(pixel_data)
             
             # Save without EXIF, preserving quality
             # Use quality=95 to balance size and quality

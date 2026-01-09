@@ -581,20 +581,24 @@ class TestRedactPHIRegions:
         # Note: exact bounds depend on padding calculation
         assert np.min(roi) == 0
 
-    def test_redact_blur(self, test_image, sample_regions):
+    def test_redact_blur(self, sample_regions):
         """Blur redaction should apply Gaussian blur."""
-        original = test_image.copy()
-        redacted = redact_phi_regions(test_image, [sample_regions[0]], method="blur")
+        # Need non-uniform image - blur on solid color produces same color
+        np.random.seed(42)
+        noisy_image = np.random.randint(0, 256, (300, 400, 3), dtype=np.uint8)
+        original = noisy_image.copy()
+        redacted = redact_phi_regions(noisy_image, [sample_regions[0]], method="blur")
 
         # Blurred region should differ from original
-        region = sample_regions[0]
-        # Check that something changed
         assert not np.array_equal(original, redacted)
 
-    def test_redact_pixelate(self, test_image, sample_regions):
+    def test_redact_pixelate(self, sample_regions):
         """Pixelate redaction should create blocky effect."""
-        original = test_image.copy()
-        redacted = redact_phi_regions(test_image, [sample_regions[0]], method="pixelate")
+        # Need non-uniform image - pixelate on solid color produces same color
+        np.random.seed(42)
+        noisy_image = np.random.randint(0, 256, (300, 400, 3), dtype=np.uint8)
+        original = noisy_image.copy()
+        redacted = redact_phi_regions(noisy_image, [sample_regions[0]], method="pixelate")
 
         # Pixelated region should differ from original
         assert not np.array_equal(original, redacted)
