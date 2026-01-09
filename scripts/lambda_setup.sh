@@ -17,11 +17,12 @@ NC='\033[0m'
 
 # Parse args
 USE_VENV=true
-GPU_MODE=true
+GPU_MODE=false  # Default to CPU - faster for single requests, no cuDNN hassle
 for arg in "$@"; do
     case $arg in
         --no-venv) USE_VENV=false ;;
         --cpu-only) GPU_MODE=false ;;
+        --gpu) GPU_MODE=true ;;  # Opt-in to GPU mode
     esac
 done
 
