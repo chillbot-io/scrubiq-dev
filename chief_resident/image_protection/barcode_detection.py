@@ -322,12 +322,15 @@ def redact_barcodes(
                 # Create mask from polygon
                 mask = np.zeros((height, width), dtype=np.uint8)
                 cv2.fillPoly(mask, [pts], 255)
-                
+
                 # Blur the entire image
                 blurred = cv2.GaussianBlur(result, (51, 51), 20)
-                
-                # Apply blur only in masked region
-                result = np.where(mask[:, :, None] == 255, blurred, result)
+
+                # Apply blur only in masked region (handle grayscale vs RGB)
+                if len(result.shape) == 2:
+                    result = np.where(mask == 255, blurred, result)
+                else:
+                    result = np.where(mask[:, :, None] == 255, blurred, result)
         else:
             # Fall back to bounding box
             pad_w = int(det.width * padding)
