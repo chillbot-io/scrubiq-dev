@@ -655,3 +655,137 @@ class TestModelAvailability:
         result = detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
 
         assert result.faces_detected == 0  # No crash = success
+
+
+# =============================================================================
+# ADDITIONAL FACE DETECTION TESTS
+# =============================================================================
+
+@requires_yunet
+class TestFaceProtectorExtended:
+    """Extended tests for FaceProtector."""
+
+    def test_process_from_bytes(self):
+        """process_from_bytes should work."""
+        models_dir = YUNET_MODEL_PATH.parent
+        protector = FaceProtector(models_dir=models_dir)
+
+        # Load a test image and convert to bytes
+        path = CLEAN_DIR / "solid_gray.png"
+        if not path.exists():
+            pytest.skip(f"Fixture not found: {path}")
+
+        image_bytes = path.read_bytes()
+        result, redacted = protector.process_from_bytes(image_bytes)
+
+        assert result.faces_detected == 0
+        assert redacted is not None
+        assert redacted.shape[2] == 3  # Should be BGR
+
+    def test_protector_with_custom_method(self):
+        """Protector should use custom redaction method."""
+        models_dir = YUNET_MODEL_PATH.parent
+
+        for method in ["blur", "black", "pixelate"]:
+            protector = FaceProtector(
+                models_dir=models_dir,
+                method=method,
+            )
+            assert protector.method.value == method
+
+
+@requires_yunet
+class TestMultipleFaces:
+    """Tests for multiple face detection scenarios."""
+
+    def test_redact_multiple_synthetic_faces(self):
+        """Multiple synthetic face regions should all be redacted."""
+        detector = FaceDetector(model_path=YUNET_MODEL_PATH)
+
+        # Create fake detections for testing redaction
+        image = np.ones((400, 400, 3), dtype=np.uint8) * 128
+
+        fake_dets = [
+            FaceDetection(x=10, y=10, width=80, height=80, confidence=0.9),
+            FaceDetection(x=200, y=200, width=80, height=80, confidence=0.85),
+            FaceDetection(x=300, y=50, width=60, height=60, confidence=0.8),
+        ]
+
+        redacted = redact_faces(image, fake_dets, method="black", padding=0.0)
+
+        # All regions should be black
+        for det in fake_dets:
+            roi = redacted[det.y:det.y2, det.x:det.x2]
+            assert np.mean(roi) == 0, f"Face at ({det.x},{det.y}) not redacted"
+
+        # Other regions should be unchanged
+        assert np.mean(redacted[100:150, 100:150]) == 128
+
+
+@requires_yunet
+class TestFaceDetectorInputFormats:
+    """Test various input formats for face detection."""
+
+    def test_rgba_image(self, detector):
+        """RGBA image should be handled (converted to BGR)."""
+        # Create RGBA image
+        rgba = np.zeros((100, 100, 4), dtype=np.uint8)
+        rgba[:, :, 3] = 255  # Full alpha
+
+        # Convert to BGR for detector
+        bgr = cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGR)
+        result = detector.detect(bgr)
+
+        assert result is not None
+        assert result.faces_detected == 0
+
+    def test_float_image_conversion(self, detector):
+        """Float images should be converted properly."""
+        # Create float image and convert to uint8
+        float_img = np.random.rand(100, 100, 3).astype(np.float32)
+        uint8_img = (float_img * 255).astype(np.uint8)
+
+        result = detector.detect(uint8_img)
+
+        assert result is not None
+
+    def test_different_image_sizes(self, detector):
+        """Various image sizes should work."""
+        sizes = [(50, 50), (100, 200), (200, 100), (1000, 1000)]
+
+        for h, w in sizes:
+            image = np.zeros((h, w, 3), dtype=np.uint8)
+            result = detector.detect(image)
+
+            assert result.image_width == w
+            assert result.image_height == h
+
+
+@requires_yunet
+class TestFaceRedactionMethods:
+    """Test all redaction methods produce different results."""
+
+    def test_all_methods_change_image(self):
+        """All redaction methods should modify the image."""
+        image = np.random.randint(0, 256, (200, 200, 3), dtype=np.uint8)
+        det = FaceDetection(x=50, y=50, width=100, height=100, confidence=0.9)
+
+        for method in ["black", "blur", "pixelate"]:
+            original = image.copy()
+            redacted = redact_faces(image, [det], method=method, padding=0.0)
+
+            roi_original = original[50:150, 50:150]
+            roi_redacted = redacted[50:150, 50:150]
+
+            assert not np.array_equal(roi_original, roi_redacted), \
+                f"Method '{method}' didn't change the image"
+
+    def test_black_is_truly_black(self):
+        """Black redaction should produce zero values."""
+        image = np.ones((200, 200, 3), dtype=np.uint8) * 200
+        det = FaceDetection(x=50, y=50, width=100, height=100, confidence=0.9)
+
+        redacted = redact_faces(image, [det], method="black", padding=0.0)
+
+        roi = redacted[50:150, 50:150]
+        assert np.all(roi == 0), "Black redaction should be all zeros"

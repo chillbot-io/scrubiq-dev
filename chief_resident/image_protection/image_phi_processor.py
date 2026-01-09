@@ -166,9 +166,16 @@ class ImagePHIProcessor:
     def signature_detector(self):
         """Lazy load signature detector."""
         if self._signature_detector is None and self.enable_signature:
-            # TODO: Implement YOLOX signature detector
-            # For now, return None - will be implemented after training
-            pass
+            from .signature_detection import SignatureDetector
+            # Default models dir is .chief_resident/models/ at project root
+            models_dir = self.models_dir
+            if models_dir is None:
+                models_dir = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
+            if (models_dir / "yolox_signature.onnx").exists():
+                self._signature_detector = SignatureDetector(
+                    models_dir=models_dir,
+                    confidence_threshold=self.yolo_confidence,
+                )
         return self._signature_detector
     
     def process(self, image: np.ndarray) -> ImagePHIResult:
@@ -267,8 +274,23 @@ class ImagePHIProcessor:
         # Signature detection
         if self.enable_signature and self.signature_detector:
             try:
-                # TODO: Implement after YOLOX training
+                # Convert BGR to RGB for signature detector
+                rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+                detections = self.signature_detector.detect(rgb_image)
                 detectors_run.append("signature_yolox")
+                signatures_detected = len(detections)
+
+                for det in detections:
+                    phi_regions.append(PHIRegion(
+                        x=det.x,
+                        y=det.y,
+                        width=det.width,
+                        height=det.height,
+                        phi_type="signature",
+                        confidence=det.confidence,
+                        detector="yolox",
+                        metadata={"class": det.class_name},
+                    ))
             except Exception as e:
                 logger.error(f"Signature detection failed: {e}")
                 errors.append(f"signature: {str(e)}")

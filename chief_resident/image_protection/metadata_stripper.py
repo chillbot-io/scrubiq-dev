@@ -392,10 +392,11 @@ class MetadataStripper:
             # Recreate image without metadata
             # This is the nuclear option but guarantees clean output
             output = io.BytesIO()
-            
-            # Get pixel data and mode
-            clean_img = Image.new(img.mode, img.size)
-            clean_img.putdata(list(img.getdata()))
+
+            # Get pixel data via numpy to avoid deprecated getdata()
+            import numpy as np
+            pixel_data = np.array(img)
+            clean_img = Image.fromarray(pixel_data)
             
             # Save without EXIF, preserving quality
             # Use quality=95 to balance size and quality
@@ -562,10 +563,11 @@ class MetadataStripper:
                     is_sensitive = tag_name in SENSITIVE_EXIF_TAGS
                     fields.append(MetadataField("TIFF", tag_name, is_sensitive))
             
-            # Recreate without metadata
-            clean_img = Image.new(img.mode, img.size)
-            clean_img.putdata(list(img.getdata()))
-            
+            # Recreate without metadata (using numpy to avoid Pillow deprecation)
+            import numpy as np
+            pixel_data = np.array(img)
+            clean_img = Image.fromarray(pixel_data)
+
             output = io.BytesIO()
             clean_img.save(output, format='TIFF')
             
@@ -595,11 +597,12 @@ class MetadataStripper:
             # Check for XMP
             if hasattr(img, 'info') and 'xmp' in img.info:
                 fields.append(MetadataField("XMP", "XMPPacket", True))
-            
-            # Recreate
-            clean_img = Image.new(img.mode, img.size)
-            clean_img.putdata(list(img.getdata()))
-            
+
+            # Recreate (using numpy to avoid Pillow deprecation)
+            import numpy as np
+            pixel_data = np.array(img)
+            clean_img = Image.fromarray(pixel_data)
+
             output = io.BytesIO()
             clean_img.save(output, format='WEBP', quality=95)
             

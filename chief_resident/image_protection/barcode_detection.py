@@ -286,6 +286,30 @@ class BarcodeDetector:
         return self.detect(image)
 
 
+def _pixelate_region(image: np.ndarray, x1: int, y1: int, x2: int, y2: int, block_size: int = 8) -> np.ndarray:
+    """Pixelate a region of an image."""
+    import cv2
+
+    roi = image[y1:y2, x1:x2]
+    if roi.size == 0:
+        return image
+
+    h, w = roi.shape[:2]
+    if h < block_size or w < block_size:
+        block_size = max(1, min(h, w) // 2)
+
+    if block_size < 1:
+        block_size = 1
+
+    # Downscale then upscale to create pixelation effect
+    small = cv2.resize(roi, (max(1, w // block_size), max(1, h // block_size)), interpolation=cv2.INTER_LINEAR)
+    pixelated = cv2.resize(small, (w, h), interpolation=cv2.INTER_NEAREST)
+
+    result = image.copy()
+    result[y1:y2, x1:x2] = pixelated
+    return result
+
+
 def redact_barcodes(
     image: np.ndarray,
     detections: List[BarcodeDetection],
@@ -295,27 +319,39 @@ def redact_barcodes(
 ) -> np.ndarray:
     """
     Redact detected barcodes in an image.
-    
+
     Args:
         image: Image as numpy array (BGR)
         detections: List of BarcodeDetection objects
-        method: Redaction method - "black" or "blur"
+        method: Redaction method - "black", "blur", or "pixelate"
         padding: Expand bounding box by this fraction (0.05 = 5%)
         use_polygon: If True, use polygon mask instead of rectangle
-        
+
     Returns:
         Image with barcodes redacted
     """
     import cv2
-    
+
+    # Handle bool arrays (from 1-bit images like QR codes)
+    if image.dtype == bool:
+        image = image.astype(np.uint8) * 255
+
     result = image.copy()
     height, width = image.shape[:2]
-    
+
     for det in detections:
+        # Calculate padded bounding box (used for all methods)
+        pad_w = int(det.width * padding)
+        pad_h = int(det.height * padding)
+        x1 = max(0, det.x - pad_w)
+        y1 = max(0, det.y - pad_h)
+        x2 = min(width, det.x2 + pad_w)
+        y2 = min(height, det.y2 + pad_h)
+
         if use_polygon and det.polygon and len(det.polygon) >= 3:
             # Use polygon for more precise redaction
             pts = np.array(det.polygon, np.int32)
-            
+
             if method == "black":
                 cv2.fillPoly(result, [pts], (0, 0, 0))
             elif method == "blur":
@@ -331,16 +367,11 @@ def redact_barcodes(
                     result = np.where(mask == 255, blurred, result)
                 else:
                     result = np.where(mask[:, :, None] == 255, blurred, result)
+            elif method == "pixelate":
+                # Pixelate using bounding box (polygon pixelation is complex)
+                result = _pixelate_region(result, x1, y1, x2, y2, block_size=4)
         else:
             # Fall back to bounding box
-            pad_w = int(det.width * padding)
-            pad_h = int(det.height * padding)
-            
-            x1 = max(0, det.x - pad_w)
-            y1 = max(0, det.y - pad_h)
-            x2 = min(width, det.x2 + pad_w)
-            y2 = min(height, det.y2 + pad_h)
-            
             if method == "black":
                 result[y1:y2, x1:x2] = 0
             elif method == "blur":
@@ -348,7 +379,9 @@ def redact_barcodes(
                 if roi.size > 0:
                     blurred = cv2.GaussianBlur(roi, (51, 51), 20)
                     result[y1:y2, x1:x2] = blurred
-    
+            elif method == "pixelate":
+                result = _pixelate_region(result, x1, y1, x2, y2, block_size=4)
+
     return result
 
 
