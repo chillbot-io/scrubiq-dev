@@ -307,7 +307,11 @@ def redact_barcodes(
         Image with barcodes redacted
     """
     import cv2
-    
+
+    # Handle bool arrays (from 1-bit images like QR codes)
+    if image.dtype == bool:
+        image = image.astype(np.uint8) * 255
+
     result = image.copy()
     height, width = image.shape[:2]
     
