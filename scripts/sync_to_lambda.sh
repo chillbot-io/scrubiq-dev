@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEFAULT_LOCAL_DIR="$(dirname "$SCRIPT_DIR")"
 
 # Allow override via environment variables
-LAMBDA_HOST="${LAMBDA_HOST:-ubuntu@129.159.107.44}"
+LAMBDA_HOST="${LAMBDA_HOST:-root@88.198.218.234}"
 LAMBDA_DIR="${LAMBDA_DIR:-~/chief-resident}"
 LOCAL_DIR="${LOCAL_DIR:-$DEFAULT_LOCAL_DIR}"
 

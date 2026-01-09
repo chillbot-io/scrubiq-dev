@@ -135,10 +135,10 @@ class ImagePHIProcessor:
     def face_detector(self):
         """Lazy load face detector."""
         if self._face_detector is None and self.enable_face:
-            from face_detection import FaceDetector
+            from .face_detection import FaceDetector
             model_path = None
             if self.models_dir:
-                model_path = self.models_dir / "face_detection" / "yunet_2023mar.onnx"
+                model_path = self.models_dir / "face_detection_yunet_2023mar.onnx"
             self._face_detector = FaceDetector(
                 model_path=model_path,
                 score_threshold=self.face_confidence,
@@ -149,7 +149,7 @@ class ImagePHIProcessor:
     def barcode_detector(self):
         """Lazy load barcode detector."""
         if self._barcode_detector is None and self.enable_barcode:
-            from barcode_detection import BarcodeDetector
+            from .barcode_detection import BarcodeDetector
             self._barcode_detector = BarcodeDetector()
         return self._barcode_detector
     

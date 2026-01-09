@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from typing import Optional, List, Dict, Tuple
 
 from .database import Database
@@ -71,7 +71,7 @@ class AuditLog:
         Returns:
             The created audit entry
         """
-        timestamp = datetime.utcnow().isoformat() + "Z"
+        timestamp = datetime.now(timezone.utc).isoformat() + "Z"
         data_json = json.dumps(data, sort_keys=True, separators=(",", ":"))
 
         # Use transaction for atomicity
@@ -319,8 +319,6 @@ class AuditLog:
         Returns:
             Dict with retention status info
         """
-        from datetime import timedelta
-        
         oldest = self.get_oldest_timestamp()
         if oldest is None:
             return {
@@ -330,7 +328,7 @@ class AuditLog:
                 "retention_days": retention_days,
             }
         
-        cutoff = datetime.utcnow() - timedelta(days=retention_days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
         
         past_retention = self._db.fetchone("""
             SELECT COUNT(*) as n FROM audit_log WHERE timestamp < ?

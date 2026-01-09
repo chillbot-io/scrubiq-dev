@@ -50,7 +50,7 @@ import tempfile
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Set, Union, Iterator, TYPE_CHECKING
 
@@ -1050,7 +1050,7 @@ class Redactor:
             "redactions_performed": 0,
             "entities_detected": 0,
             "errors": 0,
-            "session_start": datetime.utcnow().isoformat(),
+            "session_start": datetime.now(timezone.utc).isoformat(),
         }
         self._stats_by_type: Dict[str, int] = {}
         

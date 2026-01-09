@@ -584,28 +584,30 @@ class TestRedactorClass:
     def test_redactor_clear_tokens(self):
         """clear_tokens should reset token mappings."""
         r = Redactor()
-        
-        result1 = r.redact("John Smith")
+
+        # Use labeled context so pattern detector can find names
+        result1 = r.redact("Patient: John Smith")
         assert r.token_count > 0
-        
+
         r.clear_tokens()
         assert r.token_count == 0
-        
-        result2 = r.redact("John Smith")
+
+        result2 = r.redact("Patient: John Smith")
         # After clear, should get new token (NAME_1 again, not NAME_2)
         assert "[NAME_1]" in result2.text or len(result2.tokens) > 0
-    
+
     def test_redactor_token_count_property(self):
         """token_count should return number of stored tokens."""
         r = Redactor()
 
         assert r.token_count == 0
 
-        result1 = r.redact("John Smith")
+        # Use labeled context so pattern detector can find names
+        result1 = r.redact("Patient: John Smith")
         assert result1.error is None, f"Redaction failed: {result1.error}"
         assert r.token_count >= 1
 
-        result2 = r.redact("Jane Doe")
+        result2 = r.redact("Patient: Jane Doe")
         assert result2.error is None, f"Redaction failed: {result2.error}"
         assert r.token_count >= 2
     
@@ -621,7 +623,8 @@ class TestRedactorClass:
     def test_redactor_context_manager(self):
         """Redactor should work as context manager."""
         with Redactor() as r:
-            result = r.redact("John Smith")
+            # Use labeled context so pattern detector can find names
+            result = r.redact("Patient: John Smith")
             # If redaction succeeded, original should not be in result
             # If it failed, error should be set and PHI should not be exposed
             if result.error:
@@ -680,9 +683,10 @@ class TestRedactorAllowlistFile:
     def test_allowlist_file_missing_handled(self):
         """Missing allowlist file should warn but not crash."""
         r = Redactor(allowlist_file="/nonexistent/file.txt")
-        
+
         # Should not raise, just warn
-        result = r.redact("John Smith")
+        # Use labeled context so pattern detector can find names
+        result = r.redact("Patient: John Smith")
         assert "John Smith" not in result.text
 
 
@@ -1079,13 +1083,16 @@ class TestIntegration:
             redact_result = redact(text)
             assert "John Smith" not in redact_result.text
     
-    def test_multiple_redactors_isolation(self):
+    def test_multiple_redactors_isolation(self, tmp_path):
         """Multiple Redactor instances should be isolated."""
-        r1 = Redactor()
-        r2 = Redactor()
+        # Each Redactor needs its own data_dir to be truly isolated
+        # (otherwise they share database and conflict on auto-generated PINs)
+        r1 = Redactor(data_dir=tmp_path / "r1")
+        r2 = Redactor(data_dir=tmp_path / "r2")
 
-        result1 = r1.redact("John Smith")
-        result2 = r2.redact("Jane Doe")
+        # Use labeled context so pattern detector can find names
+        result1 = r1.redact("Patient: John Smith")
+        result2 = r2.redact("Patient: Jane Doe")
 
         assert result1.error is None, f"Redaction 1 failed: {result1.error}"
         assert result2.error is None, f"Redaction 2 failed: {result2.error}"

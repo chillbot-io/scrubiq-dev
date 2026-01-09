@@ -1,7 +1,9 @@
 # Chief Resident - Requirements
-# 
+#
 # BEFORE running pip install:
 #   sudo apt install -y libsqlcipher-dev   (for encrypted database)
+#   sudo apt install -y libzbar0           (for barcode detection)
+#   sudo apt install -y libgl1-mesa-glx    (for OpenCV GUI features)
 #
 # For GPU support (Lambda/CUDA):
 #   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121
@@ -30,6 +32,7 @@ argon2-cffi>=23.1.0               # Password hashing (alternative to scrypt)
 
 # === File Processing ===
 pymupdf>=1.23.0                   # PDF reading/writing
+pikepdf>=8.0.0                    # PDF metadata manipulation
 python-docx>=1.1.0                # DOCX reading/writing
 openpyxl>=3.1.0                   # XLSX reading/writing
 xlrd>=2.0.0                       # Legacy XLS reading
@@ -109,6 +112,11 @@ Faker>=22.0.0                     # Synthetic data generation
 hypothesis>=6.92.0                # Property-based testing
 respx>=0.20.0                     # HTTP mocking for httpx
 freezegun>=1.2.0                  # Time mocking
+
+# Test fixture generation (image protection tests)
+qrcode>=7.4.0                     # QR code generation
+python-barcode>=0.15.0            # Linear barcode generation
+reportlab>=4.0.0                  # PDF generation for test fixtures
 
 # === Development ===
 black>=23.0.0                     # Code formatting

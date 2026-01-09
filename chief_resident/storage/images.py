@@ -16,7 +16,7 @@ File structure:
 import hashlib
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Optional, Tuple, List
@@ -121,7 +121,7 @@ class ImageStore:
         )
         
         # Store metadata in database
-        created_at = datetime.utcnow()
+        created_at = datetime.now(timezone.utc)
         self._db.execute("""
             INSERT INTO image_files 
             (job_id, file_type, encrypted_path, original_filename, 

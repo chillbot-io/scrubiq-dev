@@ -358,16 +358,18 @@ _CREDENTIALS = (
 
 # === PROVIDER PATTERNS WITH TITLE AND CREDENTIALS ===
 # These patterns capture the FULL span including Dr./Doctor prefix and credential suffixes
+# NOTE: Use (?i:...) for case-insensitive Dr./Doctor but keep _NAME case-sensitive
+# to require proper capitalization (prevents "doctor examined" from matching)
 
 # Single-word provider name with Dr.: "Dr. Ali", "Dr. Singh" (common in consult notes)
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME})\b', 'NAME_PROVIDER', 0.88, 1, re.I)
+add_pattern(rf'((?i:Dr\.?|Doctor)[ \t]+{_NAME})\b', 'NAME_PROVIDER', 0.88, 1)
 
 # Dr./Doctor + First Last: "Dr. John Smith", "Doctor Jane Doe"
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1, re.I)
+add_pattern(rf'((?i:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1)
 
 # Dr./Doctor + Initial + Last: "Dr. J. Smith", "Dr. R.J. Thompson"
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.90, 1, re.I)
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.90, 1, re.I)
+add_pattern(rf'((?i:Dr\.?|Doctor)[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.90, 1)
+add_pattern(rf'((?i:Dr\.?|Doctor)[ \t]+{_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.90, 1)
 
 # Name + Credentials (no Dr.): "John Smith, MD", "Jane Doe, RN", "S. Roberts, DNP"
 # NOTE: No re.I flag - credentials must be uppercase to avoid matching "slept" as PT, "edema" as MA
@@ -377,37 +379,42 @@ add_pattern(rf'\b({_INITIAL}[ \t]+{_NAME},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER
 add_pattern(rf'\b({_DOUBLE_INITIAL}[ \t]+{_NAME},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.90, 1)
 
 # Dr. + Name + Credentials: "Dr. John Smith, MD" (redundant but occurs)
-# NOTE: re.I kept for "Dr./Doctor" but credentials must match case
-add_pattern(rf'((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.95, 1)
+# NOTE: Use (?i:...) for Dr./Doctor only, credentials must match case
+add_pattern(rf'((?i:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})\b', 'NAME_PROVIDER', 0.95, 1)
 
 # Electronic signature context (high confidence): "Electronically signed by: Joyce Kim, RN"
-add_pattern(rf'(?:Electronically\s+signed|E-signed|Authenticated|Verified|Approved)\s+(?:by)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.96, 1, re.I)
-add_pattern(rf'(?:Electronically\s+signed|E-signed|Authenticated|Verified|Approved)\s+(?:by)[:\s]+((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.96, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'(?i:Electronically\s+signed|E-signed|Authenticated|Verified|Approved)\s+(?i:by)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.96, 1)
+add_pattern(rf'(?i:Electronically\s+signed|E-signed|Authenticated|Verified|Approved)\s+(?i:by)[:\s]+((?i:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.96, 1)
 
 # Lab/clinical context: "drawn by J. Wilson" "reviewed by A. Smith MD"
-add_pattern(rf'(?:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?:by|per)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.88, 1, re.I)
-add_pattern(rf'(?:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?:by|per)[:\s]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
-add_pattern(rf'(?:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?:by|per)[:\s]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'(?i:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?i:by|per)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.88, 1)
+add_pattern(rf'(?i:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?i:by|per)[:\s]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
+add_pattern(rf'(?i:drawn|reviewed|verified|reported|signed|approved|dictated|transcribed|entered|ordered)\s+(?i:by|per)[:\s]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.72, 1)
 
 # cc: list context: "cc: Dr. M. Brown, Cardiology"
-add_pattern(rf'(?:cc|CC)[:\s]+((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.85, 1, re.I)
-add_pattern(rf'(?:cc|CC)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.85, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'(?i:cc)[:\s]+((?i:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.85, 1)
+add_pattern(rf'(?i:cc)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}},?\s*{_CREDENTIALS})', 'NAME_PROVIDER', 0.85, 1)
 
 # Nurse/NP/PA with name: "Nurse Jane Smith", "NP John Doe"
 # NOTE: \b prevents matching "Return" as "RN", colon required to prevent cross-line matching
-add_pattern(rf'\b(?:Nurse|NP|PA|RN):\s*({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.85, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'\b(?i:Nurse|NP|PA|RN):\s*({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.85, 1)
 
 # Provider with label - IMPORTANT: Middle initial requires period
 _MIDDLE_INITIAL = r"[A-Z]\."
 
 # Primary patterns - First Last, First Middle Last
-add_pattern(rf'(?:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care|Consultant)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1, re.I)
-add_pattern(rf'(?:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care|Consultant)[:\s]+((?:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.95, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care|Consultant)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1)
+add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care|Consultant)[:\s]+((?i:Dr\.?|Doctor)[ \t]+{_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PROVIDER', 0.95, 1)
 # With middle initial (period required): "Provider: Jonathan K. Kim"
-add_pattern(rf'(?:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)[:\s]+({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
+add_pattern(rf'(?i:Provider|Attending|Referring|Ordering|Treating|Primary\s+Care)[:\s]+({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
 # Signature patterns
-add_pattern(rf'(?:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1, re.I)
-add_pattern(rf'(?:Provider\s+Signature)[:\s]*({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
+add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}(?:[ \t]+{_NAME}){{1,2}})', 'NAME_PROVIDER', 0.94, 1)
+add_pattern(rf'(?i:Provider\s+Signature)[:\s]*({_NAME}[ \t]+{_MIDDLE_INITIAL}[ \t]+{_NAME})', 'NAME_PROVIDER', 0.94, 1)
 
 # Handwritten/cursive signature detection (common on IDs)
 # Matches names that appear with mixed case in signature style (e.g., "Andrew Sample")
@@ -433,53 +440,59 @@ add_pattern(r'\b2\s+([A-Z]{2,15}(?:\s+[A-Z]{2,15})?)\s+(?=\d{1,5}\s+[A-Z])', 'NA
 # === PATIENT NAME PATTERNS ===
 
 # Patient labeled patterns - REQUIRE COLON to avoid matching "Patient reports..."
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.92, 1, re.I)
-add_pattern(rf'(?:Name):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.88, 1, re.I)
-add_pattern(rf'(?:RE|Re|Regarding):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})\s*\(', 'NAME_PATIENT', 0.90, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.92, 1)
+add_pattern(rf'(?i:Name):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.88, 1)
+
+# Patient without colon: "Patient John Smith" - _NAME is case-sensitive so won't match "Patient reports"
+# Lower confidence since no explicit label separator
+add_pattern(rf'\b(?i:Patient)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{1,2}})\b', 'NAME_PATIENT', 0.82, 1)
+add_pattern(rf'(?i:RE|Re|Regarding):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})\s*\(', 'NAME_PATIENT', 0.90, 1)
 # Last, First format common in referrals: "RE: Smith, John" - capture as "Smith, John"
-add_pattern(rf'(?:RE|Re|Regarding):\s*({_NAME},\s*{_NAME}(?:[ \t]+{_NAME}){{0,1}})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'(?i:RE|Re|Regarding):\s*({_NAME},\s*{_NAME}(?:[ \t]+{_NAME}){{0,1}})', 'NAME_PATIENT', 0.90, 1)
 
 # Single labeled name: "Patient: John" - requires explicit colon
-add_pattern(rf'(?:Patient):\s*({_NAME})\b', 'NAME_PATIENT', 0.75, 1, re.I)
+add_pattern(rf'(?i:Patient):\s*({_NAME})\b', 'NAME_PATIENT', 0.75, 1)
 
 # Patient names with initials: "Patient: A. Whitaker", "Patient: A. B. Smith"
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt):\s*({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt):\s*({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
 # Patient names with middle initial: "Patient: John A. Smith"
-add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1, re.I)
+add_pattern(rf'(?i:Patient(?:\s+Name)?|Pt):\s*({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1)
 
 # Last, First format without RE: prefix (common in headers/lists)
 # "Smith, John" - only when followed by context like DOB, MRN, or newline
 add_pattern(rf'({_NAME}),\s+({_NAME})(?=\s*(?:\(|DOB|MRN|SSN|\d{{1,2}}/|\n))', 'NAME_PATIENT', 0.72, 0)
 
 # Last, First in prescription/order context: "prescribed to Smith, John"
-add_pattern(rf'(?:prescribed|ordered|given|administered|dispensed)\s+(?:to|for)\s+({_NAME},\s+{_NAME})', 'NAME_PATIENT', 0.75, 1, re.I)
+add_pattern(rf'(?i:prescribed|ordered|given|administered|dispensed)\s+(?i:to|for)\s+({_NAME},\s+{_NAME})', 'NAME_PATIENT', 0.75, 1)
 
 # Inline names: "the patient, John Smith, arrived" - comma-delimited name
-add_pattern(rf'(?:(?:the)\s+)?(?:patient),\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}}),', 'NAME_PATIENT', 0.78, 1, re.I)
+add_pattern(rf'(?i:(?:the)\s+)?(?i:patient),\s+({_NAME}(?:[ \t]+{_NAME}){{1,2}}),', 'NAME_PATIENT', 0.78, 1)
 
 # Patient patterns - Mr/Mrs/Ms/Miss indicate patient (non-provider) in clinical context
 # NOTE: \b required to prevent "symptoms" matching as "Ms" + name
-add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'\b(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1)
 # With initials: "Mr. A. Whitaker", "Mrs. A. B. Smith"
-add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
-add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1, re.I)
+add_pattern(rf'\b(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
+add_pattern(rf'\b(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_DOUBLE_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.90, 1)
 # With middle initial: "Mr. John A. Smith"
-add_pattern(rf'\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1, re.I)
+add_pattern(rf'\b(?i:Mr\.?|Mrs\.?|Ms\.?|Miss)[ \t]+({_NAME}[ \t]+{_INITIAL}[ \t]+{_NAME})', 'NAME_PATIENT', 0.92, 1)
 
 # === RELATIVE/FAMILY NAME PATTERNS ===
 
 # Explicit labels
-add_pattern(rf'(?:Emergency\s+Contact|Next\s+of\s+Kin|NOK)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,3}})', 'NAME_RELATIVE', 0.88, 1, re.I)
-add_pattern(rf'(?:Spouse|Partner|Guardian|Caregiver)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.88, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _NAME case-sensitive
+add_pattern(rf'(?i:Emergency\s+Contact|Next\s+of\s+Kin|NOK)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,3}})', 'NAME_RELATIVE', 0.88, 1)
+add_pattern(rf'(?i:Spouse|Partner|Guardian|Caregiver)[:\s]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.88, 1)
 
 # Relationship context: "husband John", "wife Mary", "son Michael"
 # NOTE: \b required to prevent "Anderson" matching as "son", [ \t]+ prevents newline crossing
-add_pattern(rf'\b(?:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child|guardian)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.82, 1, re.I)
+add_pattern(rf'\b(?i:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child|guardian)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.82, 1)
 # Possessive: "patient's husband John", "her mother Mary"
-add_pattern(rf'\b(?:patient\'?s?|his|her|their)[ \t]+(?:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.85, 1, re.I)
+add_pattern(rf'\b(?i:patient\'?s?|his|her|their)[ \t]+(?i:husband|wife|spouse|partner|son|daughter|mother|father|brother|sister|parent|child)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.85, 1)
 # "mother's name is Sarah", "father is John Smith"
-add_pattern(rf'\b(?:mother|father|spouse|partner|guardian)(?:\'s[ \t]+name)?[ \t]+(?:is|was)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.80, 1, re.I)
+add_pattern(rf'\b(?i:mother|father|spouse|partner|guardian)(?:\'s[ \t]+name)?[ \t]+(?i:is|was)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.80, 1)
 
 
 # MEDICAL IDENTIFIERS
@@ -655,7 +668,8 @@ add_pattern(
 add_pattern(r'P\.?O\.?\s*Box\s+\d+', 'ADDRESS', 0.88, 0, re.I)
 
 # Context-based location: "lives in Springfield", "from Chicago"
-add_pattern(rf'(?:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1, re.I)
+# NOTE: Use (?i:...) for context words only, keep _CITY_NAME case-sensitive
+add_pattern(rf'(?i:lives?\s+in|from|resident\s+of|located\s+in|based\s+in|born\s+in)\s+({_CITY_NAME})', 'ADDRESS', 0.80, 1)
 
 # === ZIP Code (standalone, labeled only) ===
 add_pattern(r'(?:ZIP|Postal|Zip\s*Code)[:\s]+(\d{5}(?:-\d{4})?)', 'ZIP', 0.95, 1, re.I)

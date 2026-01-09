@@ -73,6 +73,47 @@ def setup_paths():
         print("[conftest] ML detectors and dictionaries will be unavailable")
 
 
+@pytest.fixture(scope="session", autouse=True)
+def preload_ml_models(setup_paths):
+    """
+    Preload ML models once for the entire test session.
+
+    This dramatically reduces memory usage by sharing model instances
+    across all tests instead of loading fresh models for each test.
+    Models are cached in ChiefResident._preloaded_detectors class variable.
+    """
+    if not DATA_DIR or not MODELS_DIR or not MODELS_DIR.exists():
+        print("[conftest] Skipping model preload - no models directory")
+        yield
+        return
+
+    from chief_resident.core import ChiefResident
+    from chief_resident.config import Config
+
+    print("[conftest] Preloading ML models (session-scoped)...")
+    import time
+    start = time.time()
+
+    # Create config pointing to actual models
+    config = Config(data_dir=DATA_DIR)
+
+    # Start async preload
+    ChiefResident.preload_models_async(config)
+
+    # Wait for preload to complete (up to 120 seconds for slow machines)
+    if ChiefResident.wait_for_preload(timeout=120.0):
+        elapsed = time.time() - start
+        print(f"[conftest] ML models preloaded successfully in {elapsed:.1f}s")
+    else:
+        elapsed = time.time() - start
+        print(f"[conftest] WARNING: Model preload timed out after {elapsed:.1f}s")
+
+    yield
+
+    # Models stay cached for entire session - no cleanup needed
+    # ChiefResident._preloaded_detectors persists
+
+
 # =============================================================================
 # COMMON FIXTURES
 # =============================================================================

@@ -19,6 +19,23 @@ from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 logger = logging.getLogger(__name__)
 
 
+# NAME span boundary validation - common words that should never end a name
+_NON_NAME_WORDS = frozenset({
+    'appears', 'is', 'was', 'were', 'has', 'have', 'had', 'does', 'did',
+    'said', 'says', 'went', 'came', 'will', 'would', 'could', 'should',
+    'being', 'been', 'are', 'am', 'the', 'a', 'an', 'this', 'that',
+    'these', 'those', 'to', 'of', 'in', 'on', 'at', 'for', 'with',
+    'by', 'from', 'about', 'he', 'she', 'it', 'they', 'we', 'you',
+    'his', 'her', 'their', 'its', 'and', 'or', 'but', 'if', 'then', 'because',
+})
+
+# Name connectors (van, von, de, etc.) that ARE valid in names
+_NAME_CONNECTORS = frozenset({
+    'van', 'von', 'de', 'del', 'della', 'la', 'le', 'du', 'dos', 'das',
+    'ben', 'ibn', 'bin', 'al', 'el', 'y', 'di', 'da', 'der', 'den', 'ter',
+})
+
+
 class ONNXDetector(BaseDetector):
     """Base class for ONNX-based NER detectors.
     
@@ -135,12 +152,17 @@ class ONNXDetector(BaseDetector):
             # === Logging ===
             # Reduce logging overhead in production (3 = Error only)
             sess_options.log_severity_level = 3
-            
+
             # === Create Session ===
+            # Filter providers to only those available (avoids CUDA warning on CPU-only systems)
+            available = set(ort.get_available_providers())
+            requested = ['CUDAExecutionProvider', 'CPUExecutionProvider']
+            providers = [p for p in requested if p in available]
+
             self._session = ort.InferenceSession(
                 str(onnx_path),
                 sess_options,
-                providers=['CUDAExecutionProvider', 'CPUExecutionProvider'],
+                providers=providers,
             )
             
             # Try loading standalone tokenizer (preferred)
@@ -607,6 +629,50 @@ class ONNXDetector(BaseDetector):
         
         return spans
 
+    def _trim_name_span_end(self, text: str, start: int, end: int) -> int:
+        """Trim NAME span end at non-name words.
+
+        ML models sometimes extend NAME spans to include following words like
+        "appears", "is", "to", etc. This trims those off.
+
+        A word is trimmed if:
+        1. It's in _NON_NAME_WORDS (case-insensitive), OR
+        2. It's lowercase, not a name connector, and > 5 chars
+
+        Returns new end position.
+        """
+        span_text = text[start:end]
+        words = span_text.split()
+
+        if len(words) <= 1:
+            return end  # Single word - keep as-is
+
+        # Work backwards, trimming non-name words
+        while len(words) > 1:
+            last_word = words[-1].rstrip('.,;:!?')  # Strip trailing punct
+            last_lower = last_word.lower()
+
+            # Check if this word should be trimmed
+            should_trim = False
+
+            # Rule 1: Explicit non-name words
+            if last_lower in _NON_NAME_WORDS:
+                should_trim = True
+            # Rule 2: Lowercase, not a connector, and > 5 chars
+            elif (last_word.islower() and
+                  last_lower not in _NAME_CONNECTORS and
+                  len(last_word) > 5):
+                should_trim = True
+
+            if should_trim:
+                words.pop()
+            else:
+                break
+
+        # Recalculate end position
+        new_text = ' '.join(words)
+        return start + len(new_text)
+
     def _create_span(
         self,
         text: str,
@@ -638,14 +704,20 @@ class ONNXDetector(BaseDetector):
         # Expand end to end of word
         while end < text_len and not text[end].isspace():
             end += 1
-        
+
         # Final bounds check (should be unnecessary but safe)
         start = max(0, start)
         end = min(text_len, end)
-        
+
         if start >= end:
             return None
-        
+
+        # Trim NAME spans at non-name words (defense layer 1)
+        if entity_type == "NAME" or entity_type.startswith("NAME_"):
+            end = self._trim_name_span_end(text, start, end)
+            if start >= end:
+                return None
+
         # Map to canonical type
         canonical_type = self.label_map.get(entity_type, entity_type)
         canonical_type = self.label_map.get(f"B-{entity_type}", canonical_type)

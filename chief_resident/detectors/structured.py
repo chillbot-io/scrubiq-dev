@@ -885,10 +885,13 @@ def detect_labels(text: str) -> List[DetectedLabel]:
     # Pattern 3: Labels without colons (contextual)
     # But only for longer, unambiguous labels to avoid false positives
     COLON_REQUIRED_LABELS = {
-        "DL", "ID", "NO", "SS", "DD", "PH", "FN", "LN", "HT", "WT", 
+        "DL", "ID", "NO", "SS", "DD", "PH", "FN", "LN", "HT", "WT",
         "GRP", "BIN", "PCN", "NPI", "DEA", "DOC", "REF", "MRN", "RX",
         # These are typically part of names, not labels:
         "HOSPITAL", "CLINIC", "MEDICAL", "CENTER", "HEALTH",
+        # Common words in prose that shouldn't match without colons:
+        "PATIENT", "DOCTOR", "DR", "PHYSICIAN", "PROVIDER", "NURSE",
+        "MEMBER", "SUBSCRIBER", "EMPLOYER", "GUARDIAN", "PARENT", "SPOUSE",
     }
     
     for known_label in _SORTED_LABELS:

@@ -11,7 +11,7 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any, Tuple
 
 from .database import Database
@@ -89,7 +89,7 @@ class Memory:
     category: str  # medical, preference, action, relationship
     confidence: float
     source_message_id: Optional[str]  # Which message this was extracted from
-    created_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -197,7 +197,7 @@ class MemoryStore:
         _validate_memory_fact(fact)
         
         memory_id = str(uuid.uuid4())
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         
         self._db.execute("""
             INSERT INTO memories (id, conversation_id, entity_token, fact, category, 
@@ -231,7 +231,7 @@ class MemoryStore:
         for m in memories:
             _validate_memory_fact(m["fact"])
         
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         rows = [
             (
                 str(uuid.uuid4()),

@@ -14,6 +14,23 @@ from ..types import Span
 from ..constants import MIN_NAME_LENGTH
 
 
+# NAME span boundary validation - common words that should never end a name
+_NON_NAME_WORDS = frozenset({
+    'appears', 'is', 'was', 'were', 'has', 'have', 'had', 'does', 'did',
+    'said', 'says', 'went', 'came', 'will', 'would', 'could', 'should',
+    'being', 'been', 'are', 'am', 'the', 'a', 'an', 'this', 'that',
+    'these', 'those', 'to', 'of', 'in', 'on', 'at', 'for', 'with',
+    'by', 'from', 'about', 'he', 'she', 'it', 'they', 'we', 'you',
+    'his', 'her', 'their', 'its', 'and', 'or', 'but', 'if', 'then', 'because',
+})
+
+# Name connectors (van, von, de, etc.) that ARE valid in names
+_NAME_CONNECTORS = frozenset({
+    'van', 'von', 'de', 'del', 'della', 'la', 'le', 'du', 'dos', 'das',
+    'ben', 'ibn', 'bin', 'al', 'el', 'y', 'di', 'da', 'der', 'den', 'ter',
+})
+
+
 # TYPE COMPATIBILITY
 
 # Groups of entity types that are semantically equivalent for dedup purposes
@@ -413,8 +430,79 @@ def trim_names_at_newlines(spans: List[Span], text: str) -> List[Span]:
                 tier=span.tier,
             ))
         # else: discard span entirely (nothing left after trim)
-    
+
     return adjusted
+
+
+def trim_name_at_non_name_words(spans: List[Span], text: str) -> List[Span]:
+    """
+    Trim NAME spans that end with non-name words.
+
+    Defense in depth: catches NAME spans that extended past the actual name
+    due to ML model boundary detection issues.
+
+    A trailing word is trimmed if:
+    1. It's in _NON_NAME_WORDS (case-insensitive), OR
+    2. It's lowercase, not a name connector, and > 5 chars
+
+    Args:
+        spans: Spans to trim (creates new spans, doesn't mutate)
+        text: Original text for content lookup
+
+    Returns:
+        Spans with non-name trailing words removed
+    """
+    result = []
+    for span in spans:
+        if not (span.entity_type == "NAME" or span.entity_type.startswith("NAME_")):
+            result.append(span)
+            continue
+
+        span_text = text[span.start:span.end]
+        words = span_text.split()
+
+        if len(words) <= 1:
+            result.append(span)
+            continue
+
+        # Work backwards, trimming non-name words
+        original_word_count = len(words)
+        while len(words) > 1:
+            last_word = words[-1].rstrip('.,;:!?')
+            last_lower = last_word.lower()
+
+            should_trim = False
+            # Rule 1: Explicit non-name words
+            if last_lower in _NON_NAME_WORDS:
+                should_trim = True
+            # Rule 2: Lowercase, not a connector, and > 5 chars
+            elif (last_word.islower() and
+                  last_lower not in _NAME_CONNECTORS and
+                  len(last_word) > 5):
+                should_trim = True
+
+            if should_trim:
+                words.pop()
+            else:
+                break
+
+        if len(words) == original_word_count:
+            # No trimming needed
+            result.append(span)
+        else:
+            # Create trimmed span
+            new_text = ' '.join(words)
+            result.append(Span(
+                start=span.start,
+                end=span.start + len(new_text),
+                text=new_text,
+                entity_type=span.entity_type,
+                confidence=span.confidence,
+                detector=span.detector,
+                tier=span.tier,
+            ))
+
+    return result
 
 
 def snap_to_word_boundaries(spans: List[Span], text: str) -> List[Span]:
@@ -954,6 +1042,8 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
         spans = snap_to_word_boundaries(spans, text)
         # Step 4b: Trim NAME spans at newlines (prevents over-extension into headers)
         spans = trim_names_at_newlines(spans, text)
+        # Step 4b2: Trim NAME spans at non-name words (defense layer 2)
+        spans = trim_name_at_non_name_words(spans, text)
         # Step 4c: Merge adjacent ADDRESS spans (street + city/state/zip → full address)
         spans = merge_adjacent_addresses(spans, text)
         # Step 4d: Trim trailing punctuation from ID-type spans

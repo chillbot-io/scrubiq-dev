@@ -200,7 +200,15 @@ class BarcodeDetector:
         if len(image.shape) == 3:
             gray = np.mean(image, axis=2).astype(np.uint8)
         else:
-            gray = image
+            # Handle 1-bit images (mode '1' from PIL): True=white(1), False=black(0)
+            # Scale to 0-255 for pyzbar: True->255 (white), False->0 (black)
+            if image.dtype == bool:
+                gray = (image.astype(np.uint8) * 255)
+            elif image.dtype != np.uint8 or image.max() <= 1:
+                # Handle other cases: ensure uint8 and proper range
+                gray = (image.astype(np.float32) / max(image.max(), 1) * 255).astype(np.uint8)
+            else:
+                gray = image
         
         pyzbar = _get_pyzbar()
         
@@ -314,12 +322,15 @@ def redact_barcodes(
                 # Create mask from polygon
                 mask = np.zeros((height, width), dtype=np.uint8)
                 cv2.fillPoly(mask, [pts], 255)
-                
+
                 # Blur the entire image
                 blurred = cv2.GaussianBlur(result, (51, 51), 20)
-                
-                # Apply blur only in masked region
-                result = np.where(mask[:, :, None] == 255, blurred, result)
+
+                # Apply blur only in masked region (handle grayscale vs RGB)
+                if len(result.shape) == 2:
+                    result = np.where(mask == 255, blurred, result)
+                else:
+                    result = np.where(mask[:, :, None] == 255, blurred, result)
         else:
             # Fall back to bounding box
             pad_w = int(det.width * padding)
