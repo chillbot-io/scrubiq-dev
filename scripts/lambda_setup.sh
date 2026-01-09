@@ -206,6 +206,16 @@ for candidate in \
     fi
 done
 
+# If models found in repo but not in ~/.chief_resident, symlink it
+if [ -n "$MODELS_DIR" ] && [ "$MODELS_DIR" != "$HOME/.chief_resident/models" ]; then
+    REPO_CR_DIR="$REPO_ROOT/.chief_resident"
+    if [ -d "$REPO_CR_DIR" ] && [ ! -L "$HOME/.chief_resident" ]; then
+        echo "Symlinking ~/.chief_resident -> $REPO_CR_DIR"
+        rm -rf "$HOME/.chief_resident" 2>/dev/null || true
+        ln -sf "$REPO_CR_DIR" "$HOME/.chief_resident"
+    fi
+fi
+
 if [ -n "$MODELS_DIR" ]; then
     echo "Models directory: $MODELS_DIR"
 
