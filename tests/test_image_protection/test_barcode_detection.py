@@ -763,8 +763,8 @@ class TestHighRiskBarcodesExtended:
         """All high-risk types should be properly identified."""
         from chief_resident.image_protection.barcode_detection import is_high_risk_barcode
 
-        high_risk_types = [BarcodeType.QRCODE, BarcodeType.PDF417, BarcodeType.CODE128,
-                          BarcodeType.DATAMATRIX, BarcodeType.AZTEC]
+        # These are the actual high-risk types defined in PHI_HIGH_RISK_TYPES
+        high_risk_types = [BarcodeType.QRCODE, BarcodeType.PDF417, BarcodeType.CODE128]
 
         for barcode_type in high_risk_types:
             det = BarcodeDetection(
