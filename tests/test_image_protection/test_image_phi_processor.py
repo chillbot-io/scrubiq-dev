@@ -809,7 +809,7 @@ class TestBarcodeIntegration:
 
     def test_detect_qr_code(self):
         """Should detect QR code in image."""
-        image_path = BARCODES_DIR / "qr_test.png"
+        image_path = BARCODES_DIR / "qr_large.png"
         if not image_path.exists():
             pytest.skip("QR fixture not found")
 
@@ -828,7 +828,7 @@ class TestBarcodeIntegration:
 
     def test_detect_code128(self):
         """Should detect CODE128 barcode."""
-        image_path = BARCODES_DIR / "code128_test.png"
+        image_path = BARCODES_DIR / "code128.png"
         if not image_path.exists():
             pytest.skip("CODE128 fixture not found")
 
