@@ -584,17 +584,16 @@ class TestRedactorClass:
     def test_redactor_clear_tokens(self):
         """clear_tokens should reset token mappings."""
         r = Redactor()
-
-        # Use text with context so pattern detector catches it (ML-independent)
-        result1 = r.redact("Patient: John Smith")
+        
+        result1 = r.redact("John Smith")
         assert r.token_count > 0
-
+        
         r.clear_tokens()
         assert r.token_count == 0
-
-        result2 = r.redact("Patient: John Smith")
+        
+        result2 = r.redact("John Smith")
         # After clear, should get new token (NAME_1 again, not NAME_2)
-        assert "[NAME" in result2.text or len(result2.tokens) > 0
+        assert "[NAME_1]" in result2.text or len(result2.tokens) > 0
     
     def test_redactor_token_count_property(self):
         """token_count should return number of stored tokens."""
@@ -602,12 +601,11 @@ class TestRedactorClass:
 
         assert r.token_count == 0
 
-        # Use text with context so pattern detector catches it (ML-independent)
-        result1 = r.redact("Patient: John Smith")
+        result1 = r.redact("John Smith")
         assert result1.error is None, f"Redaction failed: {result1.error}"
         assert r.token_count >= 1
 
-        result2 = r.redact("Patient: Jane Doe")
+        result2 = r.redact("Jane Doe")
         assert result2.error is None, f"Redaction failed: {result2.error}"
         assert r.token_count >= 2
     
@@ -623,8 +621,7 @@ class TestRedactorClass:
     def test_redactor_context_manager(self):
         """Redactor should work as context manager."""
         with Redactor() as r:
-            # Use text with context so pattern detector catches it (ML-independent)
-            result = r.redact("Patient: John Smith")
+            result = r.redact("John Smith")
             # If redaction succeeded, original should not be in result
             # If it failed, error should be set and PHI should not be exposed
             if result.error:
@@ -683,10 +680,9 @@ class TestRedactorAllowlistFile:
     def test_allowlist_file_missing_handled(self):
         """Missing allowlist file should warn but not crash."""
         r = Redactor(allowlist_file="/nonexistent/file.txt")
-
+        
         # Should not raise, just warn
-        # Use text with context so pattern detector catches it (ML-independent)
-        result = r.redact("Patient: John Smith")
+        result = r.redact("John Smith")
         assert "John Smith" not in result.text
 
 
@@ -1085,15 +1081,11 @@ class TestIntegration:
     
     def test_multiple_redactors_isolation(self):
         """Multiple Redactor instances should be isolated."""
-        # Use text with context so pattern detector catches it (ML-independent)
-        # Create and use first redactor, then close it before creating second
         r1 = Redactor()
-        result1 = r1.redact("Patient: John Smith")
-        r1.close()
-
         r2 = Redactor()
-        result2 = r2.redact("Patient: Jane Doe")
-        r2.close()
+
+        result1 = r1.redact("John Smith")
+        result2 = r2.redact("Jane Doe")
 
         assert result1.error is None, f"Redaction 1 failed: {result1.error}"
         assert result2.error is None, f"Redaction 2 failed: {result2.error}"
@@ -1101,13 +1093,11 @@ class TestIntegration:
         # Tokens should start at _1 for both (isolated)
         assert (
             "[NAME_1]" in result1.text or
-            "[NAME_PATIENT_1]" in result1.text or
             "[PATIENT_1]" in result1.text or
             (result1.tokens and result1.tokens[0].endswith("_1]"))
         ), f"Expected token ending in _1, got: {result1.text}"
         assert (
             "[NAME_1]" in result2.text or
-            "[NAME_PATIENT_1]" in result2.text or
             "[PATIENT_1]" in result2.text or
             (result2.tokens and result2.tokens[0].endswith("_1]"))
         ), f"Expected token ending in _1, got: {result2.text}"

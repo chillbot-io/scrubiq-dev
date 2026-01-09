@@ -1145,25 +1145,18 @@ if HYPOTHESIS_AVAILABLE:
             assert len(output_phi) <= len(input_phi)
         
         @given(st.lists(st.sampled_from([
-            # Names with context (pattern-detectable without ML)
-            ("Patient: John Smith", "John Smith"),
-            ("Patient: Jane Doe", "Jane Doe"),
-            # SSN, email, phone don't need context labels
-            ("SSN 123-45-6789", "123-45-6789"),
-            ("SSN 987-65-4321", "987-65-4321"),
-            ("Email: john@test.com", "john@test.com"),
-            ("Phone: 555-123-4567", "555-123-4567"),
+            "John Smith", "Jane Doe", "123-45-6789", "987-65-4321",
+            "john@test.com", "555-123-4567"
         ]), min_size=1, max_size=5))
         @settings(max_examples=50, deadline=None)
-        def test_all_known_phi_redacted(self, phi_tuples):
+        def test_all_known_phi_redacted(self, phi_values):
             """Known PHI values should always be redacted."""
             from chief_resident.sdk import redact
-
-            # Build text from tuples (context_text, phi_value)
-            text = " | ".join(t[0] for t in phi_tuples)
+            
+            text = " ".join(f"Value: {v}" for v in phi_values)
             result = redact(text)
-
-            for _, phi in phi_tuples:
+            
+            for phi in phi_values:
                 assert phi not in result.text, f"PHI '{phi}' not redacted"
 else:
     class TestPropertyBasedRedaction:
