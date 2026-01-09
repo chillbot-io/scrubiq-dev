@@ -97,7 +97,7 @@ def looks_like_prose(value: str) -> bool:
         return True
     
     # Starts with preposition (can't be a name or field value)
-    if re.match(r'^(with|without|for|from|about|after|before|during|through|into|onto|upon)\s+', value, re.I):
+    if re.match(r'^(at|to|in|on|by|with|without|for|from|about|after|before|during|through|into|onto|upon)\s+', value, re.I):
         return True
     
     # Contains clinical symptom words (these are descriptions, not field values)

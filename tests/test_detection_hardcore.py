@@ -60,8 +60,11 @@ def detector():
     Create actual detector. Module-scoped for performance.
     Prefers SDK Redactor (simplest API, no unlock required).
     """
+    import tempfile
     if HAS_SDK:
-        return Redactor()
+        # Use explicit temp dir to avoid conflicts with conftest's CHIEF_RESIDENT_HOME
+        tmp = tempfile.mkdtemp(prefix="hardcore_test_")
+        return Redactor(data_dir=tmp, pin="283746")
     elif HAS_ORCHESTRATOR:
         return DetectorOrchestrator()
     elif HAS_CORE:
