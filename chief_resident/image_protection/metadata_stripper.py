@@ -311,11 +311,11 @@ class MetadataStripper:
             had_thumbnail=any("thumbnail" in f.name.lower() for f in fields_removed),
             had_gps=any("gps" in f.name.lower() for f in fields_removed),
             had_device_id=any(
-                f.name.lower() in ("make", "model", "serialnumber", "bodyserialnumber")
+                any(kw in f.name.lower() for kw in ("make", "model", "serialnumber", "bodyserialnumber"))
                 for f in fields_removed
             ),
             had_author=any(
-                f.name.lower() in ("author", "creator", "artist", "lastmodifiedby")
+                any(kw in f.name.lower() for kw in ("author", "creator", "artist", "lastmodifiedby"))
                 for f in fields_removed
             ),
             had_timestamps=any(
