@@ -203,6 +203,13 @@ class Config:
 
     def __post_init__(self):
         """Validate configuration values."""
+        # Validate data_dir is not a forbidden system path
+        if not validate_data_path(self.data_dir):
+            raise ValueError(
+                f"Invalid data_dir '{self.data_dir}'. "
+                f"Cannot use system directories like /etc, /var, /usr, etc."
+            )
+
         # Validate face_redaction_method
         valid_methods = {m.value for m in FaceRedactionMethod}
         if self.face_redaction_method not in valid_methods:

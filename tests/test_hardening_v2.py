@@ -890,29 +890,32 @@ class TestBackwardsCompatibility:
         """Public API signatures should be stable."""
         from chief_resident import redact, restore, scan, Redactor
         from chief_resident import RedactionResult, ScanResult, Span
-        
+
         # redact() should accept text and return RedactionResult
         result = redact("Test text")
         assert isinstance(result, RedactionResult)
         assert hasattr(result, 'text')
         assert hasattr(result, 'spans')
         assert hasattr(result, 'mapping')
-        
+
         # scan() should return ScanResult
         scan_result = scan("Test text")
         assert isinstance(scan_result, ScanResult)
         assert hasattr(scan_result, 'has_phi')
         assert hasattr(scan_result, 'spans')
-        
+
         # restore() should accept text and mapping
         restored = restore(result.text, result.mapping)
         assert isinstance(restored, str)
-        
+
         # Redactor class should have expected methods
         r = Redactor()
-        assert hasattr(r, 'redact')
-        assert hasattr(r, 'scan')
-        assert hasattr(r, 'restore')
+        try:
+            assert hasattr(r, 'redact')
+            assert hasattr(r, 'scan')
+            assert hasattr(r, 'restore')
+        finally:
+            r.close()
     
     def test_span_fields_stability(self):
         """Span fields should be stable."""
