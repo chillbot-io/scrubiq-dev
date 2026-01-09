@@ -50,13 +50,23 @@ import pytest
 TEST_PIN = "642864"
 MODELS_TIMEOUT = 120
 
-# Performance thresholds
+# Check if GPU is available for performance thresholds
+def _has_gpu():
+    try:
+        import onnxruntime as ort
+        return 'CUDAExecutionProvider' in ort.get_available_providers()
+    except:
+        return False
+
+_GPU_AVAILABLE = _has_gpu()
+
+# Performance thresholds - relaxed for CPU mode
 PERF_THRESHOLDS = {
-    "redact_1kb_p50_ms": 100,
-    "redact_1kb_p95_ms": 300,
-    "redact_1kb_p99_ms": 500,
-    "redact_10kb_p95_ms": 1000,
-    "min_texts_per_second": 10,
+    "redact_1kb_p50_ms": 100 if _GPU_AVAILABLE else 200,
+    "redact_1kb_p95_ms": 300 if _GPU_AVAILABLE else 500,
+    "redact_1kb_p99_ms": 500 if _GPU_AVAILABLE else 800,
+    "redact_10kb_p95_ms": 1000 if _GPU_AVAILABLE else 2000,
+    "min_texts_per_second": 10 if _GPU_AVAILABLE else 4,
     "max_memory_mb": 2048,
     "memory_leak_threshold_mb": 50,
     "cold_start_max_seconds": 30,
