@@ -65,33 +65,52 @@ echo -e "\n${YELLOW}[2/8] Checking GPU and cuDNN...${NC}"
 HAS_GPU=false
 if [ "$GPU_MODE" = true ] && command -v nvidia-smi &> /dev/null; then
     GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1)
-    CUDA_VERSION=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
+    DRIVER_VERSION=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
     echo "GPU detected: $GPU_NAME"
-    echo "Driver: $CUDA_VERSION"
+    echo "Driver: $DRIVER_VERSION"
     HAS_GPU=true
 
     # Check CUDA version from nvcc
+    CUDA_MAJOR=""
     if command -v nvcc &> /dev/null; then
         NVCC_VERSION=$(nvcc --version | grep "release" | sed 's/.*release //' | sed 's/,.*//')
+        CUDA_MAJOR=$(echo "$NVCC_VERSION" | cut -d. -f1)
         echo "CUDA toolkit: $NVCC_VERSION"
     fi
 
-    # Check for cuDNN - required for onnxruntime-gpu
-    if ldconfig -p 2>/dev/null | grep -q libcudnn; then
-        CUDNN_VERSION=$(ldconfig -p | grep libcudnn | head -1 | grep -oP 'libcudnn.so.\K[0-9]+' || echo "unknown")
-        echo -e "${GREEN}cuDNN found: version $CUDNN_VERSION${NC}"
-    else
-        echo "cuDNN not found, attempting install..."
+    # Check for cuDNN 9 specifically - required for onnxruntime-gpu with CUDA 12
+    CUDNN_OK=false
+    if ldconfig -p 2>/dev/null | grep -q "libcudnn.so.9"; then
+        echo -e "${GREEN}cuDNN 9 found${NC}"
+        CUDNN_OK=true
+    elif ldconfig -p 2>/dev/null | grep -q libcudnn; then
+        CUDNN_VERSION=$(ldconfig -p | grep libcudnn | head -1 | grep -oP 'libcudnn.so.\K[0-9]+' || echo "?")
+        echo -e "${YELLOW}cuDNN $CUDNN_VERSION found (need v9 for onnxruntime-gpu)${NC}"
+    fi
 
-        # For CUDA 12.x, try cuDNN 9 first, then 8
+    if [ "$CUDNN_OK" = false ]; then
+        echo "Installing cuDNN 9 for CUDA 12..."
+
+        # Add NVIDIA CUDA repo for Ubuntu (needed for cuDNN 9)
+        if [ ! -f /etc/apt/sources.list.d/cuda-ubuntu2204-x86_64.list ] && \
+           [ ! -f /usr/share/keyrings/cuda-archive-keyring.gpg ]; then
+            echo "Adding NVIDIA CUDA repository..."
+            wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb -O /tmp/cuda-keyring.deb
+            sudo dpkg -i /tmp/cuda-keyring.deb 2>/dev/null || true
+            rm -f /tmp/cuda-keyring.deb
+            sudo apt-get update -qq
+        fi
+
+        # Try to install cuDNN 9 for CUDA 12
         if sudo apt-get install -y -qq libcudnn9-cuda-12 2>/dev/null; then
-            echo -e "${GREEN}cuDNN 9 installed${NC}"
-        elif sudo apt-get install -y -qq libcudnn8-cuda12 2>/dev/null; then
-            echo -e "${GREEN}cuDNN 8 installed${NC}"
-        elif sudo apt-get install -y -qq libcudnn8 2>/dev/null; then
-            echo -e "${YELLOW}cuDNN 8 installed${NC}"
+            echo -e "${GREEN}cuDNN 9 installed from NVIDIA repo${NC}"
+            CUDNN_OK=true
+        elif sudo apt-get install -y -qq libcudnn9-dev-cuda-12 2>/dev/null; then
+            echo -e "${GREEN}cuDNN 9 dev installed${NC}"
+            CUDNN_OK=true
         else
-            echo -e "${YELLOW}cuDNN install failed - GPU may not work for ONNX${NC}"
+            echo -e "${YELLOW}cuDNN 9 not available in repos${NC}"
+            echo "Try manually: sudo apt-get install libcudnn9-cuda-12"
         fi
         sudo ldconfig 2>/dev/null || true
     fi
