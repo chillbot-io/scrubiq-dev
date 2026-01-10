@@ -438,17 +438,15 @@ class TestPerformance:
 # SSN CONTEXT VALIDATION TESTS
 # =============================================================================
 
-# Note: _validate_ssn_context is not exported, import it if needed
-try:
-    from chief_resident.detectors.patterns import _validate_ssn_context
-    HAS_SSN_CONTEXT = True
-except ImportError:
-    HAS_SSN_CONTEXT = False
+# HARDCORE: Direct import - tests FAIL if function not available
+from chief_resident.detectors.patterns import _validate_ssn_context
 
 
-@pytest.mark.skipif(not HAS_SSN_CONTEXT, reason="SSN context function not exported")
 class TestSSNContextValidation:
-    """Tests for SSN context validation - filters out non-SSN 9-digit numbers."""
+    """Tests for SSN context validation - filters out non-SSN 9-digit numbers.
+
+    HARDCORE: Tests FAIL if _validate_ssn_context is not importable.
+    """
 
     def test_model_number_prefix_rejected(self):
         """Model numbers should be filtered out."""

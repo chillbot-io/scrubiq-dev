@@ -328,10 +328,12 @@ class TestMisconfigurationHandling:
                     os.environ[key] = orig_value
     
     def test_invalid_data_directory(self):
-        """Invalid data directory should fail clearly."""
+        """Invalid data directory should fail clearly.
+
+        HARDCORE: Test fails if running as root (can't test permission errors).
+        """
         import os
-        if os.geteuid() == 0:
-            pytest.skip("Test skipped when running as root (can create any directory)")
+        assert os.geteuid() != 0, "Cannot test permission errors when running as root"
 
         from chief_resident.config import Config
 
@@ -358,9 +360,11 @@ class TestMisconfigurationHandling:
                 ), f"Error should reference the path issue: {e}"
     
     def test_readonly_data_directory(self, temp_data_dir):
-        """Read-only data directory should fail with clear error."""
-        if os.geteuid() == 0:
-            pytest.skip("Test skipped when running as root (chmod ineffective)")
+        """Read-only data directory should fail with clear error.
+
+        HARDCORE: Test fails if running as root (chmod ineffective).
+        """
+        assert os.geteuid() != 0, "Cannot test chmod when running as root"
 
         from chief_resident.config import Config
 
@@ -381,8 +385,8 @@ class TestMisconfigurationHandling:
             except (PermissionError, OSError):
                 can_write = False
 
-            if can_write:
-                pytest.skip("Cannot test read-only directory (chmod ineffective in this environment)")
+            # HARDCORE: If chmod is ineffective, test FAILS (not skips)
+            assert not can_write, "Cannot test read-only directory (chmod ineffective - likely running as root)"
 
             config = Config(data_dir=readonly_dir)
 

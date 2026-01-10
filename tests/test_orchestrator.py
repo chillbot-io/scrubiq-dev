@@ -403,14 +403,13 @@ class TestMLIntegration:
         spans = orchestrator.detect(text)
         assert isinstance(spans, list)
 
-    @pytest.mark.skipif(
-        not Path.home().joinpath(".chief_resident", "models").exists(),
-        reason="ML models not available"
-    )
     def test_with_ml_models(self, config_with_models):
-        """With ML models, should use them for detection."""
-        if config_with_models is None:
-            pytest.skip("Models not available")
+        """With ML models, should use them for detection.
+
+        HARDCORE: Test FAILS if models not available.
+        """
+        assert config_with_models is not None, \
+            f"ML models required but not found at {Path.home() / '.chief_resident' / 'models'}"
 
         orchestrator = DetectorOrchestrator(config=config_with_models)
         text = "Dr. John Smith treated Jane Doe on January 15, 2024."

@@ -368,11 +368,11 @@ class TestMetadataStripper:
         assert len(stripped) > 0
 
     def test_strip_preserves_image_data(self, minimal_png):
-        """Stripping should preserve the image content."""
-        try:
-            from PIL import Image
-        except ImportError:
-            pytest.skip("PIL not available")
+        """Stripping should preserve the image content.
+
+        HARDCORE: Test FAILS if PIL not available.
+        """
+        from PIL import Image
 
         stripper = MetadataStripper()
         stripped, result = stripper.strip(minimal_png, "test.png")
@@ -526,11 +526,11 @@ class TestIntegration:
     """Integration tests with real image data."""
 
     def test_create_and_strip_jpeg_with_pil(self):
-        """Create JPEG with PIL and strip it."""
-        try:
-            from PIL import Image
-        except ImportError:
-            pytest.skip("PIL not available")
+        """Create JPEG with PIL and strip it.
+
+        HARDCORE: Test FAILS if PIL not available.
+        """
+        from PIL import Image
 
         # Create simple image
         img = Image.new('RGB', (10, 10), color='red')
@@ -552,12 +552,12 @@ class TestIntegration:
         assert stripped_img.size == (10, 10)
 
     def test_create_and_strip_png_with_pil(self):
-        """Create PNG with PIL and strip it."""
-        try:
-            from PIL import Image
-            from PIL.PngImagePlugin import PngInfo
-        except ImportError:
-            pytest.skip("PIL not available")
+        """Create PNG with PIL and strip it.
+
+        HARDCORE: Test FAILS if PIL not available.
+        """
+        from PIL import Image
+        from PIL.PngImagePlugin import PngInfo
 
         # Create image with metadata
         img = Image.new('RGB', (10, 10), color='blue')
