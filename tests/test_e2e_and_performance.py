@@ -1,6 +1,11 @@
 """
 End-to-End Pipeline and Performance Tests for Chief Resident.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If a dependency is missing, the test FAILS (not skips).
+
 These tests verify:
 1. Full redaction → restoration pipeline works correctly
 2. Performance characteristics under load
@@ -18,12 +23,8 @@ from dataclasses import dataclass
 
 import pytest
 
-# Try to import psutil for memory tests
-try:
-    import psutil
-    PSUTIL_AVAILABLE = True
-except ImportError:
-    PSUTIL_AVAILABLE = False
+# Required imports - if not available, tests FAIL (not skip)
+import psutil  # Required for memory tests
 
 
 # =============================================================================
@@ -43,39 +44,39 @@ class PipelineResult:
 
 @pytest.fixture
 def pipeline_runner():
-    """Create a pipeline runner for E2E tests."""
-    try:
-        from chief_resident.pipeline.runner import run_detection, PipelineConfig
-        from chief_resident.detectors import DetectorOrchestrator
+    """Create a pipeline runner for E2E tests.
 
-        class Runner:
-            def __init__(self):
-                self.detectors = DetectorOrchestrator()
-                self.config = PipelineConfig()
+    If pipeline is not available, test FAILS - no skipping.
+    """
+    from chief_resident.pipeline.runner import run_detection, PipelineConfig
+    from chief_resident.detectors import DetectorOrchestrator
 
-            def process(self, text: str) -> PipelineResult:
-                if not text.strip():
-                    return PipelineResult(redacted=text, spans=[], normalized=text)
+    class Runner:
+        def __init__(self):
+            self.detectors = DetectorOrchestrator()
+            self.config = PipelineConfig()
 
-                normalized, spans = run_detection(text, self.detectors, self.config)
+        def process(self, text: str) -> PipelineResult:
+            if not text.strip():
+                return PipelineResult(redacted=text, spans=[], normalized=text)
 
-                # Build redacted text
-                redacted = normalized
-                # Sort spans by start position (reverse) for replacement
-                sorted_spans = sorted(spans, key=lambda s: s.start, reverse=True)
-                for i, span in enumerate(sorted_spans):
-                    token = f"[{span.entity_type.upper()}_{i+1}]"
-                    redacted = redacted[:span.start] + token + redacted[span.end:]
+            normalized, spans = run_detection(text, self.detectors, self.config)
 
-                return PipelineResult(
-                    redacted=redacted,
-                    spans=spans,
-                    normalized=normalized,
-                )
+            # Build redacted text
+            redacted = normalized
+            # Sort spans by start position (reverse) for replacement
+            sorted_spans = sorted(spans, key=lambda s: s.start, reverse=True)
+            for i, span in enumerate(sorted_spans):
+                token = f"[{span.entity_type.upper()}_{i+1}]"
+                redacted = redacted[:span.start] + token + redacted[span.end:]
 
-        return Runner()
-    except ImportError as e:
-        pytest.skip(f"Pipeline not available: {e}")
+            return PipelineResult(
+                redacted=redacted,
+                spans=spans,
+                normalized=normalized,
+            )
+
+    return Runner()
 
 
 @pytest.fixture
@@ -223,11 +224,11 @@ class TestEndToEndRestoration:
     """End-to-end tests for token restoration."""
 
     def test_restoration_recovers_original(self, pipeline_runner, mock_token_store):
-        """Restoration should recover original values."""
-        try:
-            from chief_resident.pipeline.restorer import restore_tokens
-        except ImportError:
-            pytest.skip("Restorer not available")
+        """Restoration should recover original values.
+
+        If restorer is not available, test FAILS - no skipping.
+        """
+        from chief_resident.pipeline.restorer import restore_tokens
 
         # Simulate redacted text with token
         redacted = "The patient [PERSON_1] came in yesterday."
@@ -240,11 +241,11 @@ class TestEndToEndRestoration:
         assert "John Smith" in result.restored
 
     def test_restoration_handles_missing_token(self, mock_token_store):
-        """Restoration should handle unknown tokens gracefully."""
-        try:
-            from chief_resident.pipeline.restorer import restore_tokens
-        except ImportError:
-            pytest.skip("Restorer not available")
+        """Restoration should handle unknown tokens gracefully.
+
+        If restorer is not available, test FAILS - no skipping.
+        """
+        from chief_resident.pipeline.restorer import restore_tokens
 
         redacted = "The patient [UNKNOWN_TOKEN_999] came in."
         mock_token_store.get_entry.return_value = None
@@ -371,7 +372,6 @@ class TestStress:
         # All should succeed
         assert all(r.redacted is not None for r in results)
 
-    @pytest.mark.skipif(not PSUTIL_AVAILABLE, reason="psutil not installed")
     def test_memory_stability(self, pipeline_runner):
         """Memory should not grow unboundedly."""
         text = "Patient John Smith, DOB 01/15/1980, SSN 123-45-6789."
@@ -570,30 +570,31 @@ class TestEdgeCases:
 # =============================================================================
 
 class TestImagePipelineE2E:
-    """End-to-end tests for image processing pipeline."""
+    """End-to-end tests for image processing pipeline.
+
+    HARDCORE: No skips. If fixtures or modules are missing, tests FAIL.
+    """
 
     @pytest.fixture
     def image_fixtures(self):
-        """Get available image fixtures."""
+        """Get available image fixtures. FAILS if not found."""
         images_dir = FIXTURES_DIR / "images"
-        if not images_dir.exists():
-            pytest.skip("Image fixtures not found")
+        assert images_dir.exists(), f"Image fixtures directory not found: {images_dir}"
         return images_dir
 
     def test_barcode_detection_and_redaction_e2e(self, image_fixtures):
-        """Full barcode detection → redaction pipeline."""
-        try:
-            from chief_resident.image_protection.barcode_detection import (
-                BarcodeDetector, redact_barcodes
-            )
-            import numpy as np
-            from PIL import Image
-        except ImportError:
-            pytest.skip("Image protection modules not available")
+        """Full barcode detection → redaction pipeline.
+
+        If modules are missing, test FAILS - no skipping.
+        """
+        from chief_resident.image_protection.barcode_detection import (
+            BarcodeDetector, redact_barcodes
+        )
+        import numpy as np
+        from PIL import Image
 
         qr_path = image_fixtures / "barcodes" / "qr_url.png"
-        if not qr_path.exists():
-            pytest.skip("QR fixture not found")
+        assert qr_path.exists(), f"QR fixture not found: {qr_path}"
 
         # Load image
         img = Image.open(qr_path)
@@ -613,15 +614,14 @@ class TestImagePipelineE2E:
         assert recheck.barcodes_detected == 0
 
     def test_metadata_stripping_e2e(self, image_fixtures):
-        """Full metadata detection → stripping pipeline."""
-        try:
-            from chief_resident.image_protection.metadata_stripper import MetadataStripper
-        except ImportError:
-            pytest.skip("MetadataStripper not available")
+        """Full metadata detection → stripping pipeline.
+
+        If MetadataStripper is not available, test FAILS - no skipping.
+        """
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
 
         jpeg_path = image_fixtures / "metadata" / "jpeg" / "with_exif_gps_thumbnail.jpg"
-        if not jpeg_path.exists():
-            pytest.skip("JPEG fixture not found")
+        assert jpeg_path.exists(), f"JPEG fixture not found: {jpeg_path}"
 
         # Load image
         data = jpeg_path.read_bytes()
@@ -641,15 +641,15 @@ class TestImagePipelineE2E:
 # =============================================================================
 
 class TestImageEdgeCases:
-    """Edge case tests for image processing."""
+    """Edge case tests for image processing.
+
+    HARDCORE: No skips. If dependencies are missing, tests FAIL.
+    """
 
     def test_barcode_small_image(self):
         """Very small images should not crash."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
 
@@ -662,11 +662,8 @@ class TestImageEdgeCases:
 
     def test_barcode_large_image(self):
         """Large images should be handled."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
 
@@ -678,11 +675,8 @@ class TestImageEdgeCases:
 
     def test_barcode_grayscale_image(self):
         """Grayscale images should be handled."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
 
@@ -694,11 +688,8 @@ class TestImageEdgeCases:
 
     def test_barcode_rgba_image(self):
         """RGBA images should be handled."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
 
@@ -710,11 +701,8 @@ class TestImageEdgeCases:
 
     def test_barcode_bool_array(self):
         """Boolean arrays (1-bit images) should be handled."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
 
@@ -725,54 +713,42 @@ class TestImageEdgeCases:
         assert result is not None
 
     def test_metadata_empty_file(self):
-        """Empty file should be handled gracefully."""
-        try:
-            from chief_resident.image_protection.metadata_stripper import MetadataStripper
-        except ImportError:
-            pytest.skip("MetadataStripper not available")
+        """Empty file should raise an appropriate exception."""
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
 
         stripper = MetadataStripper()
 
-        # Empty data should not crash
-        try:
-            stripped, result = stripper.strip(b"", "empty.jpg")
-            # May return original or error - just shouldn't crash
-        except Exception:
-            pass  # Expected for empty file
+        # Empty data should raise a specific exception - NOT silently pass
+        with pytest.raises(Exception):  # Should fail with a specific error
+            stripper.strip(b"", "empty.jpg")
 
     def test_metadata_truncated_file(self):
-        """Truncated file should be handled gracefully."""
-        try:
-            from chief_resident.image_protection.metadata_stripper import MetadataStripper
-        except ImportError:
-            pytest.skip("MetadataStripper not available")
+        """Truncated file should raise an appropriate exception."""
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
 
         stripper = MetadataStripper()
 
         # Truncated JPEG header
         truncated = b'\xff\xd8\xff\xe0\x00\x10JFIF'
 
-        try:
-            stripped, result = stripper.strip(truncated, "truncated.jpg")
-        except Exception:
-            pass  # May fail - shouldn't crash
+        # Truncated file should raise a specific exception - NOT silently pass
+        with pytest.raises(Exception):  # Should fail with a specific error
+            stripper.strip(truncated, "truncated.jpg")
 
     def test_barcode_various_formats(self):
         """Various barcode formats should be detected."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-            from PIL import Image
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
+        from PIL import Image
 
         fixtures_dir = FIXTURES_DIR / "images" / "barcodes"
-        if not fixtures_dir.exists():
-            pytest.skip("Barcode fixtures not found")
+        assert fixtures_dir.exists(), f"Barcode fixtures not found: {fixtures_dir}"
 
         detector = BarcodeDetector()
 
         barcode_files = list(fixtures_dir.glob("*.png"))
+        assert len(barcode_files) >= 1, "No barcode PNG files found in fixtures"
+
         for barcode_file in barcode_files[:5]:  # Test first 5
             img = Image.open(barcode_file)
             image = np.array(img)
@@ -791,15 +767,15 @@ class TestImageEdgeCases:
 # =============================================================================
 
 class TestImagePerformance:
-    """Performance tests for image processing."""
+    """Performance tests for image processing.
+
+    HARDCORE: No skips. If dependencies are missing, tests FAIL.
+    """
 
     def test_barcode_detection_speed(self):
         """Barcode detection should be fast."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
 
@@ -816,12 +792,8 @@ class TestImagePerformance:
 
     def test_metadata_stripping_speed(self):
         """Metadata stripping should be fast."""
-        try:
-            from chief_resident.image_protection.metadata_stripper import MetadataStripper
-            from PIL import Image
-            import io
-        except ImportError:
-            pytest.skip("MetadataStripper not available")
+        from chief_resident.image_protection.metadata_stripper import MetadataStripper
+        from PIL import Image
 
         stripper = MetadataStripper()
 
@@ -841,11 +813,8 @@ class TestImagePerformance:
 
     def test_barcode_throughput(self):
         """Measure barcode detection throughput."""
-        try:
-            from chief_resident.image_protection.barcode_detection import BarcodeDetector
-            import numpy as np
-        except ImportError:
-            pytest.skip("Barcode detection not available")
+        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        import numpy as np
 
         detector = BarcodeDetector()
         image = np.zeros((300, 300, 3), dtype=np.uint8)

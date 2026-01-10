@@ -1,6 +1,11 @@
 """
 Tests for barcode_detection.py - Phase 2 of image protection testing.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If a dependency is missing, the test FAILS (not skips).
+
 Barcodes in medical documents often encode PHI:
 - PDF417 on driver's licenses (name, DOB, address)
 - Patient wristband barcodes (MRN)
@@ -34,18 +39,8 @@ from chief_resident.image_protection.barcode_detection import (
     PHI_HIGH_RISK_TYPES,
 )
 
-# Check if pyzbar is available
-try:
-    from pyzbar import pyzbar
-    PYZBAR_AVAILABLE = True
-except ImportError:
-    PYZBAR_AVAILABLE = False
-
-# Skip decorator for tests requiring pyzbar
-requires_pyzbar = pytest.mark.skipif(
-    not PYZBAR_AVAILABLE,
-    reason="pyzbar not installed (pip install pyzbar + libzbar)"
-)
+# Required import - if not available, tests FAIL (not skip)
+from pyzbar import pyzbar  # pyzbar is required for barcode detection
 
 
 # =============================================================================
@@ -60,31 +55,25 @@ CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 @pytest.fixture
 def detector():
     """Create a BarcodeDetector instance."""
-    if not PYZBAR_AVAILABLE:
-        pytest.skip("pyzbar not installed")
     return BarcodeDetector()
 
 
 @pytest.fixture
 def qr_only_detector():
     """Create a detector that only looks for QR codes."""
-    if not PYZBAR_AVAILABLE:
-        pytest.skip("pyzbar not installed")
     return BarcodeDetector(symbols=["QRCODE"])
 
 
 def load_image(path: Path) -> np.ndarray:
-    """Load an image as numpy array."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load an image as numpy array. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     img = Image.open(path)
     return np.array(img)
 
 
 def load_image_bytes(path: Path) -> bytes:
-    """Load an image as bytes."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load an image as bytes. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     return path.read_bytes()
 
 
@@ -376,8 +365,7 @@ class TestInputFormats:
     def test_detect_from_path(self, detector):
         """Detect from file path."""
         path = BARCODES_DIR / "qr_url.png"
-        if not path.exists():
-            pytest.skip(f"Fixture not found: {path}")
+        assert path.exists(), f"Required fixture not found: {path}"
 
         result = detector.detect_from_path(str(path))
         assert result.barcodes_detected >= 1
@@ -391,8 +379,7 @@ class TestInputFormats:
     def test_detect_from_pil(self, detector):
         """Detect from PIL Image."""
         path = BARCODES_DIR / "qr_url.png"
-        if not path.exists():
-            pytest.skip(f"Fixture not found: {path}")
+        assert path.exists(), f"Required fixture not found: {path}"
 
         pil_img = Image.open(path)
         result = detector.detect_from_pil(pil_img)
@@ -401,8 +388,7 @@ class TestInputFormats:
     def test_detect_grayscale(self, detector):
         """Detect from grayscale image."""
         path = BARCODES_DIR / "qr_url.png"
-        if not path.exists():
-            pytest.skip(f"Fixture not found: {path}")
+        assert path.exists(), f"Required fixture not found: {path}"
 
         img = Image.open(path).convert('L')  # Convert to grayscale
         image = np.array(img)
@@ -761,8 +747,8 @@ class TestAdditionalRedaction:
             gray = image  # Already grayscale
 
         result = detector.detect(gray)
-        if result.barcodes_detected == 0:
-            pytest.skip("Grayscale detection not supported in this fixture")
+        # HARDCORE: Must detect barcodes even in grayscale
+        assert result.barcodes_detected > 0, "Should detect barcodes in grayscale image"
 
         redacted = redact_barcodes(gray, result.detections, method="black")
 
@@ -775,8 +761,8 @@ class TestAdditionalRedaction:
         image = load_image(BARCODES_DIR / "barcode_in_document.png")
         result = detector.detect(image)
 
-        if result.barcodes_detected < 1:
-            pytest.skip("Need image with barcodes for this test")
+        # HARDCORE: Must have barcodes in barcode_in_document fixture
+        assert result.barcodes_detected >= 1, "barcode_in_document should contain barcodes"
 
         redacted = redact_barcodes(image, result.detections, method="black")
 

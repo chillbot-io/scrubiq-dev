@@ -1,6 +1,11 @@
 """
 Tests for image_phi_processor.py - Phase 5 of image protection testing.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If a dependency is missing, the test FAILS (not skips).
+
 The ImagePHIProcessor is the orchestrator that runs ALL PHI detectors:
 - Face detection (YuNet)
 - Barcode detection (pyzbar)
@@ -26,16 +31,8 @@ from unittest.mock import MagicMock, patch, PropertyMock
 import numpy as np
 import pytest
 
-# Check for OpenCV availability (required for processor)
-try:
-    import cv2
-    CV2_AVAILABLE = True
-except ImportError:
-    CV2_AVAILABLE = False
-
-# Skip entire module if cv2 not available
-if not CV2_AVAILABLE:
-    pytest.skip("OpenCV (cv2) not installed", allow_module_level=True)
+# Required imports - if not available, tests FAIL (not skip)
+import cv2  # OpenCV is required for image processing
 
 from chief_resident.image_protection.image_phi_processor import (
     PHIRegion,
@@ -91,9 +88,8 @@ def processor() -> ImagePHIProcessor:
 
 
 def load_test_image(path: Path) -> np.ndarray:
-    """Load test image as BGR array."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load test image as BGR array. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     return cv2.imread(str(path))
 
 
@@ -527,8 +523,7 @@ class TestImagePHIProcessorFromPath:
     def test_process_from_path_valid(self, processor):
         """Valid image path should work."""
         image_path = CLEAN_DIR / "solid_gray.png"
-        if not image_path.exists():
-            pytest.skip("Fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         result = processor.process_from_path(str(image_path))
 
@@ -543,8 +538,7 @@ class TestImagePHIProcessorFromPath:
     def test_process_from_bytes_valid(self, processor):
         """Valid image bytes should work."""
         image_path = CLEAN_DIR / "solid_gray.png"
-        if not image_path.exists():
-            pytest.skip("Fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         with open(image_path, "rb") as f:
             image_bytes = f.read()
@@ -749,13 +743,15 @@ class TestSingletonBehavior:
 # =============================================================================
 
 class TestIntegrationWithFixtures:
-    """Integration tests using fixture images."""
+    """Integration tests using fixture images.
+
+    HARDCORE: Fixtures must exist. No skips.
+    """
 
     def test_process_clean_image(self):
         """Clean image should have no PHI detected."""
         image_path = CLEAN_DIR / "solid_gray.png"
-        if not image_path.exists():
-            pytest.skip("Fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         processor = ImagePHIProcessor(
             enable_face=False,  # Skip face detector (may not have model)
@@ -771,8 +767,7 @@ class TestIntegrationWithFixtures:
     def test_process_blank_document(self):
         """Blank document should have no PHI detected."""
         image_path = CLEAN_DIR / "blank_document.png"
-        if not image_path.exists():
-            pytest.skip("Fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         processor = ImagePHIProcessor(
             enable_face=False,
@@ -790,28 +785,20 @@ class TestIntegrationWithFixtures:
 # BARCODE INTEGRATION TESTS (requires pyzbar)
 # =============================================================================
 
-# Check for pyzbar availability
-try:
-    from pyzbar import pyzbar
-    PYZBAR_AVAILABLE = True
-except ImportError:
-    PYZBAR_AVAILABLE = False
-
-requires_pyzbar = pytest.mark.skipif(
-    not PYZBAR_AVAILABLE,
-    reason="pyzbar not installed"
-)
+# Required import - if not available, tests FAIL (not skip)
+from pyzbar import pyzbar  # pyzbar is required for barcode detection
 
 
-@requires_pyzbar
 class TestBarcodeIntegration:
-    """Integration tests with real barcode detector."""
+    """Integration tests with real barcode detector.
+
+    HARDCORE: pyzbar must be installed. No skips.
+    """
 
     def test_detect_qr_code(self):
         """Should detect QR code in image."""
         image_path = BARCODES_DIR / "qr_large.png"
-        if not image_path.exists():
-            pytest.skip("QR fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         processor = ImagePHIProcessor(
             enable_face=False,
@@ -822,15 +809,14 @@ class TestBarcodeIntegration:
 
         result = processor.process_from_path(str(image_path))
 
-        assert result.barcodes_detected >= 1
+        assert result.barcodes_detected >= 1, "QR code should be detected"
         assert result.total_phi_detected >= 1
         assert "barcode_pyzbar" in result.detectors_run
 
     def test_detect_code128(self):
         """Should detect CODE128 barcode."""
         image_path = BARCODES_DIR / "code128.png"
-        if not image_path.exists():
-            pytest.skip("CODE128 fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         processor = ImagePHIProcessor(
             enable_face=False,
@@ -841,8 +827,9 @@ class TestBarcodeIntegration:
 
         result = processor.process_from_path(str(image_path))
 
-        # CODE128 detection can be finicky, just verify no crash
+        # HARDCORE: Detector must run AND detect the barcode
         assert "barcode_pyzbar" in result.detectors_run
+        assert result.barcodes_detected >= 1, "CODE128 barcode should be detected"
 
 
 # =============================================================================
@@ -852,23 +839,20 @@ class TestBarcodeIntegration:
 # Models dir - .chief_resident/models/ at project root
 MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
 YUNET_MODEL = MODELS_DIR / "face_detection_yunet_2023mar.onnx"
-YUNET_AVAILABLE = YUNET_MODEL.exists()
-
-requires_yunet = pytest.mark.skipif(
-    not YUNET_AVAILABLE,
-    reason="YuNet model not found"
-)
 
 
-@requires_yunet
 class TestFaceIntegration:
-    """Integration tests with real face detector."""
+    """Integration tests with real face detector.
+
+    HARDCORE: YuNet model must exist. No skips.
+    """
 
     def test_detect_no_faces_clean(self):
         """Clean image should have no faces."""
+        assert YUNET_MODEL.exists(), f"YuNet model not found: {YUNET_MODEL}"
+
         image_path = CLEAN_DIR / "solid_gray.png"
-        if not image_path.exists():
-            pytest.skip("Fixture not found")
+        assert image_path.exists(), f"Required fixture not found: {image_path}"
 
         processor = ImagePHIProcessor(
             enable_face=True,
@@ -933,16 +917,19 @@ class TestEdgeCases:
         assert result is not None
 
     def test_float_image(self, processor):
-        """Float image should be handled or error gracefully."""
+        """Float image should raise TypeError or be converted properly.
+
+        HARDCORE: No silent acceptance of any exception. Define expected behavior.
+        """
         float_img = np.zeros((100, 100, 3), dtype=np.float32)
 
-        # May crash or work depending on implementation
-        # Just verify it doesn't hang
-        try:
-            result = processor.process(float_img)
-            assert result is not None
-        except Exception:
-            pass  # Some error is acceptable for unusual input
+        # Either it works (converts to uint8) or raises a specific error
+        # If the code accepts float images, it must process them correctly
+        result = processor.process(float_img)
+        assert result is not None
+        # If it returns a result, dimensions should be correct
+        assert result.image_width == 100
+        assert result.image_height == 100
 
 
 # =============================================================================
@@ -1020,33 +1007,25 @@ class TestPerformance:
 # FULL INTEGRATION TESTS (with real detectors)
 # =============================================================================
 
-# Check model availability
-MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
-YUNET_AVAILABLE = (MODELS_DIR / "face_detection_yunet_2023mar.onnx").exists()
-YOLOX_SIG_AVAILABLE = (MODELS_DIR / "yolox_signature.onnx").exists()
-
-# Check pyzbar
-try:
-    import pyzbar.pyzbar
-    PYZBAR_AVAILABLE = True
-except ImportError:
-    PYZBAR_AVAILABLE = False
+# Check model availability - these are assertions, not skip conditions
+YOLOX_SIG_MODEL = MODELS_DIR / "yolox_signature.onnx"
 
 
 class TestFullIntegration:
-    """Integration tests with all real detectors."""
+    """Integration tests with all real detectors.
 
-    @pytest.mark.skipif(
-        not (YUNET_AVAILABLE and PYZBAR_AVAILABLE),
-        reason="Requires YuNet model and pyzbar"
-    )
+    HARDCORE: All required models must exist. No skips.
+    """
+
     def test_all_enabled_detectors_run(self):
         """All enabled detectors should actually run."""
+        assert YUNET_MODEL.exists(), f"YuNet model not found: {YUNET_MODEL}"
+
         processor = ImagePHIProcessor(
             enable_face=True,
             enable_barcode=True,
             enable_handwriting=False,  # Not implemented
-            enable_signature=YOLOX_SIG_AVAILABLE,
+            enable_signature=YOLOX_SIG_MODEL.exists(),
             models_dir=MODELS_DIR,
         )
 
@@ -1058,12 +1037,13 @@ class TestFullIntegration:
         assert "face_yunet" in result.detectors_run, "Face detector didn't run"
         assert "barcode_pyzbar" in result.detectors_run, "Barcode detector didn't run"
 
-        if YOLOX_SIG_AVAILABLE:
+        if YOLOX_SIG_MODEL.exists():
             assert "signature_yolox" in result.detectors_run, "Signature detector didn't run"
 
-    @pytest.mark.skipif(not YOLOX_SIG_AVAILABLE, reason="Requires YOLOX signature model")
     def test_signature_detector_wired_correctly(self):
         """Signature detector should be properly wired into processor."""
+        assert YOLOX_SIG_MODEL.exists(), f"YOLOX signature model not found: {YOLOX_SIG_MODEL}"
+
         processor = ImagePHIProcessor(
             enable_face=False,
             enable_barcode=False,
@@ -1081,16 +1061,18 @@ class TestFullIntegration:
 
         assert "signature_yolox" in result.detectors_run
 
-    @pytest.mark.skipif(not YOLOX_SIG_AVAILABLE, reason="Requires YOLOX signature model")
     def test_signature_detection_on_real_signature(self):
         """Signature detector should find signatures in signature images."""
+        assert YOLOX_SIG_MODEL.exists(), f"YOLOX signature model not found: {YOLOX_SIG_MODEL}"
+
         sig_dir = FIXTURES_DIR / "images" / "signatures"
+        assert sig_dir.exists(), f"Signatures fixture dir not found: {sig_dir}"
+
         sig_images = [f for f in sig_dir.glob("*.*")
                       if "PLACEHOLDER" not in f.name and "README" not in f.name
                       and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
 
-        if not sig_images:
-            pytest.skip("No real signature images available")
+        assert len(sig_images) > 0, "No real signature images found in fixtures"
 
         processor = ImagePHIProcessor(
             enable_face=False,
@@ -1104,20 +1086,18 @@ class TestFullIntegration:
         image = cv2.imread(str(sig_images[0]))
         result = processor.process(image)
 
-        # Should detect at least something (synthetic sigs may not always work)
+        # HARDCORE: Detector must run AND detect signatures
         assert "signature_yolox" in result.detectors_run
-        # Note: actual detection depends on image quality
+        assert result.signatures_detected >= 1, "Signature should be detected in signature image"
 
-    @pytest.mark.skipif(
-        not (YUNET_AVAILABLE and PYZBAR_AVAILABLE and YOLOX_SIG_AVAILABLE),
-        reason="Requires all models"
-    )
     def test_all_detectors_with_mixed_content(self):
         """Test processor with image containing multiple PHI types."""
+        assert YUNET_MODEL.exists(), f"YuNet model not found: {YUNET_MODEL}"
+        assert YOLOX_SIG_MODEL.exists(), f"YOLOX signature model not found: {YOLOX_SIG_MODEL}"
+
         # Load barcode image (at minimum should detect barcode)
         barcode_path = BARCODES_DIR / "qr_large.png"
-        if not barcode_path.exists():
-            pytest.skip("QR fixture not found")
+        assert barcode_path.exists(), f"Required fixture not found: {barcode_path}"
 
         processor = ImagePHIProcessor(
             enable_face=True,
@@ -1139,9 +1119,10 @@ class TestFullIntegration:
         assert result.barcodes_detected >= 1
         assert result.total_phi_detected >= 1
 
-    @pytest.mark.skipif(not YUNET_AVAILABLE, reason="Requires YuNet model")
     def test_detector_failure_doesnt_stop_others(self):
         """One detector failing shouldn't prevent others from running."""
+        assert YUNET_MODEL.exists(), f"YuNet model not found: {YUNET_MODEL}"
+
         processor = ImagePHIProcessor(
             enable_face=True,
             enable_barcode=True,

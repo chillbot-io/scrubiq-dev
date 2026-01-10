@@ -1,11 +1,15 @@
 """
 Tests for signature_detection.py - Phase 4 of image protection testing.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If a dependency is missing, the test FAILS (not skips).
+
 Signatures are biometric identifiers under HIPAA (45 CFR § 164.514(b)(2)(i))
 and must be de-identified.
 
 Test strategy:
-- Skip tests if YOLOX model not available
 - Test detection accuracy on signature images (requires signature samples)
 - Verify clean images produce no false positives
 - Test redaction functionality
@@ -23,26 +27,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-# Check for OpenCV availability (required for preprocessing)
-try:
-    import cv2
-    CV2_AVAILABLE = True
-except ImportError:
-    CV2_AVAILABLE = False
-
-# Check for onnxruntime availability
-try:
-    import onnxruntime as ort
-    ORT_AVAILABLE = True
-except ImportError:
-    ORT_AVAILABLE = False
-
-# Skip entire module if dependencies not available
-if not CV2_AVAILABLE:
-    pytest.skip("OpenCV (cv2) not installed", allow_module_level=True)
-
-if not ORT_AVAILABLE:
-    pytest.skip("onnxruntime not installed", allow_module_level=True)
+# Required imports - if not available, tests FAIL (not skip)
+import cv2  # OpenCV is required for image processing
+import onnxruntime as ort  # ONNX runtime is required for inference
 
 from chief_resident.image_protection.signature_detection import (
     SignatureDetector,
@@ -61,23 +48,15 @@ FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 SIGNATURES_DIR = FIXTURES_DIR / "images" / "signatures"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
-# Check if YOLOX signature model is available (.chief_resident/models/ at project root)
+# YOLOX model path - MUST exist for tests to work
 MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
 YOLOX_MODEL_PATH = MODELS_DIR / "yolox_signature.onnx"
-YOLOX_AVAILABLE = YOLOX_MODEL_PATH.exists()
-
-# Skip decorator
-requires_yolox = pytest.mark.skipif(
-    not YOLOX_AVAILABLE,
-    reason="YOLOX signature model not found (yolox_signature.onnx)"
-)
 
 
 @pytest.fixture
 def detector():
-    """Create a SignatureDetector instance."""
-    if not YOLOX_AVAILABLE:
-        pytest.skip("YOLOX signature model not available")
+    """Create a SignatureDetector instance. FAILS if model not available."""
+    assert YOLOX_MODEL_PATH.exists(), f"YOLOX signature model not found: {YOLOX_MODEL_PATH}"
     return SignatureDetector(models_dir=MODELS_DIR)
 
 
@@ -89,16 +68,14 @@ def redactor():
 
 @pytest.fixture
 def protector():
-    """Create a SignatureProtector instance."""
-    if not YOLOX_AVAILABLE:
-        pytest.skip("YOLOX signature model not available")
+    """Create a SignatureProtector instance. FAILS if model not available."""
+    assert YOLOX_MODEL_PATH.exists(), f"YOLOX signature model not found: {YOLOX_MODEL_PATH}"
     return SignatureProtector(models_dir=MODELS_DIR)
 
 
 def load_image_rgb(path: Path) -> np.ndarray:
-    """Load an image as RGB array."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load an image as RGB array. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     img = Image.open(path).convert('RGB')
     return np.array(img)
 
@@ -237,7 +214,6 @@ class TestSignatureRedactor:
 # SIGNATURE DETECTOR TESTS
 # =============================================================================
 
-@requires_yolox
 class TestSignatureDetector:
     """Test SignatureDetector class."""
 
@@ -307,42 +283,43 @@ class TestSignatureDetector:
 # SIGNATURE DETECTION WITH REAL SIGNATURES
 # =============================================================================
 
-@requires_yolox
 class TestSignatureDetectionWithRealSignatures:
-    """Tests that require real signature images."""
+    """Tests that require real signature images.
+
+    HARDCORE: Signature images MUST exist. No skips.
+    """
 
     @pytest.fixture(autouse=True)
     def check_signatures_available(self):
-        """Skip if no real signature images available."""
-        if not has_real_signature_images():
-            pytest.skip("No real signature images available (add to tests/fixtures/images/signatures/)")
+        """Assert that real signature images exist."""
+        assert has_real_signature_images(), \
+            "No real signature images available (add to tests/fixtures/images/signatures/)"
 
     def test_detect_signature(self, detector):
         """Detect a signature."""
         sig_images = [f for f in SIGNATURES_DIR.glob("*.*")
                       if "PLACEHOLDER" not in f.name and "README" not in f.name
                       and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
-        if not sig_images:
-            pytest.skip("No signature images found")
+        assert len(sig_images) > 0, "No signature images found in fixtures"
 
         image = load_image_rgb(sig_images[0])
         detections = detector.detect(image)
 
-        # Note: Detection depends on image quality and model accuracy
-        # We just verify the API works; actual detection may vary
+        # HARDCORE: Must detect signatures in signature images
         assert isinstance(detections, list)
+        assert len(detections) >= 1, "Should detect at least one signature"
 
     def test_detection_confidence_range(self, detector):
         """Detection confidence should be in valid range."""
         sig_images = [f for f in SIGNATURES_DIR.glob("*.*")
                       if "PLACEHOLDER" not in f.name and "README" not in f.name
                       and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
-        if not sig_images:
-            pytest.skip("No signature images found")
+        assert len(sig_images) > 0, "No signature images found in fixtures"
 
         image = load_image_rgb(sig_images[0])
         detections = detector.detect(image)
 
+        assert len(detections) > 0, "Should have detections"
         for det in detections:
             assert 0 <= det.confidence <= 1
 
@@ -351,7 +328,6 @@ class TestSignatureDetectionWithRealSignatures:
 # SIGNATURE PROTECTOR TESTS
 # =============================================================================
 
-@requires_yolox
 class TestSignatureProtector:
     """Test SignatureProtector high-level API."""
 
@@ -460,7 +436,6 @@ class TestIOUCalculation:
 # EDGE CASE TESTS
 # =============================================================================
 
-@requires_yolox
 class TestEdgeCases:
     """Test edge cases and error handling."""
 
@@ -507,8 +482,7 @@ class TestModelAvailability:
         with pytest.raises(FileNotFoundError, match="Signature detection model not found"):
             detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
 
-    @requires_yolox
-    def test_model_found(self):
+        def test_model_found(self):
         """With model present, detection should work."""
         detector = SignatureDetector(models_dir=MODELS_DIR)
         detections = detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
@@ -520,7 +494,6 @@ class TestModelAvailability:
 # PREPROCESSING TESTS
 # =============================================================================
 
-@requires_yolox
 class TestSignaturePreprocessing:
     """Test signature detector preprocessing."""
 
@@ -572,7 +545,6 @@ class TestSignaturePreprocessing:
 # BOX EXPANSION TESTS
 # =============================================================================
 
-@requires_yolox
 class TestBoxExpansion:
     """Test signature detection box expansion."""
 
@@ -623,7 +595,6 @@ class TestBoxExpansion:
 # NMS TESTS
 # =============================================================================
 
-@requires_yolox
 class TestSignatureNMS:
     """Test Non-Maximum Suppression for signature detection."""
 
@@ -671,7 +642,6 @@ class TestSignatureNMS:
 # BACKGROUND LOADING TESTS
 # =============================================================================
 
-@requires_yolox
 class TestBackgroundLoading:
     """Test background/async model loading."""
 
@@ -725,7 +695,6 @@ class TestSignatureRedactionExtended:
 # STRENGTHENED DETECTION VERIFICATION TESTS
 # =============================================================================
 
-@requires_yolox
 class TestSignatureDetectionVerification:
     """
     Tests that verify actual detection functionality, not just API stability.
@@ -740,8 +709,7 @@ class TestSignatureDetectionVerification:
         """Synthetic signature images should produce detections."""
         # Use the signature_on_form which should be most detectable
         sig_file = SIGNATURES_DIR / "signature_on_form.png"
-        if not sig_file.exists():
-            pytest.skip("signature_on_form.png not found")
+        assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
         detections = detector.detect(image)
@@ -760,13 +728,13 @@ class TestSignatureDetectionVerification:
     def test_detection_bounding_box_within_image(self, detector):
         """Detection bounding boxes must be within image bounds."""
         sig_file = SIGNATURES_DIR / "signature_on_form.png"
-        if not sig_file.exists():
-            pytest.skip("signature_on_form.png not found")
+        assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
         img_h, img_w = image.shape[:2]
         detections = detector.detect(image)
 
+        assert len(detections) > 0, "Should have detections"
         for det in detections:
             assert det.x >= 0, "Detection x should be >= 0"
             assert det.y >= 0, "Detection y should be >= 0"
@@ -776,8 +744,7 @@ class TestSignatureDetectionVerification:
     def test_rgba_conversion_preserves_detection(self, detector):
         """RGBA input should be converted properly and still detect signatures."""
         sig_file = SIGNATURES_DIR / "signature_on_form.png"
-        if not sig_file.exists():
-            pytest.skip("signature_on_form.png not found")
+        assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         # Load as RGB first
         rgb_image = load_image_rgb(sig_file)
@@ -797,8 +764,7 @@ class TestSignatureDetectionVerification:
     def test_grayscale_conversion_works(self, detector):
         """Grayscale input should be handled correctly."""
         sig_file = SIGNATURES_DIR / "signature_on_form.png"
-        if not sig_file.exists():
-            pytest.skip("signature_on_form.png not found")
+        assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         # Load and convert to grayscale
         rgb_image = load_image_rgb(sig_file)
@@ -806,9 +772,9 @@ class TestSignatureDetectionVerification:
 
         detections = detector.detect(gray_image)
 
-        # Should still be able to detect (though possibly fewer)
+        # HARDCORE: Should still detect signatures even in grayscale
         assert isinstance(detections, list)
-        # Grayscale may have slightly different detection - just verify it works
+        assert len(detections) >= 1, "Should detect signatures in grayscale"
 
     def test_multiple_signatures_detected(self, detector):
         """Image with multiple signatures should detect multiple."""
@@ -816,8 +782,8 @@ class TestSignatureDetectionVerification:
         sig1 = SIGNATURES_DIR / "synthetic_signature_1.png"
         sig2 = SIGNATURES_DIR / "synthetic_signature_2.png"
 
-        if not sig1.exists() or not sig2.exists():
-            pytest.skip("Synthetic signature images not found")
+        assert sig1.exists(), f"Required fixture not found: {sig1}"
+        assert sig2.exists(), f"Required fixture not found: {sig2}"
 
         img1 = Image.open(sig1).convert('RGB')
         img2 = Image.open(sig2).convert('RGB')
@@ -833,19 +799,21 @@ class TestSignatureDetectionVerification:
         image = np.array(composite)
         detections = detector.detect(image)
 
-        # Note: Detection count depends on model; just verify detection works
+        # HARDCORE: Should detect multiple signatures
         assert isinstance(detections, list)
+        assert len(detections) >= 2, "Should detect multiple signatures in composite image"
 
     def test_high_confidence_detections_have_valid_boxes(self, detector):
         """High-confidence detections should have reasonable bounding boxes."""
         sig_file = SIGNATURES_DIR / "signature_on_form.png"
-        if not sig_file.exists():
-            pytest.skip("signature_on_form.png not found")
+        assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
         detections = detector.detect(image)
 
+        assert len(detections) > 0, "Should have detections"
         high_conf = [d for d in detections if d.confidence > 0.5]
+        assert len(high_conf) > 0, "Should have high-confidence detections"
 
         for det in high_conf:
             # Area should be reasonable (not too tiny or too huge)
@@ -858,21 +826,18 @@ class TestSignatureDetectionVerification:
             assert 0.1 < aspect < 20, f"Aspect ratio {aspect} seems unreasonable for signature"
 
 
-@requires_yolox
 class TestSignatureRedactionVerification:
     """Verify redaction actually obscures signatures."""
 
     def test_redaction_obscures_signature_region(self, protector):
         """Redacted region should be visually different from original."""
         sig_file = SIGNATURES_DIR / "signature_on_form.png"
-        if not sig_file.exists():
-            pytest.skip("signature_on_form.png not found")
+        assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
         result, redacted = protector.process(image)
 
-        if result.signatures_detected == 0:
-            pytest.skip("No signatures detected in test image")
+        assert result.signatures_detected > 0, "Should detect signatures in test image"
 
         # Get a detection's region
         det = result.detections[0]
