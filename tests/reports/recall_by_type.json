@@ -1,0 +1,572 @@
+{
+  "NAME": {
+    "recall": 0.7704675269727099,
+    "detected": 3642,
+    "total": 4727
+  },
+  "SSN": {
+    "recall": 0.8332329921733895,
+    "detected": 1384,
+    "total": 1661
+  },
+  "ADDRESS": {
+    "recall": 0.9584013050570962,
+    "detected": 2350,
+    "total": 2452
+  },
+  "PHONE": {
+    "recall": 0.9913232104121475,
+    "detected": 2285,
+    "total": 2305
+  },
+  "EMAIL": {
+    "recall": 0.9969897652016857,
+    "detected": 1656,
+    "total": 1661
+  },
+  "BANK_ACCOUNT": {
+    "recall": 0.7850467289719626,
+    "detected": 672,
+    "total": 856
+  },
+  "DRIVER_LICENSE": {
+    "recall": 0.8151595744680851,
+    "detected": 613,
+    "total": 752
+  },
+  "CREDIT_CARD": {
+    "recall": 0.30612244897959184,
+    "detected": 195,
+    "total": 637
+  },
+  "EMPLOYER": {
+    "recall": 0.9340232858990944,
+    "detected": 722,
+    "total": 773
+  },
+  "DATE": {
+    "recall": 0.9935087119918005,
+    "detected": 2908,
+    "total": 2927
+  },
+  "PASSPORT": {
+    "recall": 0.9767932489451476,
+    "detected": 463,
+    "total": 474
+  },
+  "IP_ADDRESS": {
+    "recall": 0.9862385321100917,
+    "detected": 645,
+    "total": 654
+  },
+  "MRN": {
+    "recall": 0.7547660311958405,
+    "detected": 871,
+    "total": 1154
+  },
+  "FACILITY": {
+    "recall": 0.5419630156472262,
+    "detected": 381,
+    "total": 703
+  },
+  "ZIP": {
+    "recall": 0.8966165413533834,
+    "detected": 477,
+    "total": 532
+  },
+  "HEALTH_PLAN_ID": {
+    "recall": 0.8293241695303551,
+    "detected": 724,
+    "total": 873
+  },
+  "AGE": {
+    "recall": 0.8670120898100173,
+    "detected": 502,
+    "total": 579
+  },
+  "MEMBER_ID": {
+    "recall": 0.9636363636363636,
+    "detected": 53,
+    "total": 55
+  },
+  "Claim Number": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "MEDICATION": {
+    "recall": 0.02531645569620253,
+    "detected": 2,
+    "total": 79
+  },
+  "CASE_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "STATE": {
+    "recall": 0.5,
+    "detected": 23,
+    "total": 46
+  },
+  "GENDER": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "HEALTH_PLAN_ID / MEMBER_ID": {
+    "recall": 0.6842105263157895,
+    "detected": 26,
+    "total": 38
+  },
+  "BANK_ROUTING": {
+    "recall": 1.0,
+    "detected": 13,
+    "total": 13
+  },
+  "NPI": {
+    "recall": 1.0,
+    "detected": 18,
+    "total": 18
+  },
+  "COST": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 14
+  },
+  "IDENTIFIER": {
+    "recall": 0.4,
+    "detected": 2,
+    "total": 5
+  },
+  "": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 6
+  },
+  "CITATION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 16
+  },
+  "INCOME": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 6
+  },
+  "BANK": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 5
+  },
+  "SYMPTOM": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 11
+  },
+  "DIAGNOSIS": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 29
+  },
+  "EMPLOYEE_ID": {
+    "recall": 1.0,
+    "detected": 11,
+    "total": 11
+  },
+  "JOB_TITLE": {
+    "recall": 0.16666666666666666,
+    "detected": 1,
+    "total": 6
+  },
+  "MEDICAL_TERM": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "USERNAME": {
+    "recall": 1.0,
+    "detected": 2,
+    "total": 2
+  },
+  "LICENSE_ID": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "ACCESSION": {
+    "recall": 1.0,
+    "detected": 2,
+    "total": 2
+  },
+  "CITY": {
+    "recall": 0.88,
+    "detected": 22,
+    "total": 25
+  },
+  "TRACKING_NUMBER": {
+    "recall": 0.45454545454545453,
+    "detected": 5,
+    "total": 11
+  },
+  "CONDITION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 5
+  },
+  "EMPLOYMENT_TITLE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "RELATIONSHIP": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 4
+  },
+  "CLINICAL_CONTEXT": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 3
+  },
+  "MONEY_AMOUNT": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 3
+  },
+  "CLINICAL_RESULT": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "ACCESSION_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "VALUE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "HEALTH_PLAN": {
+    "recall": 0.14285714285714285,
+    "detected": 1,
+    "total": 7
+  },
+  "ROUTING_NUMBER": {
+    "recall": 1.0,
+    "detected": 10,
+    "total": 10
+  },
+  "EMPLOYER_ID": {
+    "recall": 0.5,
+    "detected": 1,
+    "total": 2
+  },
+  "LOCATION": {
+    "recall": 0.6666666666666666,
+    "detected": 6,
+    "total": 9
+  },
+  "STREET": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "FINANCIAL": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 5
+  },
+  "OCCUPATION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "ACCOUNT_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "TAX_ID": {
+    "recall": 0.6666666666666666,
+    "detected": 2,
+    "total": 3
+  },
+  "HEALTH_STATUS": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "SALARY": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "CVV": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "HEALTH_IDENTIFIER": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "DATE_OF_BIRTH": {
+    "recall": 1.0,
+    "detected": 3,
+    "total": 3
+  },
+  "RELATION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 4
+  },
+  "LICENSE": {
+    "recall": 1.0,
+    "detected": 7,
+    "total": 7
+  },
+  "CUSTOMER_ID": {
+    "recall": 1.0,
+    "detected": 3,
+    "total": 3
+  },
+  "FAMILY_RELATION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "PROFESSION": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "BODY_PART": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "TITLE": {
+    "recall": 0.2,
+    "detected": 1,
+    "total": 5
+  },
+  "FALSE_POSITIVE_TRAP": {
+    "recall": 0.5,
+    "detected": 1,
+    "total": 2
+  },
+  "TREATMENT": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 4
+  },
+  "LOAN_AMOUNT": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "PHI": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 9
+  },
+  "BANK_NAME": {
+    "recall": 0.5,
+    "detected": 1,
+    "total": 2
+  },
+  "TRANSACTION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "HEALTH_CONDITION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "INSURANCE_POLICY": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "DOCUMENT_TYPE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "LAB_ID": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "symptoms": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "medications": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "ROLE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "EIN": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "OTHER": {
+    "recall": 0.375,
+    "detected": 3,
+    "total": 8
+  },
+  "ID": {
+    "recall": 1.0,
+    "detected": 2,
+    "total": 2
+  },
+  "GREETING": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "TEXT": {
+    "recall": 0.5,
+    "detected": 1,
+    "total": 2
+  },
+  "PROCEDURE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "FALSE_POSITIVE_NAME": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "SERVICE_TYPE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "LICENSE_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "ASSET_ID": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "REFERENCE_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "EARNINGS": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "TAX_AMOUNT": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "CHARGE": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 6
+  },
+  "MISC": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 2
+  },
+  "DEPARTMENT": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "LABEL": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "POSITION": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "SERIAL_NUMBER": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "HEALTH": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "ID_NUMBER": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "DICTATION_ID": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "POLICY_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "EXPIRATION_DATE": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "PROVIDER": {
+    "recall": 0.0,
+    "detected": 0,
+    "total": 1
+  },
+  "TIME": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "CLIENT_ID": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "CLAIM_NUMBER": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "FULL_ADDRESS": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  },
+  "MD45291": {
+    "recall": 1.0,
+    "detected": 1,
+    "total": 1
+  }
+}
