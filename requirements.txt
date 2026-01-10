@@ -22,6 +22,7 @@ slowapi>=0.1.9                    # Rate limiting
 starlette>=0.27.0                 # ASGI framework (FastAPI dep)
 
 # === Security & Crypto ===
+cffi>=1.15.0                      # Required by cryptography (C FFI bindings)
 cryptography>=41.0.0,<45.0.0      # AES-256-GCM encryption
 sqlcipher3-binary>=0.5.0          # Encrypted SQLite
 argon2-cffi>=23.1.0               # Password hashing (alternative to scrypt)

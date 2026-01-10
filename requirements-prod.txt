@@ -15,6 +15,7 @@ httpx>=0.24.0,<1.0.0
 slowapi>=0.1.9
 
 # === Security ===
+cffi>=1.15.0
 cryptography>=41.0.0,<45.0.0
 sqlcipher3-binary>=0.5.0
 
