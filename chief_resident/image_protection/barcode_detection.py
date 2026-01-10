@@ -369,7 +369,8 @@ def redact_barcodes(
                     result = np.where(mask[:, :, None] == 255, blurred, result)
             elif method == "pixelate":
                 # Pixelate using bounding box (polygon pixelation is complex)
-                result = _pixelate_region(result, x1, y1, x2, y2, block_size=4)
+                # block_size=16 ensures barcode is undecodable (4 was insufficient)
+                result = _pixelate_region(result, x1, y1, x2, y2, block_size=16)
         else:
             # Fall back to bounding box
             if method == "black":
@@ -380,7 +381,8 @@ def redact_barcodes(
                     blurred = cv2.GaussianBlur(roi, (51, 51), 20)
                     result[y1:y2, x1:x2] = blurred
             elif method == "pixelate":
-                result = _pixelate_region(result, x1, y1, x2, y2, block_size=4)
+                # block_size=16 ensures barcode is undecodable (4 was insufficient)
+                result = _pixelate_region(result, x1, y1, x2, y2, block_size=16)
 
     return result
 

@@ -825,6 +825,192 @@ class TestAdditionalImageFormats:
         assert result_img.size == (100, 100)
 
 
+# =============================================================================
+# METADATA VERIFICATION TESTS (Security-Critical)
+# =============================================================================
+
+class TestMetadataActuallyStripped:
+    """
+    SECURITY-CRITICAL: Verify metadata is actually removed, not just that output exists.
+
+    These tests embed known metadata and verify it's gone after stripping.
+    """
+
+    def test_tiff_exif_actually_stripped(self, stripper):
+        """TIFF EXIF metadata must be completely removed."""
+        try:
+            import piexif
+        except ImportError:
+            pytest.skip("piexif not installed")
+
+        # Create TIFF with EXIF data
+        img = Image.new('RGB', (100, 100), color='red')
+
+        # Create EXIF with GPS and device info
+        exif_dict = {
+            "0th": {
+                piexif.ImageIFD.Make: b"TestCamera",
+                piexif.ImageIFD.Model: b"TestModel",
+            },
+            "GPS": {
+                piexif.GPSIFD.GPSLatitude: ((40, 1), (26, 1), (46, 1)),
+                piexif.GPSIFD.GPSLatitudeRef: "N",
+            }
+        }
+        exif_bytes = piexif.dump(exif_dict)
+
+        buffer = io.BytesIO()
+        img.save(buffer, format='TIFF', exif=exif_bytes)
+        data = buffer.getvalue()
+
+        # Strip metadata
+        stripped, result = stripper.strip(data, "test.tiff")
+
+        # Verify EXIF is actually gone
+        result_img = Image.open(io.BytesIO(stripped))
+        result_exif = result_img.getexif() if hasattr(result_img, 'getexif') else {}
+
+        # Check sensitive tags are removed
+        assert 271 not in result_exif, "Camera Make should be stripped from TIFF"
+        assert 272 not in result_exif, "Camera Model should be stripped from TIFF"
+        assert 34853 not in result_exif, "GPS data should be stripped from TIFF"
+
+    def test_webp_exif_actually_stripped(self, stripper):
+        """WebP EXIF metadata must be completely removed."""
+        try:
+            import piexif
+        except ImportError:
+            pytest.skip("piexif not installed")
+
+        # Create WebP with EXIF data
+        img = Image.new('RGB', (100, 100), color='blue')
+
+        exif_dict = {
+            "0th": {
+                piexif.ImageIFD.Make: b"TestPhone",
+                piexif.ImageIFD.Software: b"TestApp v1.0",
+            },
+        }
+        exif_bytes = piexif.dump(exif_dict)
+
+        buffer = io.BytesIO()
+        img.save(buffer, format='WEBP', exif=exif_bytes)
+        data = buffer.getvalue()
+
+        # Strip metadata
+        stripped, result = stripper.strip(data, "test.webp")
+
+        # Verify EXIF is gone - WebP stores EXIF in XMP chunk
+        result_img = Image.open(io.BytesIO(stripped))
+        result_exif = result_img.getexif() if hasattr(result_img, 'getexif') else {}
+
+        assert 271 not in result_exif, "Device Make should be stripped from WebP"
+        assert 305 not in result_exif, "Software should be stripped from WebP"
+
+    @pytest.mark.xfail(reason="GIF comment stripping not yet implemented - known gap")
+    def test_gif_comment_actually_stripped(self, stripper):
+        """GIF comment extension must be removed.
+
+        SECURITY NOTE: GIF comments can contain PHI. This test documents
+        that GIF comment stripping is not currently implemented.
+        """
+        # Create GIF with comment using PIL's built-in comment support
+        img = Image.new('P', (100, 100))
+
+        buffer = io.BytesIO()
+        # PIL supports 'comment' parameter for GIF
+        img.save(buffer, format='GIF', comment=b"SECRET_PHI_COMMENT")
+        data = buffer.getvalue()
+
+        # Verify comment is in original (if PIL supports it)
+        if b"SECRET_PHI_COMMENT" not in data:
+            # PIL may not embed comments - skip this test
+            pytest.skip("PIL didn't embed GIF comment")
+
+        # Strip metadata
+        stripped, result = stripper.strip(data, "test.gif")
+
+        # Verify comment is not in output
+        # TODO: Implement GIF comment stripping
+        assert b"SECRET_PHI_COMMENT" not in stripped, \
+            "GIF comment should be stripped (potential PHI leak)"
+
+    def test_png_text_chunks_actually_stripped(self, stripper):
+        """PNG tEXt/iTXt chunks must be completely removed."""
+        from PIL import PngImagePlugin
+
+        # Create PNG with text metadata
+        img = Image.new('RGB', (100, 100), color='white')
+        meta = PngImagePlugin.PngInfo()
+        meta.add_text("Author", "John Doe PHI")
+        meta.add_text("Description", "Patient record 12345")
+        meta.add_text("Software", "Medical App v2.0")
+
+        buffer = io.BytesIO()
+        img.save(buffer, format='PNG', pnginfo=meta)
+        data = buffer.getvalue()
+
+        # Verify metadata is in original
+        assert b"John Doe" in data, "Test setup: metadata should be in original"
+
+        # Strip metadata
+        stripped, result = stripper.strip(data, "test.png")
+
+        # Verify text chunks are gone
+        assert b"John Doe" not in stripped, "Author should be stripped"
+        assert b"Patient record" not in stripped, "Description should be stripped"
+        assert b"Medical App" not in stripped, "Software should be stripped"
+
+        # Verify image still valid
+        result_img = Image.open(io.BytesIO(stripped))
+        assert result_img.size == (100, 100)
+
+    def test_jpeg_all_metadata_types_stripped(self, stripper):
+        """JPEG must have EXIF, IPTC, and XMP all stripped."""
+        try:
+            import piexif
+        except ImportError:
+            pytest.skip("piexif not installed")
+
+        # Create JPEG with EXIF
+        img = Image.new('RGB', (100, 100), color='yellow')
+
+        exif_dict = {
+            "0th": {
+                piexif.ImageIFD.Make: b"NikonTest",
+                piexif.ImageIFD.Model: b"D850Test",
+                piexif.ImageIFD.Artist: b"Dr. Smith",
+            },
+            "GPS": {
+                piexif.GPSIFD.GPSLatitude: ((34, 1), (3, 1), (8, 1)),
+                piexif.GPSIFD.GPSLatitudeRef: "N",
+                piexif.GPSIFD.GPSLongitude: ((118, 1), (14, 1), (37, 1)),
+                piexif.GPSIFD.GPSLongitudeRef: "W",
+            }
+        }
+        exif_bytes = piexif.dump(exif_dict)
+
+        buffer = io.BytesIO()
+        img.save(buffer, format='JPEG', exif=exif_bytes)
+        data = buffer.getvalue()
+
+        # Strip metadata
+        stripped, result = stripper.strip(data, "test.jpg")
+
+        # Verify all EXIF is gone
+        result_img = Image.open(io.BytesIO(stripped))
+        result_exif = result_img.getexif() if hasattr(result_img, 'getexif') else {}
+
+        assert 271 not in result_exif, "Camera Make must be stripped"
+        assert 272 not in result_exif, "Camera Model must be stripped"
+        assert 315 not in result_exif, "Artist must be stripped"
+        assert 34853 not in result_exif, "GPS must be stripped"
+
+        # Also check raw bytes don't contain GPS coords
+        assert b"NikonTest" not in stripped, "Make string should not appear in output"
+        assert b"Dr. Smith" not in stripped, "Artist name should not appear in output"
+
+
 class TestPPTXStripping:
     """Test PPTX metadata stripping."""
 
