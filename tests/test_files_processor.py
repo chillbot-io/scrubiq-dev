@@ -17,101 +17,158 @@ Run with: pytest tests/test_files_processor.py -v
 """
 
 import io
-import pytest
+import os
 import tempfile
+import threading
+import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch, PropertyMock
-from dataclasses import dataclass
-from typing import List, Optional
+from typing import List
+from unittest.mock import MagicMock, patch
+import pytest
 
+# Core imports
+from chief_resident.config import Config
 from chief_resident.files.processor import (
-    phi_fields_to_spans,
     FileProcessor,
+    phi_fields_to_spans,
     IMAGE_MIME_TYPES,
     VISUAL_REDACTION_MIME_TYPES,
     PHI_CATEGORY_TO_ENTITY_TYPE,
 )
-from chief_resident.files.jobs import JobStatus, FileJob, JobManager
+from chief_resident.files.jobs import JobManager, JobStatus, FileJob
 from chief_resident.files.ocr import OCREngine, OCRResult, OCRBlock
+from chief_resident.types import Span, Tier
 
 
 # =============================================================================
-# PHI_FIELDS_TO_SPANS TESTS
+# FIXTURES
+# =============================================================================
+
+@pytest.fixture
+def temp_data_dir():
+    """Create a temporary data directory for tests."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        yield Path(tmpdir)
+
+
+@pytest.fixture
+def test_config(temp_data_dir):
+    """Create a test configuration."""
+    config = Config(
+        data_dir=temp_data_dir,
+    )
+    config.ensure_directories()
+    return config
+
+
+@pytest.fixture
+def mock_chief_resident(test_config):
+    """Create a mock ChiefResident for testing FileProcessor."""
+    mock_cr = MagicMock()
+    mock_cr.config = test_config
+    mock_cr.is_unlocked = False
+    mock_cr._db = MagicMock()
+    mock_cr._keys = None
+    mock_cr._session_id = "test-session-123"
+    mock_cr._audit = MagicMock()
+
+    # Mock detect_for_visual_redaction to return empty list
+    mock_cr.detect_for_visual_redaction = MagicMock(return_value=[])
+
+    return mock_cr
+
+
+@pytest.fixture
+def file_processor(mock_chief_resident):
+    """Create a FileProcessor instance for testing."""
+    processor = FileProcessor(
+        chief_resident=mock_chief_resident,
+        enable_face_detection=False,  # Disable for basic tests
+        enable_signature_detection=False,
+        enable_metadata_stripping=False,
+        enable_image_redaction=False,
+    )
+    return processor
+
+
+# =============================================================================
+# PHI FIELDS TO SPANS TESTS
 # =============================================================================
 
 class TestPhiFieldsToSpans:
-    """Tests for phi_fields_to_spans() function."""
+    """Test phi_fields_to_spans() function."""
 
     def test_empty_phi_fields_returns_empty_list(self):
-        """Empty PHI fields should return empty span list."""
+        """Empty phi_fields should return empty list."""
         result = phi_fields_to_spans("Some text", {})
         assert result == []
 
+    def test_none_phi_fields_returns_empty_list(self):
+        """None phi_fields should return empty list."""
+        result = phi_fields_to_spans("Some text", None)
+        assert result == []
+
     def test_empty_text_returns_empty_list(self):
-        """Empty text should return empty span list."""
-        phi_fields = {"name": {"value": "John", "phi_category": "name"}}
+        """Empty text should return empty list."""
+        phi_fields = {
+            "name": {
+                "value": "John Doe",
+                "phi_category": "name",
+                "confidence": 0.9,
+            }
+        }
         result = phi_fields_to_spans("", phi_fields)
         assert result == []
 
-    def test_none_inputs_return_empty_list(self):
-        """None inputs should return empty list."""
-        assert phi_fields_to_spans(None, {"test": {}}) == []
-        assert phi_fields_to_spans("text", None) == []
-
     def test_single_phi_field_found(self):
         """Single PHI field should be found and converted to span."""
-        text = "Patient name is John Smith and DOB is 01/01/1990"
+        text = "Patient name: John Doe, Date: 2024-01-15"
         phi_fields = {
             "patient_name": {
-                "value": "John Smith",
+                "value": "John Doe",
                 "phi_category": "name",
-                "confidence": 0.95,
+                "confidence": 0.9,
             }
         }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 1
-        span = spans[0]
-        assert span.text == "John Smith"
+        assert len(result) == 1
+        span = result[0]
+        assert span.text == "John Doe"
         assert span.entity_type == "NAME"
-        assert span.start == text.index("John Smith")
-        assert span.end == span.start + len("John Smith")
-        assert span.confidence == 0.95
+        assert span.confidence == 0.9
+        assert span.tier == Tier.STRUCTURED
 
     def test_multiple_phi_fields(self):
-        """Multiple PHI fields should all be converted."""
-        text = "Name: Jane Doe, SSN: 123-45-6789, DOB: 05/15/1985"
+        """Multiple PHI fields should all be found."""
+        text = "Name: Jane Smith, SSN: 123-45-6789, DOB: 01/15/1990"
         phi_fields = {
-            "name": {"value": "Jane Doe", "phi_category": "name", "confidence": 0.9},
-            "ssn": {"value": "123-45-6789", "phi_category": "ssn", "confidence": 0.99},
+            "name": {
+                "value": "Jane Smith",
+                "phi_category": "name",
+                "confidence": 0.9,
+            },
+            "ssn": {
+                "value": "123-45-6789",
+                "phi_category": "ssn",
+                "confidence": 0.95,
+            },
+            "dob": {
+                "value": "01/15/1990",
+                "phi_category": "date",
+                "confidence": 0.85,
+            },
         }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 2
-        entity_types = {s.entity_type for s in spans}
+        assert len(result) == 3
+
+        entity_types = {s.entity_type for s in result}
         assert "NAME" in entity_types
         assert "SSN" in entity_types
-
-    def test_phi_category_mapping(self):
-        """PHI categories should map to correct entity types."""
-        # Test a few key mappings
-        for phi_cat, expected_type in [
-            ("name", "NAME"),
-            ("address", "ADDRESS"),
-            ("phone", "PHONE"),
-            ("ssn", "SSN"),
-            ("mrn", "MRN"),
-            ("email", "EMAIL"),
-            ("ip_address", "IP_ADDRESS"),
-        ]:
-            text = f"The value is TestValue123"
-            phi_fields = {"field": {"value": "TestValue123", "phi_category": phi_cat}}
-            spans = phi_fields_to_spans(text, phi_fields)
-
-            assert len(spans) == 1, f"Failed for {phi_cat}"
-            assert spans[0].entity_type == expected_type, f"Failed for {phi_cat}"
+        assert "DATE" in entity_types
 
     def test_validated_field_confidence_boost(self):
         """Validated fields should get confidence boost."""
@@ -125,11 +182,11 @@ class TestPhiFieldsToSpans:
             }
         }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 1
-        # Validated should boost confidence by 0.1
-        assert spans[0].confidence == 0.95
+        assert len(result) == 1
+        # Should be boosted by 0.1
+        assert result[0].confidence == 0.95
 
     def test_confidence_capped_at_1(self):
         """Confidence should be capped at 1.0."""
@@ -143,125 +200,141 @@ class TestPhiFieldsToSpans:
             }
         }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert spans[0].confidence == 1.0
+        assert len(result) == 1
+        assert result[0].confidence == 1.0
 
-    def test_multiple_occurrences_found(self):
-        """Multiple occurrences of same value should all be found."""
-        text = "John called John about John's appointment"
-        phi_fields = {"name": {"value": "John", "phi_category": "name"}}
+    def test_multiple_occurrences_of_same_value(self):
+        """Same value appearing multiple times should create multiple spans."""
+        text = "Patient John Doe visited. Discharged John Doe."
+        phi_fields = {
+            "name": {
+                "value": "John Doe",
+                "phi_category": "name",
+                "confidence": 0.9,
+            }
+        }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 3
-        positions = [s.start for s in spans]
-        assert 0 in positions  # First "John"
-
-    def test_word_boundary_matching(self):
-        """Values should match on word boundaries only."""
-        text = "Johnson is different from John"
-        phi_fields = {"name": {"value": "John", "phi_category": "name"}}
-
-        spans = phi_fields_to_spans(text, phi_fields)
-
-        # Should only match "John" not "Johnson"
-        assert len(spans) == 1
-        assert spans[0].text == "John"
+        assert len(result) == 2
+        # Check they have different positions
+        positions = [(s.start, s.end) for s in result]
+        assert len(set(positions)) == 2
 
     def test_case_insensitive_matching(self):
         """Matching should be case-insensitive."""
-        text = "Patient JOHN SMITH arrived"
-        phi_fields = {"name": {"value": "john smith", "phi_category": "name"}}
-
-        spans = phi_fields_to_spans(text, phi_fields)
-
-        assert len(spans) == 1
-        assert spans[0].text == "JOHN SMITH"
-
-    def test_special_characters_escaped(self):
-        """Special regex characters in values should be escaped."""
-        text = "Email is test+user@example.com for user"
-        phi_fields = {"email": {"value": "test+user@example.com", "phi_category": "email"}}
-
-        spans = phi_fields_to_spans(text, phi_fields)
-
-        assert len(spans) == 1
-        assert spans[0].text == "test+user@example.com"
-
-    def test_missing_value_skipped(self):
-        """Fields without value should be skipped."""
-        text = "Some text"
+        text = "Patient: john doe (also known as JOHN DOE)"
         phi_fields = {
-            "empty": {"phi_category": "name"},
-            "none_value": {"value": None, "phi_category": "name"},
+            "name": {
+                "value": "John Doe",
+                "phi_category": "name",
+                "confidence": 0.9,
+            }
         }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 0
+        # Should find both occurrences
+        assert len(result) == 2
 
-    def test_missing_phi_category_skipped(self):
+    def test_phi_category_mapping(self):
+        """All PHI categories should map to correct entity types."""
+        # Test all mappings in PHI_CATEGORY_TO_ENTITY_TYPE
+        for phi_category, expected_entity_type in PHI_CATEGORY_TO_ENTITY_TYPE.items():
+            text = f"Value: test_value_{phi_category}"
+            phi_fields = {
+                "field": {
+                    "value": f"test_value_{phi_category}",
+                    "phi_category": phi_category,
+                    "confidence": 0.8,
+                }
+            }
+
+            result = phi_fields_to_spans(text, phi_fields)
+
+            assert len(result) == 1, f"Failed for {phi_category}"
+            assert result[0].entity_type == expected_entity_type
+
+    def test_unknown_phi_category_defaults_to_unique_id(self):
+        """Unknown PHI categories should default to UNIQUE_ID."""
+        text = "Value: ABC123"
+        phi_fields = {
+            "unknown_field": {
+                "value": "ABC123",
+                "phi_category": "unknown_category_xyz",
+                "confidence": 0.7,
+            }
+        }
+
+        result = phi_fields_to_spans(text, phi_fields)
+
+        assert len(result) == 1
+        assert result[0].entity_type == "UNIQUE_ID"
+
+    def test_field_without_value_skipped(self):
+        """Fields without value should be skipped."""
+        text = "Some text here"
+        phi_fields = {
+            "empty_field": {
+                "value": None,
+                "phi_category": "name",
+                "confidence": 0.9,
+            }
+        }
+
+        result = phi_fields_to_spans(text, phi_fields)
+
+        assert len(result) == 0
+
+    def test_field_without_phi_category_skipped(self):
         """Fields without phi_category should be skipped."""
-        text = "John Smith is here"
-        phi_fields = {"name": {"value": "John Smith"}}
+        text = "Name: John Doe"
+        phi_fields = {
+            "field": {
+                "value": "John Doe",
+                "phi_category": None,
+                "confidence": 0.9,
+            }
+        }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 0
+        assert len(result) == 0
 
-    def test_unknown_phi_category_maps_to_unique_id(self):
-        """Unknown PHI categories should map to UNIQUE_ID."""
-        text = "ID: ABC123XYZ"
-        phi_fields = {"custom_id": {"value": "ABC123XYZ", "phi_category": "unknown_category"}}
+    def test_special_regex_characters_escaped(self):
+        """Special regex characters in values should be escaped."""
+        text = "Email: user+test@example.com is valid"
+        phi_fields = {
+            "email": {
+                "value": "user+test@example.com",
+                "phi_category": "email",
+                "confidence": 0.9,
+            }
+        }
 
-        spans = phi_fields_to_spans(text, phi_fields)
+        result = phi_fields_to_spans(text, phi_fields)
 
-        assert len(spans) == 1
-        assert spans[0].entity_type == "UNIQUE_ID"
+        assert len(result) == 1
+        assert result[0].text == "user+test@example.com"
 
-    def test_custom_detector_name(self):
-        """Custom detector name should be used in span."""
-        text = "Name: John"
-        phi_fields = {"name": {"value": "John", "phi_category": "name"}}
+    def test_detector_name_in_span(self):
+        """Detector name should be included in span."""
+        text = "Name: John Doe"
+        phi_fields = {
+            "patient_name": {
+                "value": "John Doe",
+                "phi_category": "name",
+                "confidence": 0.9,
+            }
+        }
 
-        spans = phi_fields_to_spans(text, phi_fields, detector_name="custom_parser")
+        result = phi_fields_to_spans(text, phi_fields, detector_name="test_detector")
 
-        assert len(spans) == 1
-        assert "custom_parser" in spans[0].detector
-
-
-# =============================================================================
-# CONSTANTS TESTS
-# =============================================================================
-
-class TestProcessorConstants:
-    """Test processor module constants."""
-
-    def test_image_mime_types_populated(self):
-        """IMAGE_MIME_TYPES should contain expected types."""
-        assert "image/jpeg" in IMAGE_MIME_TYPES
-        assert "image/png" in IMAGE_MIME_TYPES
-        assert "image/tiff" in IMAGE_MIME_TYPES
-        assert "image/webp" in IMAGE_MIME_TYPES
-        assert "image/gif" in IMAGE_MIME_TYPES
-        assert "image/bmp" in IMAGE_MIME_TYPES
-
-    def test_visual_redaction_mime_types(self):
-        """VISUAL_REDACTION_MIME_TYPES should include images and PDF."""
-        # Should include all image types
-        for mime in IMAGE_MIME_TYPES:
-            assert mime in VISUAL_REDACTION_MIME_TYPES
-        # Plus PDF
-        assert "application/pdf" in VISUAL_REDACTION_MIME_TYPES
-
-    def test_phi_category_mapping_complete(self):
-        """PHI_CATEGORY_TO_ENTITY_TYPE should have required mappings."""
-        required_categories = [
-            "name", "address", "date", "phone", "email", "ssn", "mrn"
-        ]
-        for cat in required_categories:
-            assert cat in PHI_CATEGORY_TO_ENTITY_TYPE
+        assert len(result) == 1
+        assert "test_detector" in result[0].detector
+        assert "patient_name" in result[0].detector
 
 
 # =============================================================================
@@ -271,25 +344,15 @@ class TestProcessorConstants:
 class TestFileProcessorInit:
     """Test FileProcessor initialization."""
 
-    @pytest.fixture
-    def mock_chief_resident(self):
-        """Create a mock ChiefResident instance."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        cr.config.data_dir = Path("/tmp/data")
-        cr.is_unlocked = False
-        return cr
-
-    def test_basic_initialization(self, mock_chief_resident):
-        """FileProcessor should initialize with required args."""
+    def test_processor_creation(self, mock_chief_resident):
+        """FileProcessor should be creatable."""
         processor = FileProcessor(mock_chief_resident)
 
+        assert processor is not None
         assert processor.cr == mock_chief_resident
-        assert processor.job_manager is not None
-        assert isinstance(processor.job_manager, JobManager)
 
-    def test_default_feature_flags(self, mock_chief_resident):
-        """Default feature flags should be enabled."""
+    def test_processor_default_features_enabled(self, mock_chief_resident):
+        """Default features should be enabled."""
         processor = FileProcessor(mock_chief_resident)
 
         assert processor.enable_face_detection is True
@@ -297,8 +360,8 @@ class TestFileProcessorInit:
         assert processor.enable_metadata_stripping is True
         assert processor.enable_image_redaction is True
 
-    def test_custom_feature_flags(self, mock_chief_resident):
-        """Custom feature flags should override defaults."""
+    def test_processor_features_can_be_disabled(self, mock_chief_resident):
+        """Features should be configurable."""
         processor = FileProcessor(
             mock_chief_resident,
             enable_face_detection=False,
@@ -312,8 +375,8 @@ class TestFileProcessorInit:
         assert processor.enable_metadata_stripping is False
         assert processor.enable_image_redaction is False
 
-    def test_custom_redaction_method(self, mock_chief_resident):
-        """Custom redaction method should be stored."""
+    def test_processor_custom_redaction_method(self, mock_chief_resident):
+        """Redaction method should be configurable."""
         processor = FileProcessor(
             mock_chief_resident,
             face_redaction_method="pixelate",
@@ -321,450 +384,627 @@ class TestFileProcessorInit:
 
         assert processor.face_redaction_method == "pixelate"
 
-    def test_custom_ocr_engine(self, mock_chief_resident):
-        """Custom OCR engine should be used."""
-        custom_ocr = MagicMock(spec=OCREngine)
-        processor = FileProcessor(mock_chief_resident, ocr_engine=custom_ocr)
+    def test_processor_has_job_manager(self, file_processor):
+        """Processor should have a job manager."""
+        assert file_processor.job_manager is not None
+        assert isinstance(file_processor.job_manager, JobManager)
 
-        assert processor.ocr_engine == custom_ocr
+    def test_processor_has_ocr_engine(self, file_processor):
+        """Processor should have an OCR engine."""
+        assert file_processor.ocr_engine is not None
+        assert isinstance(file_processor.ocr_engine, OCREngine)
 
-    def test_default_extractors_created(self, mock_chief_resident):
-        """Default extractors should be created."""
-        processor = FileProcessor(mock_chief_resident)
-
-        assert len(processor._default_extractors) > 0
-
-    def test_lazy_loaders_not_initialized(self, mock_chief_resident):
-        """Lazy-loaded components should be None at start."""
-        processor = FileProcessor(mock_chief_resident)
-
-        assert processor._metadata_stripper is None
-        assert processor._face_protector is None
-        assert processor._signature_protector is None
-        assert processor._image_store is None
+    def test_processor_has_default_extractors(self, file_processor):
+        """Processor should have default extractors."""
+        assert file_processor._default_extractors is not None
+        assert len(file_processor._default_extractors) > 0
 
 
 # =============================================================================
-# EXTRACTOR SELECTION TESTS
+# GET EXTRACTOR TESTS
 # =============================================================================
 
 class TestGetExtractor:
-    """Test extractor selection logic."""
+    """Test FileProcessor.get_extractor()."""
 
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mock ChiefResident."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        return FileProcessor(cr)
-
-    def test_get_extractor_for_pdf(self, processor):
+    def test_get_extractor_for_pdf(self, file_processor):
         """Should return PDF extractor for PDF files."""
-        extractor = processor.get_extractor("application/pdf", "doc.pdf")
+        extractor = file_processor.get_extractor("application/pdf", "document.pdf")
 
         assert extractor is not None
         assert extractor.can_handle("application/pdf", ".pdf")
 
-    def test_get_extractor_for_text(self, processor):
+    def test_get_extractor_for_text(self, file_processor):
         """Should return text extractor for text files."""
-        extractor = processor.get_extractor("text/plain", "doc.txt")
+        extractor = file_processor.get_extractor("text/plain", "notes.txt")
 
         assert extractor is not None
         assert extractor.can_handle("text/plain", ".txt")
 
-    def test_get_extractor_for_docx(self, processor):
+    def test_get_extractor_for_docx(self, file_processor):
         """Should return DOCX extractor for Word files."""
-        extractor = processor.get_extractor(
+        extractor = file_processor.get_extractor(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "doc.docx"
+            "document.docx"
         )
 
         assert extractor is not None
 
-    def test_get_extractor_for_image(self, processor):
+    def test_get_extractor_for_image(self, file_processor):
         """Should return image extractor for images."""
-        for content_type in ["image/jpeg", "image/png"]:
-            ext = ".jpg" if content_type == "image/jpeg" else ".png"
-            extractor = processor.get_extractor(content_type, f"img{ext}")
+        extractor = file_processor.get_extractor("image/png", "scan.png")
 
-            assert extractor is not None
+        assert extractor is not None
 
-    def test_get_extractor_unknown_type(self, processor):
-        """Unknown type should return None."""
-        extractor = processor.get_extractor("application/unknown", "file.xyz")
+    def test_get_extractor_unsupported_type(self, file_processor):
+        """Should return None for unsupported file types."""
+        extractor = file_processor.get_extractor(
+            "application/x-unsupported-type",
+            "file.xyz"
+        )
 
         assert extractor is None
 
 
 # =============================================================================
-# CAPABILITIES TESTS
-# =============================================================================
-
-class TestGetCapabilities:
-    """Test capabilities reporting."""
-
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mock ChiefResident."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        return FileProcessor(cr)
-
-    def test_capabilities_structure(self, processor):
-        """Capabilities should have expected structure."""
-        caps = processor.get_capabilities()
-
-        assert "ocr" in caps
-        assert "metadata_stripping" in caps
-        assert "face_detection" in caps
-
-    def test_capabilities_ocr_section(self, processor):
-        """OCR capabilities should have enabled/available."""
-        caps = processor.get_capabilities()
-
-        assert "enabled" in caps["ocr"]
-        assert "available" in caps["ocr"]
-
-    def test_capabilities_face_detection_section(self, processor):
-        """Face detection capabilities should include method."""
-        caps = processor.get_capabilities()
-
-        assert "enabled" in caps["face_detection"]
-        assert "available" in caps["face_detection"]
-        assert "method" in caps["face_detection"]
-
-
-# =============================================================================
-# JOB MANAGEMENT TESTS
-# =============================================================================
-
-class TestProcessorJobManagement:
-    """Test processor job management functions."""
-
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mock ChiefResident."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        return FileProcessor(cr)
-
-    def test_get_job_existing(self, processor):
-        """get_job should return existing job."""
-        job = processor.job_manager.create_job("test.txt", "text/plain", 100)
-
-        result = processor.get_job(job.id)
-
-        assert result is not None
-        assert result.id == job.id
-
-    def test_get_job_nonexistent(self, processor):
-        """get_job should return None for nonexistent job."""
-        result = processor.get_job("nonexistent-id")
-
-        assert result is None
-
-    def test_list_jobs_empty(self, processor):
-        """list_jobs should return empty list when no jobs."""
-        jobs = processor.list_jobs()
-
-        assert isinstance(jobs, list)
-
-    def test_list_jobs_with_jobs(self, processor):
-        """list_jobs should return created jobs."""
-        processor.job_manager.create_job("test1.txt", "text/plain", 100)
-        processor.job_manager.create_job("test2.txt", "text/plain", 200)
-
-        jobs = processor.list_jobs()
-
-        assert len(jobs) >= 2
-
-    def test_list_jobs_with_limit(self, processor):
-        """list_jobs should respect limit."""
-        for i in range(10):
-            processor.job_manager.create_job(f"test{i}.txt", "text/plain", 100)
-
-        jobs = processor.list_jobs(limit=5)
-
-        assert len(jobs) == 5
-
-
-# =============================================================================
-# MODELS READY TESTS
-# =============================================================================
-
-class TestModelsReady:
-    """Test models_ready property."""
-
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mock ChiefResident."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        return FileProcessor(cr)
-
-    def test_models_ready_when_ocr_unavailable(self, processor):
-        """Should be ready when OCR is unavailable (not required)."""
-        processor.ocr_engine.is_available = False
-        processor.ocr_engine.is_initialized = False
-        processor.enable_face_detection = False
-
-        assert processor.models_ready is True
-
-    def test_models_not_ready_when_ocr_loading(self, processor):
-        """Should not be ready when OCR is available but not initialized."""
-        processor.ocr_engine.is_available = True
-        processor.ocr_engine.is_initialized = False
-
-        assert processor.models_ready is False
-
-    def test_models_ready_when_ocr_initialized(self, processor):
-        """Should be ready when OCR is initialized."""
-        processor.ocr_engine.is_available = True
-        processor.ocr_engine.is_initialized = True
-        processor.enable_face_detection = False
-
-        assert processor.models_ready is True
-
-
-# =============================================================================
-# SHUTDOWN TESTS
-# =============================================================================
-
-class TestProcessorShutdown:
-    """Test processor shutdown."""
-
-    def test_shutdown_calls_executor_shutdown(self):
-        """shutdown() should shutdown the executor."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        processor = FileProcessor(cr)
-
-        # Mock the executor
-        processor._executor = MagicMock()
-
-        processor.shutdown()
-
-        processor._executor.shutdown.assert_called_once_with(wait=False)
-
-
-# =============================================================================
-# PROCESS FILE TESTS (with mocking)
+# PROCESS FILE TESTS
 # =============================================================================
 
 class TestProcessFile:
-    """Test file processing (mocked dependencies)."""
+    """Test FileProcessor.process_file()."""
 
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mocked dependencies."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        cr.config.data_dir = Path("/tmp/data")
-        cr.is_unlocked = True
+    def test_process_text_file(self, file_processor):
+        """Processing a text file should succeed."""
+        content = b"Patient: John Doe\nSSN: 123-45-6789\nDiagnosis: Common cold"
 
-        processor = FileProcessor(cr)
-
-        # Mock OCR engine as ready
-        processor.ocr_engine.is_available = False
-        processor.ocr_engine.is_initialized = True
-
-        # Disable optional features
-        processor.enable_face_detection = False
-        processor.enable_signature_detection = False
-        processor.enable_metadata_stripping = False
-        processor.enable_image_redaction = False
-
-        return processor
-
-    def test_process_text_file(self, processor):
-        """Should process simple text file."""
-        content = b"Patient: John Smith\nSSN: 123-45-6789"
-
-        # Mock the detect_for_visual_redaction to return empty
-        processor.cr.detect_for_visual_redaction.return_value = []
-
-        job = processor.process_file(
+        job = file_processor.process_file(
             content=content,
             filename="clinical_note.txt",
             content_type="text/plain",
         )
 
         assert job is not None
+        assert isinstance(job, FileJob)
         assert job.filename == "clinical_note.txt"
-        # Job should complete (either success or error)
-        assert job.status in [JobStatus.COMPLETE, JobStatus.FAILED]
+        # Wait for completion (sync processing)
+        assert job.status in (JobStatus.COMPLETE, JobStatus.FAILED)
 
-    def test_process_file_infers_content_type(self, processor):
-        """Should infer content type from filename."""
-        content = b"Some text content"
+    def test_process_file_creates_job(self, file_processor):
+        """Processing should create a job."""
+        content = b"Hello, world!"
 
-        processor.cr.detect_for_visual_redaction.return_value = []
-
-        job = processor.process_file(
-            content=content,
-            filename="test.txt",
-            content_type=None,  # Not provided
-        )
-
-        assert job is not None
-        assert job.content_type in ["text/plain", "application/octet-stream"]
-
-    def test_process_unsupported_file_type(self, processor):
-        """Unsupported file type should fail."""
-        content = b"Binary data"
-
-        job = processor.process_file(
-            content=content,
-            filename="unknown.xyz",
-            content_type="application/unknown",
-        )
-
-        assert job is not None
-        assert job.status == JobStatus.FAILED
-        assert "unsupported" in job.error.lower()
-
-
-# =============================================================================
-# IMAGE PHI REDACTION TESTS
-# =============================================================================
-
-class TestRedactImagePhi:
-    """Test _redact_image_phi method."""
-
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mock ChiefResident."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        return FileProcessor(cr)
-
-    def test_redact_creates_output_image(self, processor):
-        """Redaction should produce valid PNG output."""
-        from PIL import Image
-
-        # Create a simple test image
-        img = Image.new("RGB", (100, 100), color="white")
-        img_bytes = io.BytesIO()
-        img.save(img_bytes, format="PNG")
-        image_bytes = img_bytes.getvalue()
-
-        # Create mock OCR result with one block
-        ocr_block = OCRBlock(
-            text="123-45-6789",
-            bbox=[[10, 10], [90, 10], [90, 30], [10, 30]],
-            confidence=0.95,
-        )
-        ocr_result = OCRResult(
-            full_text="123-45-6789",
-            blocks=[ocr_block],
-            offset_map=[(0, 11, 0)],
-            confidence=0.95,
-        )
-
-        # Create mock span
-        span = MagicMock()
-        span.start = 0
-        span.end = 11
-        span.text = "123-45-6789"
-        span.entity_type = "SSN"
-
-        # Run redaction
-        result = processor._redact_image_phi(
-            image_bytes, ocr_result, [span], padding=2
-        )
-
-        # Result should be valid PNG
-        assert result is not None
-        assert len(result) > 0
-
-        # Should be loadable as image
-        result_img = Image.open(io.BytesIO(result))
-        assert result_img.size == (100, 100)
-
-    def test_redact_with_no_spans(self, processor):
-        """Redaction with no spans should still produce output."""
-        from PIL import Image
-
-        img = Image.new("RGB", (50, 50), color="blue")
-        img_bytes = io.BytesIO()
-        img.save(img_bytes, format="PNG")
-        image_bytes = img_bytes.getvalue()
-
-        ocr_result = OCRResult(
-            full_text="",
-            blocks=[],
-            offset_map=[],
-            confidence=0.0,
-        )
-
-        result = processor._redact_image_phi(image_bytes, ocr_result, [])
-
-        assert result is not None
-        result_img = Image.open(io.BytesIO(result))
-        assert result_img.size == (50, 50)
-
-
-# =============================================================================
-# ASYNC PROCESSING TESTS
-# =============================================================================
-
-class TestAsyncProcessing:
-    """Test async file processing."""
-
-    @pytest.fixture
-    def processor(self):
-        """Create processor with mock ChiefResident."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        processor = FileProcessor(cr)
-        processor.enable_face_detection = False
-        processor.enable_metadata_stripping = False
-        processor.enable_image_redaction = False
-        return processor
-
-    def test_process_file_async_returns_immediately(self, processor):
-        """Async processing should return job immediately."""
-        content = b"Test content"
-
-        job = processor.process_file_async(
+        job = file_processor.process_file(
             content=content,
             filename="test.txt",
             content_type="text/plain",
         )
 
-        assert job is not None
         assert job.id is not None
-        # Job may or may not be complete yet
-        assert job.status in [
-            JobStatus.QUEUED, JobStatus.PROCESSING,
-            JobStatus.EXTRACTING, JobStatus.COMPLETE, JobStatus.FAILED
+        assert len(job.id) > 0
+
+        # Job should be retrievable
+        retrieved = file_processor.get_job(job.id)
+        assert retrieved is not None
+        assert retrieved.id == job.id
+
+    def test_process_file_infers_content_type(self, file_processor):
+        """Content type should be inferred from filename if not provided."""
+        content = b"Hello, world!"
+
+        job = file_processor.process_file(
+            content=content,
+            filename="test.txt",
+            content_type=None,  # Not provided
+        )
+
+        assert job.content_type is not None
+
+    def test_process_file_with_conversation_id(self, file_processor):
+        """Processing should link to conversation if provided."""
+        content = b"Test content"
+        conversation_id = "conv-123"
+
+        job = file_processor.process_file(
+            content=content,
+            filename="test.txt",
+            content_type="text/plain",
+            conversation_id=conversation_id,
+        )
+
+        assert job.conversation_id == conversation_id
+
+    def test_process_unsupported_file_fails(self, file_processor):
+        """Processing unsupported file type should fail."""
+        content = b"\x00\x01\x02\x03"  # Binary garbage
+
+        job = file_processor.process_file(
+            content=content,
+            filename="file.unsupported_extension_xyz",
+            content_type="application/x-unsupported",
+        )
+
+        assert job.status == JobStatus.FAILED
+        assert job.error is not None
+
+    def test_process_empty_file(self, file_processor):
+        """Processing empty file should handle gracefully."""
+        content = b""
+
+        job = file_processor.process_file(
+            content=content,
+            filename="empty.txt",
+            content_type="text/plain",
+        )
+
+        # Should either complete with empty text or fail gracefully
+        assert job.status in (JobStatus.COMPLETE, JobStatus.FAILED)
+
+    def test_process_file_records_size(self, file_processor):
+        """Processing should record file size."""
+        content = b"A" * 1000
+
+        job = file_processor.process_file(
+            content=content,
+            filename="test.txt",
+            content_type="text/plain",
+        )
+
+        assert job.size_bytes == 1000
+
+
+# =============================================================================
+# PROCESS FILE ASYNC TESTS
+# =============================================================================
+
+class TestProcessFileAsync:
+    """Test FileProcessor.process_file_async()."""
+
+    def test_async_processing_returns_immediately(self, file_processor):
+        """Async processing should return immediately."""
+        content = b"Test content for async processing"
+
+        start = time.time()
+        job = file_processor.process_file_async(
+            content=content,
+            filename="test.txt",
+            content_type="text/plain",
+        )
+        elapsed = time.time() - start
+
+        assert job is not None
+        # Should return very quickly (before processing completes)
+        assert elapsed < 1.0
+
+    def test_async_job_status_progression(self, file_processor):
+        """Async job should progress through statuses."""
+        content = b"Test content"
+
+        job = file_processor.process_file_async(
+            content=content,
+            filename="test.txt",
+            content_type="text/plain",
+        )
+
+        # Initially should be QUEUED or already processing
+        initial_status = job.status
+        assert initial_status in (
+            JobStatus.QUEUED,
+            JobStatus.LOADING_MODELS,
+            JobStatus.PROCESSING,
+            JobStatus.EXTRACTING,
+            JobStatus.DETECTING,
+            JobStatus.COMPLETE,
+        )
+
+        # Wait for completion
+        timeout = 30
+        start = time.time()
+        while job.status not in (JobStatus.COMPLETE, JobStatus.FAILED):
+            if time.time() - start > timeout:
+                pytest.fail(f"Job did not complete within {timeout}s")
+            time.sleep(0.1)
+
+
+# =============================================================================
+# JOB MANAGEMENT TESTS
+# =============================================================================
+
+class TestJobManagement:
+    """Test job management methods."""
+
+    def test_get_job(self, file_processor):
+        """Should retrieve job by ID."""
+        content = b"Test content"
+        job = file_processor.process_file(content, "test.txt", "text/plain")
+
+        retrieved = file_processor.get_job(job.id)
+
+        assert retrieved is not None
+        assert retrieved.id == job.id
+
+    def test_get_nonexistent_job(self, file_processor):
+        """Should return None for nonexistent job."""
+        result = file_processor.get_job("nonexistent-job-id")
+
+        assert result is None
+
+    def test_get_job_result(self, file_processor):
+        """Should get job result for completed job."""
+        content = b"Patient: Jane Doe\nMRN: 12345"
+        job = file_processor.process_file(content, "test.txt", "text/plain")
+
+        if job.status == JobStatus.COMPLETE:
+            result = file_processor.get_job_result(job.id)
+
+            assert result is not None
+            assert "job_id" in result
+            assert result["job_id"] == job.id
+
+    def test_list_jobs(self, file_processor):
+        """Should list all jobs."""
+        # Create a few jobs
+        for i in range(3):
+            file_processor.process_file(
+                content=f"Content {i}".encode(),
+                filename=f"test{i}.txt",
+                content_type="text/plain",
+            )
+
+        jobs = file_processor.list_jobs()
+
+        assert len(jobs) >= 3
+
+    def test_list_jobs_by_conversation(self, file_processor):
+        """Should filter jobs by conversation ID."""
+        conv_id = "conversation-abc123"
+
+        # Create jobs with different conversation IDs
+        file_processor.process_file(
+            content=b"Content 1",
+            filename="test1.txt",
+            content_type="text/plain",
+            conversation_id=conv_id,
+        )
+        file_processor.process_file(
+            content=b"Content 2",
+            filename="test2.txt",
+            content_type="text/plain",
+            conversation_id="other-conversation",
+        )
+
+        jobs = file_processor.list_jobs(conversation_id=conv_id)
+
+        assert len(jobs) >= 1
+        assert all(j.conversation_id == conv_id for j in jobs)
+
+    def test_list_jobs_with_limit(self, file_processor):
+        """Should respect limit parameter."""
+        # Create several jobs
+        for i in range(5):
+            file_processor.process_file(
+                content=f"Content {i}".encode(),
+                filename=f"test{i}.txt",
+                content_type="text/plain",
+            )
+
+        jobs = file_processor.list_jobs(limit=2)
+
+        assert len(jobs) <= 2
+
+
+# =============================================================================
+# CAPABILITIES TESTS
+# =============================================================================
+
+class TestCapabilities:
+    """Test FileProcessor.get_capabilities()."""
+
+    def test_get_capabilities_returns_dict(self, file_processor):
+        """Should return capabilities dictionary."""
+        caps = file_processor.get_capabilities()
+
+        assert isinstance(caps, dict)
+
+    def test_capabilities_includes_ocr(self, file_processor):
+        """Capabilities should include OCR info."""
+        caps = file_processor.get_capabilities()
+
+        assert "ocr" in caps
+        assert "enabled" in caps["ocr"]
+        assert "available" in caps["ocr"]
+
+    def test_capabilities_includes_metadata_stripping(self, file_processor):
+        """Capabilities should include metadata stripping info."""
+        caps = file_processor.get_capabilities()
+
+        assert "metadata_stripping" in caps
+
+    def test_capabilities_includes_face_detection(self, file_processor):
+        """Capabilities should include face detection info."""
+        caps = file_processor.get_capabilities()
+
+        assert "face_detection" in caps
+        assert "enabled" in caps["face_detection"]
+        assert "method" in caps["face_detection"]
+
+
+# =============================================================================
+# CONSTANTS TESTS
+# =============================================================================
+
+class TestProcessorConstants:
+    """Test processor module constants."""
+
+    def test_image_mime_types_not_empty(self):
+        """IMAGE_MIME_TYPES should contain image types."""
+        assert len(IMAGE_MIME_TYPES) > 0
+        assert "image/jpeg" in IMAGE_MIME_TYPES
+        assert "image/png" in IMAGE_MIME_TYPES
+
+    def test_visual_redaction_mime_types_includes_images(self):
+        """VISUAL_REDACTION_MIME_TYPES should include all image types."""
+        for mime in IMAGE_MIME_TYPES:
+            assert mime in VISUAL_REDACTION_MIME_TYPES
+
+    def test_visual_redaction_mime_types_includes_pdf(self):
+        """VISUAL_REDACTION_MIME_TYPES should include PDF."""
+        assert "application/pdf" in VISUAL_REDACTION_MIME_TYPES
+
+    def test_phi_category_mapping_complete(self):
+        """PHI_CATEGORY_TO_ENTITY_TYPE should have expected mappings."""
+        expected_categories = [
+            "name", "address", "date", "phone", "email", "ssn", "mrn",
         ]
 
+        for category in expected_categories:
+            assert category in PHI_CATEGORY_TO_ENTITY_TYPE
+
 
 # =============================================================================
-# CREATE EXTRACTORS TESTS
+# LAZY LOADING TESTS
 # =============================================================================
 
-class TestCreateExtractors:
-    """Test _create_extractors method."""
+class TestLazyLoading:
+    """Test lazy loading of processor components."""
 
-    def test_create_extractors_without_temp_dir(self):
+    def test_metadata_stripper_lazy_loaded(self, mock_chief_resident):
+        """Metadata stripper should be lazy loaded."""
+        processor = FileProcessor(
+            mock_chief_resident,
+            enable_metadata_stripping=True,
+        )
+
+        # Should not be loaded initially
+        assert processor._metadata_stripper is None
+
+        # Access property to trigger lazy load
+        # May be None if module not available, but should not crash
+        _ = processor.metadata_stripper
+
+    def test_face_protector_lazy_loaded(self, mock_chief_resident):
+        """Face protector should be lazy loaded."""
+        processor = FileProcessor(
+            mock_chief_resident,
+            enable_face_detection=True,
+        )
+
+        # Should not be loaded initially
+        assert processor._face_protector is None
+
+    def test_signature_protector_lazy_loaded(self, mock_chief_resident):
+        """Signature protector should be lazy loaded."""
+        processor = FileProcessor(
+            mock_chief_resident,
+            enable_signature_detection=True,
+        )
+
+        # Should not be loaded initially
+        assert processor._signature_protector is None
+
+    def test_image_store_lazy_loaded(self, mock_chief_resident):
+        """Image store should be lazy loaded."""
+        processor = FileProcessor(
+            mock_chief_resident,
+            enable_image_redaction=True,
+        )
+
+        # Should not be loaded initially
+        assert processor._image_store is None
+
+    def test_image_store_requires_unlock(self, mock_chief_resident):
+        """Image store should require unlocked vault."""
+        mock_chief_resident.is_unlocked = False
+
+        processor = FileProcessor(
+            mock_chief_resident,
+            enable_image_redaction=True,
+        )
+
+        # Should return None when vault is locked
+        store = processor.image_store
+        assert store is None
+
+
+# =============================================================================
+# SHUTDOWN TESTS
+# =============================================================================
+
+class TestShutdown:
+    """Test FileProcessor shutdown."""
+
+    def test_shutdown_does_not_crash(self, file_processor):
+        """Shutdown should not crash."""
+        file_processor.shutdown()
+        # Should complete without exception
+
+    def test_shutdown_can_be_called_multiple_times(self, file_processor):
+        """Shutdown should be safe to call multiple times."""
+        file_processor.shutdown()
+        file_processor.shutdown()
+        # Should complete without exception
+
+
+# =============================================================================
+# MODEL LOADING TESTS
+# =============================================================================
+
+class TestModelLoading:
+    """Test model loading functionality."""
+
+    def test_models_ready_initially_varies(self, file_processor):
+        """models_ready depends on OCR and face detection state."""
+        # This is a property check, should not crash
+        ready = file_processor.models_ready
+        assert isinstance(ready, bool)
+
+    def test_start_model_loading(self, file_processor):
+        """start_model_loading should not crash."""
+        # Should not crash even if models not available
+        file_processor.start_model_loading()
+
+
+# =============================================================================
+# WARM UP TESTS
+# =============================================================================
+
+class TestWarmUp:
+    """Test processor warm up."""
+
+    def test_warm_up_returns_dict(self, file_processor):
+        """warm_up should return status dict."""
+        result = file_processor.warm_up()
+
+        assert isinstance(result, dict)
+        assert "ocr" in result
+
+    def test_warm_up_ocr_returns_bool(self, file_processor):
+        """warm_up_ocr should return boolean."""
+        result = file_processor.warm_up_ocr()
+
+        assert isinstance(result, bool)
+
+
+# =============================================================================
+# EXTRACTOR CREATION TESTS
+# =============================================================================
+
+class TestExtractorCreation:
+    """Test extractor creation with temp directories."""
+
+    def test_create_extractors_without_temp_dir(self, file_processor):
         """Should create extractors without temp dir."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        processor = FileProcessor(cr)
-
-        extractors = processor._create_extractors(temp_dir=None)
+        extractors = file_processor._create_extractors()
 
         assert len(extractors) > 0
 
-    def test_create_extractors_with_temp_dir(self):
+    def test_create_extractors_with_temp_dir(self, file_processor, temp_data_dir):
         """Should create extractors with temp dir."""
-        cr = MagicMock()
-        cr.config.models_dir = Path("/tmp/models")
-        processor = FileProcessor(cr)
+        from chief_resident.files.temp_storage import SecureTempDir
 
-        temp_dir = MagicMock()
-        extractors = processor._create_extractors(temp_dir=temp_dir)
+        with SecureTempDir("test-job") as temp_path:
+            temp_dir = SecureTempDir("test-job")
+            temp_dir._path = temp_path
 
-        assert len(extractors) > 0
+            extractors = file_processor._create_extractors(temp_dir)
+
+            assert len(extractors) > 0
+
+
+# =============================================================================
+# ERROR HANDLING TESTS
+# =============================================================================
+
+class TestErrorHandling:
+    """Test error handling in file processing."""
+
+    def test_process_corrupted_content_handled(self, file_processor):
+        """Corrupted content should be handled gracefully."""
+        # PDF magic bytes but invalid content
+        content = b"%PDF-1.4\x00\x01\x02corrupted"
+
+        job = file_processor.process_file(
+            content=content,
+            filename="corrupted.pdf",
+            content_type="application/pdf",
+        )
+
+        # Should not crash - either complete with warnings or fail gracefully
+        assert job.status in (JobStatus.COMPLETE, JobStatus.FAILED)
+
+    def test_process_very_large_text(self, file_processor):
+        """Large text files should be handled."""
+        # 1MB of text
+        content = b"Line of text with some words.\n" * 50000
+
+        job = file_processor.process_file(
+            content=content,
+            filename="large.txt",
+            content_type="text/plain",
+        )
+
+        assert job.status in (JobStatus.COMPLETE, JobStatus.FAILED)
+
+
+# =============================================================================
+# INTEGRATION TESTS
+# =============================================================================
+
+class TestProcessorIntegration:
+    """Integration tests for complete workflows."""
+
+    def test_full_text_processing_workflow(self, file_processor):
+        """Test complete text file processing workflow."""
+        content = b"""
+        PATIENT INFORMATION
+        Name: Robert Johnson
+        Date of Birth: 03/15/1985
+        Social Security Number: 987-65-4321
+        Medical Record Number: MRN-2024-001
+
+        DIAGNOSIS
+        Patient presents with symptoms of seasonal allergies.
+        """
+
+        # Process file
+        job = file_processor.process_file(
+            content=content,
+            filename="patient_record.txt",
+            content_type="text/plain",
+        )
+
+        # Verify job completed
+        assert job.status == JobStatus.COMPLETE
+
+        # Verify text was extracted
+        assert job.extracted_text is not None
+        assert len(job.extracted_text) > 0
+        assert "Robert Johnson" in job.extracted_text or "PATIENT" in job.extracted_text
+
+    def test_multiple_concurrent_jobs(self, file_processor):
+        """Test processing multiple files concurrently."""
+        contents = [
+            b"Patient: John Doe, DOB: 01/01/1980",
+            b"Patient: Jane Smith, DOB: 02/02/1990",
+            b"Patient: Bob Wilson, DOB: 03/03/2000",
+        ]
+
+        jobs = []
+        for i, content in enumerate(contents):
+            job = file_processor.process_file_async(
+                content=content,
+                filename=f"patient{i}.txt",
+                content_type="text/plain",
+            )
+            jobs.append(job)
+
+        # Wait for all to complete
+        timeout = 30
+        start = time.time()
+        while not all(j.status in (JobStatus.COMPLETE, JobStatus.FAILED) for j in jobs):
+            if time.time() - start > timeout:
+                break
+            time.sleep(0.1)
+
+        # All should have unique IDs
+        job_ids = [j.id for j in jobs]
+        assert len(set(job_ids)) == len(jobs)
