@@ -476,13 +476,12 @@ class TestAuthHeaderDetection:
 
     def test_bearer_token(self, detector):
         """Detect Bearer token in auth context."""
-        text = "Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.long_token_here"
+        text = "Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature"
         spans = detector.detect(text)
 
-        # Should detect both Bearer and JWT
-        bearer_spans = [s for s in spans if s.entity_type == 'BEARER_TOKEN']
-        # Bearer detection is contextual
-        assert len(bearer_spans) >= 0  # May or may not match depending on token format
+        # Should detect JWT or Bearer token
+        token_spans = [s for s in spans if s.entity_type in ('BEARER_TOKEN', 'JWT_TOKEN', 'API_KEY')]
+        assert len(token_spans) >= 1, "Should detect Bearer/JWT token"
 
 
 # =============================================================================

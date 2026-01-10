@@ -364,18 +364,27 @@ class TestDocumentTypeDetection:
         assert confidence == 0.0
 
     def test_aspect_ratio_affects_detection(self):
-        """Aspect ratio should influence detection."""
-        text = "MEMBER ID GROUP"
+        """Aspect ratio should influence detection.
+
+        Card-like aspect ratios (~1.58) should favor card document types,
+        while letter aspect ratios (~0.77) should favor letter/form types.
+        """
+        text = "MEMBER ID GROUP NUMBER"
 
         # Credit card aspect ratio (~1.58)
-        doc_type_card, _ = detect_document_type(text, aspect_ratio=1.58)
+        doc_type_card, conf_card = detect_document_type(text, aspect_ratio=1.58)
 
         # Letter aspect ratio (~0.77)
-        doc_type_letter, _ = detect_document_type(text, aspect_ratio=0.77)
+        doc_type_letter, conf_letter = detect_document_type(text, aspect_ratio=0.77)
 
-        # Card aspect should favor insurance cards
-        # (Test that aspect ratio is considered, not specific outcomes)
-        assert doc_type_card is not None
+        # Both should return valid results
+        assert doc_type_card in DocumentType.__members__.values(), "Card aspect should return valid DocumentType"
+        assert doc_type_letter in DocumentType.__members__.values(), "Letter aspect should return valid DocumentType"
+
+        # Aspect ratio should influence the result - either different types or different confidence
+        differs = (doc_type_card != doc_type_letter) or (conf_card != conf_letter)
+        assert differs or doc_type_card == DocumentType.UNKNOWN, \
+            "Aspect ratio should affect detection outcome or confidence"
 
 
 # =============================================================================

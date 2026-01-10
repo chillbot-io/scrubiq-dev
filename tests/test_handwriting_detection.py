@@ -427,8 +427,11 @@ class TestPostprocessing:
         assert len(detections) == 0  # Should be filtered
 
     def test_postprocess_keeps_high_confidence(self, detector):
-        """Postprocessing keeps high confidence detections."""
-        # Create output with high confidence detection
+        """Postprocessing keeps high confidence detections.
+
+        Detection with 0.9 confidence should be kept when threshold is 0.4.
+        """
+        # Create output with high confidence detection (0.9 > 0.4 threshold)
         output = np.array([[[320, 240, 100, 50, 0.9]]])
 
         detections = detector._postprocess(
@@ -441,7 +444,10 @@ class TestPostprocessing:
             conf_threshold=0.4,
         )
 
-        assert len(detections) >= 0  # May or may not detect based on output format
+        # High confidence detection should be kept (0.9 > 0.4)
+        assert len(detections) >= 1, "High confidence detection (0.9) should be kept"
+        if len(detections) > 0:
+            assert detections[0].confidence >= 0.4, "Kept detection should meet threshold"
 
 
 # =============================================================================
