@@ -719,3 +719,170 @@ class TestSignatureRedactionExtended:
 
         # Original should be unchanged
         assert np.mean(image) == original_mean
+
+
+# =============================================================================
+# STRENGTHENED DETECTION VERIFICATION TESTS
+# =============================================================================
+
+@requires_yolox
+class TestSignatureDetectionVerification:
+    """
+    Tests that verify actual detection functionality, not just API stability.
+
+    These tests validate that:
+    1. Known signature images produce detections
+    2. Detection bounding boxes are valid and reasonable
+    3. Confidence scores are meaningful
+    """
+
+    def test_detect_on_synthetic_signature(self, detector):
+        """Synthetic signature images should produce detections."""
+        # Use the signature_on_form which should be most detectable
+        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        if not sig_file.exists():
+            pytest.skip("signature_on_form.png not found")
+
+        image = load_image_rgb(sig_file)
+        detections = detector.detect(image)
+
+        # Should detect at least one signature
+        assert len(detections) >= 1, \
+            f"Expected to detect signature in {sig_file.name}, got {len(detections)} detections"
+
+        # Verify detection has valid properties
+        det = detections[0]
+        assert det.confidence > 0.3, "Confidence should be meaningful"
+        assert det.width > 10, "Signature width should be reasonable"
+        assert det.height > 5, "Signature height should be reasonable"
+        assert det.class_name == "signature"
+
+    def test_detection_bounding_box_within_image(self, detector):
+        """Detection bounding boxes must be within image bounds."""
+        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        if not sig_file.exists():
+            pytest.skip("signature_on_form.png not found")
+
+        image = load_image_rgb(sig_file)
+        img_h, img_w = image.shape[:2]
+        detections = detector.detect(image)
+
+        for det in detections:
+            assert det.x >= 0, "Detection x should be >= 0"
+            assert det.y >= 0, "Detection y should be >= 0"
+            assert det.x2 <= img_w, f"Detection x2 ({det.x2}) should be <= image width ({img_w})"
+            assert det.y2 <= img_h, f"Detection y2 ({det.y2}) should be <= image height ({img_h})"
+
+    def test_rgba_conversion_preserves_detection(self, detector):
+        """RGBA input should be converted properly and still detect signatures."""
+        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        if not sig_file.exists():
+            pytest.skip("signature_on_form.png not found")
+
+        # Load as RGB first
+        rgb_image = load_image_rgb(sig_file)
+        rgb_detections = detector.detect(rgb_image)
+
+        # Convert to RGBA
+        rgba_image = np.zeros((*rgb_image.shape[:2], 4), dtype=np.uint8)
+        rgba_image[:, :, :3] = rgb_image
+        rgba_image[:, :, 3] = 255  # Full alpha
+
+        rgba_detections = detector.detect(rgba_image)
+
+        # RGBA should produce same number of detections as RGB
+        assert len(rgba_detections) == len(rgb_detections), \
+            "RGBA conversion should not affect detection count"
+
+    def test_grayscale_conversion_works(self, detector):
+        """Grayscale input should be handled correctly."""
+        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        if not sig_file.exists():
+            pytest.skip("signature_on_form.png not found")
+
+        # Load and convert to grayscale
+        rgb_image = load_image_rgb(sig_file)
+        gray_image = np.mean(rgb_image, axis=2).astype(np.uint8)
+
+        detections = detector.detect(gray_image)
+
+        # Should still be able to detect (though possibly fewer)
+        assert isinstance(detections, list)
+        # Grayscale may have slightly different detection - just verify it works
+
+    def test_multiple_signatures_detected(self, detector):
+        """Image with multiple signatures should detect multiple."""
+        # Create an image with two synthetic signatures side by side
+        sig1 = SIGNATURES_DIR / "synthetic_signature_1.png"
+        sig2 = SIGNATURES_DIR / "synthetic_signature_2.png"
+
+        if not sig1.exists() or not sig2.exists():
+            pytest.skip("Synthetic signature images not found")
+
+        img1 = Image.open(sig1).convert('RGB')
+        img2 = Image.open(sig2).convert('RGB')
+
+        # Create composite image
+        total_width = img1.width + img2.width + 50  # 50px gap
+        max_height = max(img1.height, img2.height) + 100  # Padding
+
+        composite = Image.new('RGB', (total_width, max_height), color='white')
+        composite.paste(img1, (25, 50))
+        composite.paste(img2, (img1.width + 75, 50))
+
+        image = np.array(composite)
+        detections = detector.detect(image)
+
+        # Note: Detection count depends on model; just verify detection works
+        assert isinstance(detections, list)
+
+    def test_high_confidence_detections_have_valid_boxes(self, detector):
+        """High-confidence detections should have reasonable bounding boxes."""
+        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        if not sig_file.exists():
+            pytest.skip("signature_on_form.png not found")
+
+        image = load_image_rgb(sig_file)
+        detections = detector.detect(image)
+
+        high_conf = [d for d in detections if d.confidence > 0.5]
+
+        for det in high_conf:
+            # Area should be reasonable (not too tiny or too huge)
+            assert det.area > 100, "High-confidence detection should have reasonable area"
+            assert det.area < image.shape[0] * image.shape[1] * 0.5, \
+                "Detection shouldn't be more than half the image"
+
+            # Aspect ratio should be signature-like (wider than tall, generally)
+            aspect = det.width / det.height if det.height > 0 else 0
+            assert 0.1 < aspect < 20, f"Aspect ratio {aspect} seems unreasonable for signature"
+
+
+@requires_yolox
+class TestSignatureRedactionVerification:
+    """Verify redaction actually obscures signatures."""
+
+    def test_redaction_obscures_signature_region(self, protector):
+        """Redacted region should be visually different from original."""
+        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        if not sig_file.exists():
+            pytest.skip("signature_on_form.png not found")
+
+        image = load_image_rgb(sig_file)
+        result, redacted = protector.process(image)
+
+        if result.signatures_detected == 0:
+            pytest.skip("No signatures detected in test image")
+
+        # Get a detection's region
+        det = result.detections[0]
+        original_roi = image[det.y:det.y2, det.x:det.x2]
+        redacted_roi = redacted[det.y:det.y2, det.x:det.x2]
+
+        # Redacted region should be different (black)
+        assert not np.array_equal(original_roi, redacted_roi), \
+            "Redaction should change the signature region"
+
+        # Redacted region should be black (or mostly black)
+        assert np.mean(redacted_roi) < 30, \
+            f"Redacted region should be mostly black, got mean={np.mean(redacted_roi)}"

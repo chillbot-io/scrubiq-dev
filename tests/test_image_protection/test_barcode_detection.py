@@ -860,3 +860,96 @@ class TestBarcodeEdgeCases:
             assert det.y >= 0
             assert det.x2 <= result.image_width
             assert det.y2 <= result.image_height
+
+
+# =============================================================================
+# SECURITY-CRITICAL REDACTION TESTS
+# =============================================================================
+
+@requires_pyzbar
+class TestRedactionSecurity:
+    """
+    SECURITY-CRITICAL: Verify redaction methods actually destroy barcode data.
+
+    These tests ensure PHI encoded in barcodes cannot be recovered after redaction.
+    Failures here indicate a potential PHI leak vulnerability.
+    """
+
+    def test_black_redaction_prevents_decoding(self, detector):
+        """SECURITY: Black redaction must make barcode completely undecodable."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1, "Test requires detectable barcode"
+
+        # Apply black redaction
+        redacted = redact_barcodes(image, result.detections, method="black")
+
+        # Attempt to decode the redacted image
+        recheck = detector.detect(redacted)
+
+        assert recheck.barcodes_detected == 0, \
+            "SECURITY VULNERABILITY: Black-redacted barcode is still decodable!"
+
+    def test_pixelate_redaction_prevents_decoding(self, detector):
+        """SECURITY: Pixelate redaction must make barcode undecodable."""
+        image = load_image(BARCODES_DIR / "qr_url.png")
+
+        # Handle bool arrays from 1-bit images
+        if image.dtype == bool:
+            image = image.astype(np.uint8) * 255
+
+        result = detector.detect(image)
+
+        assert result.barcodes_detected >= 1, "Test requires detectable barcode"
+
+        # Apply pixelate redaction (block_size=16 after security fix)
+        redacted = redact_barcodes(image, result.detections, method="pixelate")
+
+        # Attempt to decode the pixelated image
+        recheck = detector.detect(redacted)
+
+        assert recheck.barcodes_detected == 0, \
+            "SECURITY VULNERABILITY: Pixelated barcode is still decodable! " \
+            "Increase block_size in redact_barcodes()."
+
+    def test_all_redaction_methods_destroy_data(self, detector):
+        """SECURITY: All redaction methods must prevent barcode recovery."""
+        for method in ["black", "blur", "pixelate"]:
+            image = load_image(BARCODES_DIR / "qr_url.png")
+
+            if image.dtype == bool:
+                image = image.astype(np.uint8) * 255
+
+            result = detector.detect(image)
+            assert result.barcodes_detected >= 1
+
+            redacted = redact_barcodes(image, result.detections, method=method)
+            recheck = detector.detect(redacted)
+
+            assert recheck.barcodes_detected == 0, \
+                f"SECURITY VULNERABILITY: {method} redaction still allows decoding!"
+
+    def test_redaction_on_multiple_barcode_types(self, detector):
+        """SECURITY: Redaction must work on all barcode types."""
+        barcode_files = [
+            "qr_url.png",
+            "code128.png",
+            "code39.png",
+        ]
+
+        for filename in barcode_files:
+            image = load_image(BARCODES_DIR / filename)
+
+            if image.dtype == bool:
+                image = image.astype(np.uint8) * 255
+
+            result = detector.detect(image)
+            if result.barcodes_detected == 0:
+                continue  # Skip if fixture not detectable
+
+            redacted = redact_barcodes(image, result.detections, method="black")
+            recheck = detector.detect(redacted)
+
+            assert recheck.barcodes_detected == 0, \
+                f"SECURITY VULNERABILITY: {filename} still decodable after redaction!"

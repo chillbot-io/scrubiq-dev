@@ -1,0 +1,27 @@
+{
+  "medium": {
+    "recall": 0.8360117700316886,
+    "detected": 7387,
+    "total": 8836
+  },
+  "easy": {
+    "recall": 0.8622589531680441,
+    "detected": 3130,
+    "total": 3630
+  },
+  "hard": {
+    "recall": 0.8500795142402776,
+    "detected": 5880,
+    "total": 6917
+  },
+  "adversarial": {
+    "recall": 0.8970507919169852,
+    "detected": 3285,
+    "total": 3662
+  },
+  "broken": {
+    "recall": 0.8462157809983897,
+    "detected": 1051,
+    "total": 1242
+  }
+}
