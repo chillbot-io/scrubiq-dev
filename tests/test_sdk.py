@@ -131,6 +131,28 @@ class TestPublicAPIExports:
 # MODULE-LEVEL FUNCTION TESTS (Simple API)
 # =============================================================================
 
+@pytest.fixture(autouse=True, scope="module")
+def ensure_models_ready_for_sdk():
+    """
+    HARDCORE: Ensure models are loaded before running SDK detection tests.
+
+    Tests FAIL if models aren't ready - no degraded mode allowed.
+    This runs once at the start of the test_sdk module.
+    """
+    from chief_resident.core import ChiefResident
+
+    # Wait for preloading to complete (session-level fixture should have started this)
+    if ChiefResident._preload_started:
+        loaded = ChiefResident.wait_for_preload(timeout=180.0)
+        assert loaded, "Model preloading failed or timed out after 180s"
+        assert ChiefResident._preloaded_detectors is not None, \
+            "Preloaded detectors are None - models failed to load"
+    else:
+        pytest.fail("Model preloading was never started - check conftest.py")
+
+    yield
+
+
 class TestRedactFunction:
     """Test the top-level redact() function."""
     

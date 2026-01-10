@@ -59,12 +59,26 @@ def detector():
     """
     Create actual detector. Module-scoped for performance.
     Prefers SDK Redactor (simplest API, no unlock required).
+
+    HARDCORE: Asserts models are ready - fails if not.
     """
+    from chief_resident.core import ChiefResident
+
+    # HARDCORE: Wait for preloaded models before creating detector
+    if ChiefResident._preload_started:
+        loaded = ChiefResident.wait_for_preload(timeout=180.0)
+        assert loaded, "Model preloading failed or timed out after 180s"
+        assert ChiefResident._preloaded_detectors is not None, \
+            "Preloaded detectors are None - models failed to load"
+
     import tempfile
     if HAS_SDK:
         # Use explicit temp dir to avoid conflicts with conftest's CHIEF_RESIDENT_HOME
         tmp = tempfile.mkdtemp(prefix="hardcore_test_")
-        return Redactor(data_dir=tmp, pin="283746")
+        r = Redactor(data_dir=tmp, pin="283746")
+        # HARDCORE: Verify models are actually ready
+        assert r.is_ready, "Redactor models not ready after initialization"
+        return r
     elif HAS_ORCHESTRATOR:
         return DetectorOrchestrator()
     elif HAS_CORE:

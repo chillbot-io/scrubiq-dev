@@ -923,9 +923,12 @@ class TestBackwardsCompatibility:
         # Redactor class should have expected methods
         # Reset global singleton first to avoid database lock conflict
         from chief_resident.sdk import _reset_default
+        import tempfile
         _reset_default()
 
-        r = Redactor()
+        # Use explicit temp dir to avoid PIN conflicts with shared data directory
+        test_tmp = tempfile.mkdtemp(prefix="api_stability_")
+        r = Redactor(data_dir=test_tmp)
         try:
             assert hasattr(r, 'redact')
             assert hasattr(r, 'scan')
