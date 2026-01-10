@@ -2,6 +2,11 @@
 ML Detector Tests - HARDENED for Release
 =========================================
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If models are not available, tests FAIL (not skip).
+
 Tests for machine learning detectors with ACTUAL detection validation.
 NOT just "is not None" checks - we verify detection accuracy.
 
@@ -36,47 +41,43 @@ from conftest import DATA_DIR, MODELS_DIR
 @pytest.fixture(scope="module")
 def config():
     """Create test config using the actual data directory with models."""
-    if DATA_DIR and DATA_DIR.exists():
-        yield Config(data_dir=DATA_DIR)
-    else:
-        # Fallback to temp directory (will fail if models required)
-        with tempfile.TemporaryDirectory() as td:
-            yield Config(data_dir=Path(td))
+    assert DATA_DIR and DATA_DIR.exists(), f"Data directory not found: {DATA_DIR}"
+    yield Config(data_dir=DATA_DIR)
 
 
 @pytest.fixture(scope="module")
 def onnx_detector(config):
-    """Create ONNX detector."""
+    """Create ONNX detector. FAILS if models not available."""
     detector = ONNXDetector(config.models_dir)
-    if not detector.is_available():
-        pytest.skip("ONNX detector not available (models not loaded)")
+    assert detector.is_available(), \
+        f"ONNX detector not available (models not loaded from {config.models_dir})"
     return detector
 
 
 @pytest.fixture(scope="module")
 def phi_bert_detector(config):
-    """Create PHI-BERT ONNX detector."""
+    """Create PHI-BERT ONNX detector. FAILS if models not available."""
     detector = PHIBertONNXDetector(config.models_dir)
-    if not detector.is_available():
-        pytest.skip("PHI-BERT ONNX detector not available (models not loaded)")
+    assert detector.is_available(), \
+        f"PHI-BERT ONNX detector not available (models not loaded from {config.models_dir})"
     return detector
 
 
 @pytest.fixture(scope="module")
 def pii_bert_detector(config):
-    """Create PII-BERT ONNX detector."""
+    """Create PII-BERT ONNX detector. FAILS if models not available."""
     detector = PIIBertONNXDetector(config.models_dir)
-    if not detector.is_available():
-        pytest.skip("PII-BERT ONNX detector not available (models not loaded)")
+    assert detector.is_available(), \
+        f"PII-BERT ONNX detector not available (models not loaded from {config.models_dir})"
     return detector
 
 
 @pytest.fixture(scope="module")
 def dictionary_detector(config):
-    """Create dictionary detector."""
+    """Create dictionary detector. FAILS if dictionaries not available."""
     detector = DictionaryDetector(config.dictionaries_dir)
-    if not detector.is_available():
-        pytest.skip("Dictionary detector not available (dictionaries not loaded)")
+    assert detector.is_available(), \
+        f"Dictionary detector not available (dictionaries not loaded from {config.dictionaries_dir})"
     return detector
 
 
@@ -330,8 +331,8 @@ class TestPIIBertDetection:
         text = "Card: 4111-1111-1111-1111"
         spans = pii_bert_detector.detect(text)
         
-        # Should detect at least something (even if classified differently)
-        assert len(spans) > 0 or True, f"Credit card not detected in: '{text}'"  # Soft check
+        # HARDCORE: Credit card pattern MUST be detected
+        assert len(spans) > 0, f"Credit card not detected in: '{text}'"
     
     def test_detects_multiple_entities(self, pii_bert_detector):
         """PII-BERT should detect multiple entities in same text."""
@@ -799,9 +800,10 @@ class TestDetectorIntegration:
         onnx_available = onnx.is_available()
         ml_available = ml.is_available()
 
-        if not onnx_available and not ml_available:
-            pytest.skip("No ML detectors available (models not found)")
-        
+        # HARDCORE: At least one ML detector must be available
+        assert onnx_available or ml_available, \
+            "No ML detectors available (models not found) - at least one is required"
+
         if onnx_available:
             onnx_spans = onnx.detect(text)
             assert all(s.tier == Tier.ML for s in onnx_spans), (

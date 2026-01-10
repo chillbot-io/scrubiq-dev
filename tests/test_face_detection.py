@@ -230,12 +230,12 @@ class TestFaceDetector:
         result = detector.detect(None)
         assert result.faces_detected == 0
 
-    @pytest.mark.skipif(
-        not DEFAULT_MODEL_PATH.exists(),
-        reason="Face detection model not available"
-    )
     def test_detect_valid_image(self, sample_image):
-        """Test detection on valid image (requires model)."""
+        """Test detection on valid image (requires model).
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         detector = FaceDetector()
         result = detector.detect(sample_image)
         assert isinstance(result, FaceDetectionResult)
@@ -471,12 +471,12 @@ class TestFaceRedactor:
         assert redactor.method == RedactionMethod.BLACK
         assert redactor.padding == 0.2
 
-    @pytest.mark.skipif(
-        not DEFAULT_MODEL_PATH.exists(),
-        reason="Face detection model not available"
-    )
     def test_redact_no_faces(self, sample_image):
-        """Redacting image with no faces."""
+        """Redacting image with no faces.
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         redactor = FaceRedactor()
         result, redacted = redactor.redact(sample_image)
         assert result.faces_detected == 0
@@ -545,23 +545,23 @@ class TestFaceProtector:
         protector = FaceProtector()
         assert protector.detector is None
 
-    @pytest.mark.skipif(
-        not DEFAULT_MODEL_PATH.exists(),
-        reason="Face detection model not available"
-    )
     def test_warm_up(self):
-        """warm_up should initialize and run dummy detection."""
+        """warm_up should initialize and run dummy detection.
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         protector = FaceProtector()
         result = protector.warm_up()
         assert result is True
         assert protector.is_initialized
 
-    @pytest.mark.skipif(
-        not DEFAULT_MODEL_PATH.exists(),
-        reason="Face detection model not available"
-    )
     def test_process(self, sample_image):
-        """process should detect and redact."""
+        """process should detect and redact.
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         protector = FaceProtector()
         result, redacted = protector.process(sample_image, input_rgb=False)
         assert isinstance(result, FaceRedactionResult)
@@ -590,13 +590,13 @@ class TestModuleFunctions:
         assert det1 is det2
 
     def test_detect_faces_convenience(self, sample_image):
-        """detect_faces should use default detector."""
-        # This may fail if model not available, but should not crash
-        try:
-            result = detect_faces(sample_image)
-            assert isinstance(result, FaceDetectionResult)
-        except FileNotFoundError:
-            pytest.skip("Face detection model not available")
+        """detect_faces should use default detector.
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
+        result = detect_faces(sample_image)
+        assert isinstance(result, FaceDetectionResult)
 
 
 # =============================================================================
@@ -607,27 +607,27 @@ class TestEdgeCases:
     """Tests for edge cases and error handling."""
 
     def test_very_small_image(self):
-        """Detector should handle very small images."""
+        """Detector should handle very small images.
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         detector = FaceDetector()
         tiny = np.zeros((10, 10, 3), dtype=np.uint8)
-        # Should not crash
-        try:
-            result = detector.detect(tiny)
-            assert result.faces_detected == 0
-        except FileNotFoundError:
-            pytest.skip("Model not available")
+        result = detector.detect(tiny)
+        assert result.faces_detected == 0
 
     def test_grayscale_image(self):
-        """Detector should handle grayscale conversion."""
+        """Detector should handle grayscale conversion.
+
+        HARDCORE: Test FAILS if model not available. Must handle grayscale.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         detector = FaceDetector()
         gray = np.zeros((100, 100), dtype=np.uint8)  # 2D grayscale
-        # OpenCV typically expects 3-channel, but detect should handle gracefully
-        try:
-            # This might raise or return empty - both acceptable
-            result = detector.detect(gray)
-            assert isinstance(result, FaceDetectionResult)
-        except (FileNotFoundError, Exception):
-            pass  # Acceptable to fail on grayscale
+        # OpenCV typically expects 3-channel - detect MUST handle gracefully
+        result = detector.detect(gray)
+        assert isinstance(result, FaceDetectionResult)
 
     def test_face_detection_zero_dimensions(self):
         """FaceDetection with zero dimensions should compute properties."""
@@ -667,12 +667,12 @@ class TestFaceProtectorThreading:
         protector.start_loading()  # Should not start second thread
         assert protector._loading is True
 
-    @pytest.mark.skipif(
-        not DEFAULT_MODEL_PATH.exists(),
-        reason="Face detection model not available"
-    )
     def test_await_ready_with_timeout(self):
-        """await_ready should respect timeout."""
+        """await_ready should respect timeout.
+
+        HARDCORE: Test FAILS if model not available.
+        """
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
         protector = FaceProtector()
         result = protector.await_ready(timeout=30.0)
         assert result is True
@@ -692,12 +692,16 @@ class TestFaceProtectorThreading:
 # INTEGRATION TESTS (require model)
 # =============================================================================
 
-@pytest.mark.skipif(
-    not DEFAULT_MODEL_PATH.exists(),
-    reason="Face detection model not available"
-)
 class TestIntegration:
-    """Integration tests requiring the actual model."""
+    """Integration tests requiring the actual model.
+
+    HARDCORE: All tests FAIL if model not available.
+    """
+
+    @pytest.fixture(autouse=True)
+    def require_model(self):
+        """Ensure model is available for all tests in this class."""
+        assert DEFAULT_MODEL_PATH.exists(), f"Face detection model required: {DEFAULT_MODEL_PATH}"
 
     def test_full_pipeline(self):
         """Test full detect -> redact pipeline."""

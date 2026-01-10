@@ -162,11 +162,9 @@ class TestByDifficulty:
                 results[diff] = {"total": 0, "detected": 0, "missed": []}
             
             redactor.create_conversation(f"diff_test_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except:
-                continue
+
+            # HARDCORE: Redaction must succeed - no silent failures
+            redacted = redactor.redact(sample["text"]).redacted
             
             for ann in sample.get("annotations", []):
                 results[diff]["total"] += 1
@@ -216,11 +214,9 @@ class TestByDifficulty:
         
         for idx, sample in enumerate(filtered):
             redactor.create_conversation(f"min_{difficulty}_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except:
-                continue
+
+            # HARDCORE: Redaction must succeed - no silent failures
+            redacted = redactor.redact(sample["text"]).redacted
             
             for ann in sample.get("annotations", []):
                 total += 1
@@ -246,11 +242,9 @@ class TestByCategory:
                 results[cat] = {"total": 0, "detected": 0}
             
             redactor.create_conversation(f"cat_test_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except:
-                continue
+
+            # HARDCORE: Redaction must succeed - no silent failures
+            redacted = redactor.redact(sample["text"]).redacted
             
             for ann in sample.get("annotations", []):
                 results[cat]["total"] += 1
@@ -276,11 +270,9 @@ class TestByCategory:
         
         for idx, sample in enumerate(phi_samples):
             redactor.create_conversation(f"phi_test_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except:
-                continue
+
+            # HARDCORE: Redaction must succeed - no silent failures
+            redacted = redactor.redact(sample["text"]).redacted
             
             for ann in sample.get("annotations", []):
                 total += 1
@@ -301,11 +293,9 @@ class TestByEntityType:
         
         for idx, sample in enumerate(samples):
             redactor.create_conversation(f"type_test_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except:
-                continue
+
+            # HARDCORE: Redaction must succeed - no silent failures
+            redacted = redactor.redact(sample["text"]).redacted
             
             for ann in sample.get("annotations", []):
                 etype = ann.get("type", "UNKNOWN")
@@ -426,11 +416,9 @@ class TestAdversarial:
         
         for idx, sample in enumerate(adversarial):
             redactor.create_conversation(f"unicode_test_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except:
-                continue
+
+            # HARDCORE: Redaction must succeed - no silent failures
+            redacted = redactor.redact(sample["text"]).redacted
             
             for ann in sample.get("annotations", []):
                 # Check if annotation contains non-ASCII

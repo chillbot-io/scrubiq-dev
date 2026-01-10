@@ -1,6 +1,11 @@
 """
 Tests for metadata_stripper.py - Phase 1 of image protection testing.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If a dependency is missing, the test FAILS (not skips).
+
 CRITICAL: Metadata stripping is a security measure. These tests verify:
 1. EXIF data with GPS coordinates is removed (location PHI)
 2. EXIF thumbnails are removed (may contain unredacted faces)
@@ -58,9 +63,8 @@ def stripper_preserve_icc():
 
 
 def load_fixture(path: Path) -> bytes:
-    """Load a test fixture file."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load a test fixture file. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     return path.read_bytes()
 
 
@@ -368,9 +372,11 @@ class TestPDFStripping:
             return False
 
     def test_strips_author(self, stripper, has_pikepdf):
-        """PDF Author field should be removed."""
-        if not has_pikepdf:
-            pytest.skip("pikepdf not installed - PDF metadata stripping limited")
+        """PDF Author field should be removed.
+
+        HARDCORE: pikepdf is required for full PDF metadata stripping.
+        """
+        assert has_pikepdf, "pikepdf not installed - required for PDF metadata stripping"
 
         data = load_fixture(METADATA_DIR / "pdf" / "with_metadata.pdf")
 
@@ -385,9 +391,11 @@ class TestPDFStripping:
         assert len(author_fields) > 0
 
     def test_strips_creator(self, stripper, has_pikepdf):
-        """PDF Creator field should be removed."""
-        if not has_pikepdf:
-            pytest.skip("pikepdf not installed - PDF metadata stripping limited")
+        """PDF Creator field should be removed.
+
+        HARDCORE: pikepdf is required for full PDF metadata stripping.
+        """
+        assert has_pikepdf, "pikepdf not installed - required for PDF metadata stripping"
 
         data = load_fixture(METADATA_DIR / "pdf" / "with_metadata.pdf")
 
@@ -837,11 +845,11 @@ class TestMetadataActuallyStripped:
     """
 
     def test_tiff_exif_actually_stripped(self, stripper):
-        """TIFF EXIF metadata must be completely removed."""
-        try:
-            import piexif
-        except ImportError:
-            pytest.skip("piexif not installed")
+        """TIFF EXIF metadata must be completely removed.
+
+        HARDCORE: piexif is required for EXIF manipulation.
+        """
+        import piexif  # Required - if not installed, test FAILS
 
         # Create TIFF with EXIF data
         img = Image.new('RGB', (100, 100), color='red')
@@ -876,11 +884,11 @@ class TestMetadataActuallyStripped:
         assert 34853 not in result_exif, "GPS data should be stripped from TIFF"
 
     def test_webp_exif_actually_stripped(self, stripper):
-        """WebP EXIF metadata must be completely removed."""
-        try:
-            import piexif
-        except ImportError:
-            pytest.skip("piexif not installed")
+        """WebP EXIF metadata must be completely removed.
+
+        HARDCORE: piexif is required for EXIF manipulation.
+        """
+        import piexif  # Required - if not installed, test FAILS
 
         # Create WebP with EXIF data
         img = Image.new('RGB', (100, 100), color='blue')
@@ -913,6 +921,8 @@ class TestMetadataActuallyStripped:
 
         SECURITY NOTE: GIF comments can contain PHI. This test documents
         that GIF comment stripping is not currently implemented.
+
+        HARDCORE: If PIL embeds comments, this test must verify they're stripped.
         """
         # Create GIF with comment using PIL's built-in comment support
         img = Image.new('P', (100, 100))
@@ -922,10 +932,9 @@ class TestMetadataActuallyStripped:
         img.save(buffer, format='GIF', comment=b"SECRET_PHI_COMMENT")
         data = buffer.getvalue()
 
-        # Verify comment is in original (if PIL supports it)
-        if b"SECRET_PHI_COMMENT" not in data:
-            # PIL may not embed comments - skip this test
-            pytest.skip("PIL didn't embed GIF comment")
+        # Verify comment is in original
+        assert b"SECRET_PHI_COMMENT" in data, \
+            "PIL should embed GIF comment for this test to be valid"
 
         # Strip metadata
         stripped, result = stripper.strip(data, "test.gif")
@@ -966,11 +975,11 @@ class TestMetadataActuallyStripped:
         assert result_img.size == (100, 100)
 
     def test_jpeg_all_metadata_types_stripped(self, stripper):
-        """JPEG must have EXIF, IPTC, and XMP all stripped."""
-        try:
-            import piexif
-        except ImportError:
-            pytest.skip("piexif not installed")
+        """JPEG must have EXIF, IPTC, and XMP all stripped.
+
+        HARDCORE: piexif is required for EXIF manipulation.
+        """
+        import piexif  # Required - if not installed, test FAILS
 
         # Create JPEG with EXIF
         img = Image.new('RGB', (100, 100), color='yellow')

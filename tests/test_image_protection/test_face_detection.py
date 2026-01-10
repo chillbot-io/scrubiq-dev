@@ -1,13 +1,17 @@
 """
 Tests for face_detection.py - Phase 3 of image protection testing.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If a dependency is missing, the test FAILS (not skips).
+
 Faces in medical documents are PHI and must be redacted:
 - Patient photos on intake forms
 - ID card photos (driver's license, insurance cards)
 - Medical record photos
 
 Test strategy:
-- Skip tests if YuNet model not available
 - Test detection accuracy on face images (requires real face samples)
 - Verify clean images produce no false positives
 - Test all redaction methods (black, blur, pixelate)
@@ -25,16 +29,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-# Check for OpenCV availability
-try:
-    import cv2
-    CV2_AVAILABLE = True
-except ImportError:
-    CV2_AVAILABLE = False
-
-# Skip if cv2 not available
-if not CV2_AVAILABLE:
-    pytest.skip("OpenCV (cv2) not installed", allow_module_level=True)
+# Required import - if not available, tests FAIL (not skip)
+import cv2  # OpenCV is required for face detection
 
 from chief_resident.image_protection.face_detection import (
     FaceDetector,
@@ -59,58 +55,45 @@ FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 FACES_DIR = FIXTURES_DIR / "images" / "faces"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
-# Check if YuNet model is available (.chief_resident/models/ at project root)
+# YuNet model path - MUST exist for tests to work
 YUNET_MODEL_PATH = Path(__file__).parent.parent.parent / ".chief_resident" / "models" / "face_detection_yunet_2023mar.onnx"
 if not YUNET_MODEL_PATH.exists():
     # Fallback to DEFAULT_MODEL_PATH from production code
     YUNET_MODEL_PATH = DEFAULT_MODEL_PATH
 
-YUNET_AVAILABLE = YUNET_MODEL_PATH.exists()
-
-# Skip decorator
-requires_yunet = pytest.mark.skipif(
-    not YUNET_AVAILABLE,
-    reason="YuNet model not found (download face_detection_yunet_2023mar.onnx)"
-)
-
 
 @pytest.fixture
 def detector():
-    """Create a FaceDetector instance."""
-    if not YUNET_AVAILABLE:
-        pytest.skip("YuNet model not available")
+    """Create a FaceDetector instance. FAILS if model not available."""
+    assert YUNET_MODEL_PATH.exists(), f"YuNet model not found: {YUNET_MODEL_PATH}"
     return FaceDetector(model_path=YUNET_MODEL_PATH)
 
 
 @pytest.fixture
 def redactor():
-    """Create a FaceRedactor instance."""
-    if not YUNET_AVAILABLE:
-        pytest.skip("YuNet model not available")
+    """Create a FaceRedactor instance. FAILS if model not available."""
+    assert YUNET_MODEL_PATH.exists(), f"YuNet model not found: {YUNET_MODEL_PATH}"
     detector = FaceDetector(model_path=YUNET_MODEL_PATH)
     return FaceRedactor(detector=detector)
 
 
 @pytest.fixture
 def protector():
-    """Create a FaceProtector instance."""
-    if not YUNET_AVAILABLE:
-        pytest.skip("YuNet model not available")
+    """Create a FaceProtector instance. FAILS if model not available."""
+    assert YUNET_MODEL_PATH.exists(), f"YuNet model not found: {YUNET_MODEL_PATH}"
     models_dir = YUNET_MODEL_PATH.parent
     return FaceProtector(models_dir=models_dir)
 
 
 def load_image_cv2(path: Path) -> np.ndarray:
-    """Load an image as OpenCV BGR array."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load an image as OpenCV BGR array. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     return cv2.imread(str(path))
 
 
 def load_image_rgb(path: Path) -> np.ndarray:
-    """Load an image as RGB array."""
-    if not path.exists():
-        pytest.skip(f"Fixture not found: {path}")
+    """Load an image as RGB array. FAILS if not found."""
+    assert path.exists(), f"Required fixture not found: {path}"
     img = Image.open(path).convert('RGB')
     return np.array(img)
 
@@ -217,7 +200,6 @@ class TestRedactionMethod:
 # FACE DETECTOR TESTS
 # =============================================================================
 
-@requires_yunet
 class TestFaceDetector:
     """Test FaceDetector class."""
 
@@ -282,8 +264,7 @@ class TestFaceDetector:
 
     def test_custom_score_threshold(self):
         """Custom score threshold should be applied."""
-        if not YUNET_AVAILABLE:
-            pytest.skip("YuNet model not available")
+        assert YUNET_MODEL_PATH.exists(), f"YuNet model not found: {YUNET_MODEL_PATH}"
 
         detector = FaceDetector(
             model_path=YUNET_MODEL_PATH,
@@ -296,54 +277,54 @@ class TestFaceDetector:
 # FACE DETECTION WITH REAL FACES (requires actual face images)
 # =============================================================================
 
-@requires_yunet
 class TestFaceDetectionWithRealFaces:
-    """Tests that require real face images."""
+    """Tests that require real face images.
+
+    HARDCORE: Real face images MUST exist. No skips.
+    """
 
     @pytest.fixture(autouse=True)
     def check_faces_available(self):
-        """Skip if no real face images available."""
-        if not has_real_face_images():
-            pytest.skip("No real face images available (add to tests/fixtures/images/faces/)")
+        """Assert that real face images exist."""
+        assert has_real_face_images(), \
+            "No real face images available (add to tests/fixtures/images/faces/)"
 
     def test_detect_single_face(self, detector):
         """Detect a single face."""
         # Look for any non-placeholder face image
         face_images = [f for f in FACES_DIR.glob("*.*")
                        if "PLACEHOLDER" not in f.name and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
-        if not face_images:
-            pytest.skip("No face images found")
+        assert len(face_images) > 0, "No face images found in fixtures"
 
         image = load_image_cv2(face_images[0])
         result = detector.detect(image)
 
-        assert result.faces_detected >= 1
+        assert result.faces_detected >= 1, "Face should be detected in face image"
 
     def test_detection_has_landmarks(self, detector):
         """Detection should include facial landmarks."""
         face_images = [f for f in FACES_DIR.glob("*.*")
                        if "PLACEHOLDER" not in f.name and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
-        if not face_images:
-            pytest.skip("No face images found")
+        assert len(face_images) > 0, "No face images found in fixtures"
 
         image = load_image_cv2(face_images[0])
         result = detector.detect(image)
 
-        if result.detections:
-            det = result.detections[0]
-            assert det.landmarks is not None
-            assert len(det.landmarks) == 5  # 5 facial landmarks
+        assert len(result.detections) > 0, "Should have detections"
+        det = result.detections[0]
+        assert det.landmarks is not None
+        assert len(det.landmarks) == 5  # 5 facial landmarks
 
     def test_detection_confidence(self, detector):
         """Detection confidence should be in valid range."""
         face_images = [f for f in FACES_DIR.glob("*.*")
                        if "PLACEHOLDER" not in f.name and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
-        if not face_images:
-            pytest.skip("No face images found")
+        assert len(face_images) > 0, "No face images found in fixtures"
 
         image = load_image_cv2(face_images[0])
         result = detector.detect(image)
 
+        assert len(result.detections) > 0, "Should have detections"
         for det in result.detections:
             assert 0 <= det.confidence <= 1
 
@@ -352,7 +333,6 @@ class TestFaceDetectionWithRealFaces:
 # REDACTION FUNCTION TESTS
 # =============================================================================
 
-@requires_yunet
 class TestRedactFaces:
     """Test redact_faces function."""
 
@@ -443,7 +423,6 @@ class TestRedactFaces:
 # FACE REDACTOR TESTS
 # =============================================================================
 
-@requires_yunet
 class TestFaceRedactor:
     """Test FaceRedactor class."""
 
@@ -481,7 +460,6 @@ class TestFaceRedactor:
 # FACE PROTECTOR TESTS
 # =============================================================================
 
-@requires_yunet
 class TestFaceProtector:
     """Test FaceProtector high-level API."""
 
@@ -553,7 +531,6 @@ class TestFaceProtector:
 # EDGE CASE TESTS
 # =============================================================================
 
-@requires_yunet
 class TestEdgeCases:
     """Test edge cases and error handling."""
 
@@ -583,8 +560,7 @@ class TestEdgeCases:
     def test_detect_from_path(self, detector):
         """Detect from file path."""
         path = CLEAN_DIR / "solid_gray.png"
-        if not path.exists():
-            pytest.skip(f"Fixture not found: {path}")
+        assert path.exists(), f"Required fixture not found: {path}"
 
         result = detector.detect_from_path(str(path))
 
@@ -593,8 +569,7 @@ class TestEdgeCases:
     def test_detect_from_bytes(self, detector):
         """Detect from image bytes."""
         path = CLEAN_DIR / "solid_gray.png"
-        if not path.exists():
-            pytest.skip(f"Fixture not found: {path}")
+        assert path.exists(), f"Required fixture not found: {path}"
 
         data = path.read_bytes()
         result = detector.detect_from_bytes(data)
@@ -616,7 +591,6 @@ class TestEdgeCases:
 # SINGLETON TESTS
 # =============================================================================
 
-@requires_yunet
 class TestSingleton:
     """Test module-level singleton."""
 
@@ -648,8 +622,7 @@ class TestModelAvailability:
         with pytest.raises(FileNotFoundError, match="YuNet model not found"):
             detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
 
-    @requires_yunet
-    def test_model_found(self):
+        def test_model_found(self):
         """With model present, detection should work."""
         detector = FaceDetector(model_path=YUNET_MODEL_PATH)
         result = detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
@@ -661,19 +634,18 @@ class TestModelAvailability:
 # ADDITIONAL FACE DETECTION TESTS
 # =============================================================================
 
-@requires_yunet
 class TestFaceProtectorExtended:
     """Extended tests for FaceProtector."""
 
     def test_process_from_bytes(self):
         """process_from_bytes should work."""
+        assert YUNET_MODEL_PATH.exists(), f"YuNet model not found: {YUNET_MODEL_PATH}"
         models_dir = YUNET_MODEL_PATH.parent
         protector = FaceProtector(models_dir=models_dir)
 
         # Load a test image and convert to bytes
         path = CLEAN_DIR / "solid_gray.png"
-        if not path.exists():
-            pytest.skip(f"Fixture not found: {path}")
+        assert path.exists(), f"Required fixture not found: {path}"
 
         image_bytes = path.read_bytes()
         result, redacted = protector.process_from_bytes(image_bytes)
@@ -694,7 +666,6 @@ class TestFaceProtectorExtended:
             assert protector.method.value == method
 
 
-@requires_yunet
 class TestMultipleFaces:
     """Tests for multiple face detection scenarios."""
 
@@ -722,7 +693,6 @@ class TestMultipleFaces:
         assert np.mean(redacted[100:150, 100:150]) == 128
 
 
-@requires_yunet
 class TestFaceDetectorInputFormats:
     """Test various input formats for face detection."""
 
@@ -761,7 +731,6 @@ class TestFaceDetectorInputFormats:
             assert result.image_height == h
 
 
-@requires_yunet
 class TestFaceRedactionMethods:
     """Test all redaction methods produce different results."""
 

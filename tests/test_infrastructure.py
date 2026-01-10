@@ -569,12 +569,10 @@ class TestGateway:
         
         client = GatewayClient(base_url="http://localhost:8080")
         
-        # Attempt chat - should be implemented
+        # HARDCORE: chat() MUST make a request
         result = client.chat("Hello")
-        # Verify we either made a request or got a result
-        assert mock_post.called or result is not None, (
-            "chat() should either make request or return result"
-        )
+        assert mock_post.called, "chat() must make HTTP request"
+        assert result is not None, "chat() must return a result"
     
     @patch('requests.post')
     def test_gateway_handles_error_response(self, mock_post):
