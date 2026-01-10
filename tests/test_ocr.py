@@ -1,16 +1,5 @@
 """
 OCR Engine Tests - Comprehensive Coverage
-=========================================
-
-Tests for chief_resident/files/ocr.py - OCR text extraction.
-
-Key functionality tested:
-- OCRBlock dataclass
-- OCRResult dataclass and methods
-- OCREngine initialization
-- Text extraction methods
-- Model loading and warm-up
-- _clean_ocr_text helper
 
 Run with: pytest tests/test_ocr.py -v
 """
