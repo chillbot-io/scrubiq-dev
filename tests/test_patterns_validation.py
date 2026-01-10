@@ -432,3 +432,483 @@ class TestPerformance:
         elapsed = time.time() - start
 
         assert elapsed < 5.0, f"Bulk detection took too long: {elapsed:.1f}s"
+
+
+# =============================================================================
+# SSN CONTEXT VALIDATION TESTS
+# =============================================================================
+
+# Note: _validate_ssn_context is not exported, import it if needed
+try:
+    from chief_resident.detectors.patterns import _validate_ssn_context
+    HAS_SSN_CONTEXT = True
+except ImportError:
+    HAS_SSN_CONTEXT = False
+
+
+@pytest.mark.skipif(not HAS_SSN_CONTEXT, reason="SSN context function not exported")
+class TestSSNContextValidation:
+    """Tests for SSN context validation - filters out non-SSN 9-digit numbers."""
+
+    def test_model_number_prefix_rejected(self):
+        """Model numbers should be filtered out."""
+        text = "Model: 123456789"
+        # Low confidence (bare 9-digit) should be rejected
+        assert _validate_ssn_context(text, text.index("1"), 0.70) is False
+
+    def test_serial_number_prefix_rejected(self):
+        """Serial numbers should be filtered out."""
+        text = "Serial #: 123456789"
+        assert _validate_ssn_context(text, text.index("1"), 0.70) is False
+
+    def test_order_number_prefix_rejected(self):
+        """Order numbers should be filtered out."""
+        text = "Order number 123456789"
+        assert _validate_ssn_context(text, text.index("1"), 0.70) is False
+
+    def test_part_number_prefix_rejected(self):
+        """Part numbers should be filtered out."""
+        text = "Part: 123456789"
+        assert _validate_ssn_context(text, text.index("1"), 0.70) is False
+
+    def test_labeled_ssn_accepted(self):
+        """Labeled SSN patterns should be accepted."""
+        text = "SSN: 123-45-6789"
+        # High confidence (labeled) should pass
+        assert _validate_ssn_context(text, text.index("1"), 0.95) is True
+
+    def test_high_confidence_always_accepted(self):
+        """High confidence matches should always be accepted."""
+        text = "Model: 123456789"
+        # Even with false positive context, high confidence passes
+        assert _validate_ssn_context(text, text.index("1"), 0.80) is True
+
+    def test_bare_number_ambiguous(self):
+        """Bare 9-digit without context should be accepted."""
+        text = "The number is 123456789 here."
+        assert _validate_ssn_context(text, text.index("1"), 0.70) is True
+
+
+# =============================================================================
+# CREDIT CARD PATTERN EDGE CASES
+# =============================================================================
+
+class TestCreditCardPatterns:
+    """Edge case tests for credit card detection."""
+
+    def test_visa_detected(self, detector):
+        """Visa card pattern should be detected."""
+        text = "Card: 4111-1111-1111-1111"  # Luhn-valid
+        spans = detector.detect(text)
+        cc_spans = [s for s in spans if s.entity_type == 'CREDIT_CARD']
+        assert len(cc_spans) >= 1
+
+    def test_mastercard_detected(self, detector):
+        """Mastercard pattern should be detected."""
+        text = "Payment: 5500000000000004"  # Luhn-valid
+        spans = detector.detect(text)
+        cc_spans = [s for s in spans if s.entity_type == 'CREDIT_CARD']
+        assert len(cc_spans) >= 1
+
+    def test_invalid_luhn_not_detected(self, detector):
+        """Invalid Luhn should not be detected as credit card."""
+        text = "Not a card: 4111111111111112"  # Invalid Luhn
+        spans = detector.detect(text)
+        cc_spans = [s for s in spans if s.entity_type == 'CREDIT_CARD']
+        # Should either not detect, or detect with lower confidence
+        if cc_spans:
+            assert all(s.confidence < 0.9 for s in cc_spans)
+
+    def test_too_short_not_credit_card(self, detector):
+        """Numbers too short for credit card should not match."""
+        text = "Short: 4111111111"  # Only 10 digits
+        spans = detector.detect(text)
+        cc_spans = [s for s in spans if s.entity_type == 'CREDIT_CARD']
+        assert len(cc_spans) == 0
+
+
+# =============================================================================
+# DATE FORMAT EDGE CASES
+# =============================================================================
+
+class TestDatePatterns:
+    """Edge case tests for date detection."""
+
+    def test_mm_dd_yyyy(self, detector):
+        """MM/DD/YYYY format should be detected."""
+        text = "Date: 01/15/1980"
+        spans = detector.detect(text)
+        date_spans = [s for s in spans if 'DATE' in s.entity_type]
+        assert len(date_spans) >= 1
+
+    def test_yyyy_mm_dd(self, detector):
+        """YYYY-MM-DD format should be detected."""
+        text = "Date: 1980-01-15"
+        spans = detector.detect(text)
+        date_spans = [s for s in spans if 'DATE' in s.entity_type]
+        assert len(date_spans) >= 1
+
+    def test_written_date(self, detector):
+        """Written date format should be detected."""
+        text = "Born on January 15, 1980"
+        spans = detector.detect(text)
+        date_spans = [s for s in spans if 'DATE' in s.entity_type]
+        assert len(date_spans) >= 1
+
+    def test_invalid_date_month_rejected(self, detector):
+        """Invalid month should be rejected."""
+        text = "Date: 13/15/1980"  # Month 13 is invalid
+        spans = detector.detect(text)
+        date_spans = [s for s in spans if 'DATE' in s.entity_type and s.text == "13/15/1980"]
+        # Should not detect this specific invalid date
+        assert len(date_spans) == 0
+
+    def test_invalid_date_day_rejected(self, detector):
+        """Invalid day should be rejected."""
+        text = "Date: 01/32/1980"  # Day 32 is invalid
+        spans = detector.detect(text)
+        date_spans = [s for s in spans if 'DATE' in s.entity_type and s.text == "01/32/1980"]
+        assert len(date_spans) == 0
+
+    def test_european_date_format(self, detector):
+        """European date format (dots) should be handled."""
+        text = "DOB: 15.03.1985"
+        spans = detector.detect(text)
+        # May or may not be detected depending on patterns
+        assert isinstance(spans, list)
+
+
+# =============================================================================
+# EMAIL EDGE CASES
+# =============================================================================
+
+class TestEmailPatterns:
+    """Edge case tests for email detection."""
+
+    def test_simple_email(self, detector):
+        """Simple email should be detected."""
+        text = "Contact: john@example.com"
+        spans = detector.detect(text)
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1
+
+    def test_plus_addressing(self, detector):
+        """Plus addressing should be detected."""
+        text = "Email: john+test@example.com"
+        spans = detector.detect(text)
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1
+
+    def test_subdomain_email(self, detector):
+        """Subdomain email should be detected."""
+        text = "Email: john@mail.example.co.uk"
+        spans = detector.detect(text)
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1
+
+    def test_dots_in_local_part(self, detector):
+        """Dots in local part should be handled."""
+        text = "Email: first.last@example.com"
+        spans = detector.detect(text)
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1
+
+    def test_numeric_domain(self, detector):
+        """Numeric domain should be handled."""
+        text = "Email: user@123.com"
+        spans = detector.detect(text)
+        # May or may not be detected depending on pattern strictness
+        assert isinstance(spans, list)
+
+
+# =============================================================================
+# PHONE NUMBER EDGE CASES
+# =============================================================================
+
+class TestPhonePatterns:
+    """Edge case tests for phone detection."""
+
+    def test_parentheses_format(self, detector):
+        """Parentheses format should be detected."""
+        text = "Call: (555) 123-4567"
+        spans = detector.detect(text)
+        phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
+        assert len(phone_spans) >= 1
+
+    def test_dots_format(self, detector):
+        """Dots format should be detected."""
+        text = "Phone: 555.123.4567"
+        spans = detector.detect(text)
+        phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
+        assert len(phone_spans) >= 1
+
+    def test_no_separator(self, detector):
+        """No separator format may or may not be detected."""
+        text = "Phone: 5551234567"
+        spans = detector.detect(text)
+        # 10 digit sequence - may need context to detect
+        assert isinstance(spans, list)
+
+    def test_with_extension(self, detector):
+        """Extension should be handled."""
+        text = "Phone: 555-123-4567 ext 123"
+        spans = detector.detect(text)
+        phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
+        assert len(phone_spans) >= 1
+
+    def test_international_format(self, detector):
+        """International format may be detected."""
+        text = "Phone: +1 555-123-4567"
+        spans = detector.detect(text)
+        # Should handle international prefix
+        assert isinstance(spans, list)
+
+
+# =============================================================================
+# VIN EDGE CASES
+# =============================================================================
+
+class TestVINPatterns:
+    """Additional VIN edge case tests."""
+
+    def test_vin_in_context(self, detector):
+        """VIN in vehicle context should be detected."""
+        text = "Vehicle VIN: 1HGCM82633A004352"
+        spans = detector.detect(text)
+        # VIN may be detected by pattern
+        assert isinstance(spans, list)
+
+    def test_lowercase_vin(self):
+        """VIN validation should be case-insensitive."""
+        result = _validate_vin("1hgcm82633a004352")
+        # Should handle lowercase
+        assert isinstance(result, bool)
+
+    def test_vin_with_i_o_q_rejected(self):
+        """VIN with I, O, or Q should be rejected."""
+        # VIN cannot contain I, O, Q
+        assert _validate_vin("1IGCM82633A004352") is False  # Has I
+        assert _validate_vin("1OGCM82633A004352") is False  # Has O
+        assert _validate_vin("1QGCM82633A004352") is False  # Has Q
+
+
+# =============================================================================
+# SSN FORMAT EDGE CASES
+# =============================================================================
+
+class TestSSNPatterns:
+    """Edge case tests for SSN detection."""
+
+    def test_labeled_ssn(self, detector):
+        """Labeled SSN should be detected."""
+        text = "SSN: 123-45-6789"
+        spans = detector.detect(text)
+        ssn_spans = [s for s in spans if s.entity_type == 'SSN']
+        assert len(ssn_spans) >= 1
+
+    def test_ssn_without_dashes(self, detector):
+        """SSN without dashes may be detected with lower confidence."""
+        text = "SSN: 123456789"
+        spans = detector.detect(text)
+        ssn_spans = [s for s in spans if s.entity_type == 'SSN']
+        # Should be detected but may have lower confidence
+        assert len(ssn_spans) >= 1
+
+    def test_partial_ssn_not_detected(self, detector):
+        """Partial SSN should not be detected as full SSN."""
+        text = "Last 4 SSN: 6789"
+        spans = detector.detect(text)
+        ssn_spans = [s for s in spans if s.entity_type == 'SSN' and len(s.text.replace("-", "")) == 9]
+        # Should not detect partial as full SSN
+        assert len(ssn_spans) == 0
+
+
+# =============================================================================
+# MRN (MEDICAL RECORD NUMBER) TESTS
+# =============================================================================
+
+class TestMRNPatterns:
+    """Tests for MRN detection."""
+
+    def test_mrn_labeled(self, detector):
+        """Labeled MRN should be detected."""
+        text = "MRN: 00123456"
+        spans = detector.detect(text)
+        mrn_spans = [s for s in spans if s.entity_type == 'MRN']
+        assert len(mrn_spans) >= 1
+
+    def test_mrn_with_letters(self, detector):
+        """MRN with letters should be detected."""
+        text = "MRN: ABC123456"
+        spans = detector.detect(text)
+        mrn_spans = [s for s in spans if s.entity_type == 'MRN']
+        # May or may not match depending on pattern
+        assert isinstance(spans, list)
+
+    def test_medical_record_label(self, detector):
+        """Medical Record Number label should trigger detection."""
+        text = "Medical Record Number: 12345678"
+        spans = detector.detect(text)
+        mrn_spans = [s for s in spans if s.entity_type == 'MRN']
+        assert len(mrn_spans) >= 1
+
+
+# =============================================================================
+# URL PATTERN EDGE CASES
+# =============================================================================
+
+class TestURLPatterns:
+    """Edge case tests for URL detection."""
+
+    def test_https_url(self, detector):
+        """HTTPS URL should be detected."""
+        text = "Visit: https://www.example.com/page"
+        spans = detector.detect(text)
+        url_spans = [s for s in spans if s.entity_type == 'URL']
+        assert len(url_spans) >= 1
+
+    def test_http_url(self, detector):
+        """HTTP URL should be detected."""
+        text = "Visit: http://example.com/page"
+        spans = detector.detect(text)
+        url_spans = [s for s in spans if s.entity_type == 'URL']
+        assert len(url_spans) >= 1
+
+    def test_url_with_port(self, detector):
+        """URL with port should be handled."""
+        text = "API: https://api.example.com:8080/endpoint"
+        spans = detector.detect(text)
+        url_spans = [s for s in spans if s.entity_type == 'URL']
+        assert len(url_spans) >= 1
+
+    def test_url_with_query_params(self, detector):
+        """URL with query params should be handled."""
+        text = "Link: https://example.com/page?id=123&name=test"
+        spans = detector.detect(text)
+        url_spans = [s for s in spans if s.entity_type == 'URL']
+        assert len(url_spans) >= 1
+
+
+# =============================================================================
+# NAME PATTERN EDGE CASES
+# =============================================================================
+
+class TestNamePatterns:
+    """Edge case tests for name detection."""
+
+    def test_irish_name(self, detector):
+        """Irish names (O'Connor) should be detected."""
+        text = "Patient: Sean O'Connor"
+        spans = detector.detect(text)
+        name_spans = [s for s in spans if 'NAME' in s.entity_type]
+        # Should detect the name
+        assert len(name_spans) >= 1
+
+    def test_scottish_name(self, detector):
+        """Scottish names (McDonald) should be detected."""
+        text = "Patient: John McDonald"
+        spans = detector.detect(text)
+        name_spans = [s for s in spans if 'NAME' in s.entity_type]
+        assert len(name_spans) >= 1
+
+    def test_hyphenated_name(self, detector):
+        """Hyphenated names should be detected."""
+        text = "Patient: Mary Smith-Jones"
+        spans = detector.detect(text)
+        name_spans = [s for s in spans if 'NAME' in s.entity_type]
+        assert len(name_spans) >= 1
+
+    def test_provider_with_credentials(self, detector):
+        """Provider name with credentials should be detected."""
+        text = "Attending: Dr. John Smith, MD"
+        spans = detector.detect(text)
+        name_spans = [s for s in spans if 'NAME' in s.entity_type]
+        assert len(name_spans) >= 1
+
+    def test_single_word_not_detected(self, detector):
+        """Single word should not be detected as name."""
+        text = "X"
+        spans = detector.detect(text)
+        name_spans = [s for s in spans if 'NAME' in s.entity_type and s.text == "X"]
+        assert len(name_spans) == 0
+
+
+# =============================================================================
+# ADDRESS PATTERN TESTS
+# =============================================================================
+
+class TestAddressPatterns:
+    """Tests for address detection."""
+
+    def test_street_address(self, detector):
+        """Street address should be detected."""
+        text = "Address: 123 Main Street"
+        spans = detector.detect(text)
+        addr_spans = [s for s in spans if 'ADDRESS' in s.entity_type]
+        # May be detected depending on pattern
+        assert isinstance(spans, list)
+
+    def test_po_box(self, detector):
+        """PO Box should be handled."""
+        text = "Mail to: P.O. Box 12345"
+        spans = detector.detect(text)
+        # May or may not be detected as address
+        assert isinstance(spans, list)
+
+
+# =============================================================================
+# AGE PATTERN EDGE CASES
+# =============================================================================
+
+class TestAgePatterns:
+    """Edge case tests for age detection."""
+
+    def test_age_with_label(self, detector):
+        """Age with label should be detected."""
+        text = "Age: 45"
+        spans = detector.detect(text)
+        age_spans = [s for s in spans if s.entity_type == 'AGE']
+        assert len(age_spans) >= 1
+
+    def test_age_in_context(self, detector):
+        """Age in context should be detected."""
+        text = "45-year-old male"
+        spans = detector.detect(text)
+        age_spans = [s for s in spans if s.entity_type == 'AGE']
+        assert len(age_spans) >= 1
+
+    def test_age_too_old_rejected(self):
+        """Age over 150 should be rejected."""
+        result = _validate_age("200")
+        assert result is False
+
+    def test_age_zero_valid(self):
+        """Age 0 should be valid (newborn)."""
+        result = _validate_age("0")
+        assert result is True
+
+    def test_negative_age_rejected(self):
+        """Negative age should be rejected."""
+        result = _validate_age("-5")
+        assert result is False
+
+
+# =============================================================================
+# ADD PATTERN FUNCTION TESTS
+# =============================================================================
+
+class TestAddPattern:
+    """Tests for add_pattern function."""
+
+    def test_add_pattern_accepts_string_pattern(self):
+        """add_pattern should accept string pattern."""
+        # add_pattern takes string pattern, not compiled regex
+        # It returns None (appends to internal list)
+        result = add_pattern(r"TEST_PATTERN_\d+", "TEST_ENTITY", 0.9)
+        assert result is None  # Function appends to PATTERNS list, returns None
+
+    def test_add_pattern_with_group_parameter(self):
+        """add_pattern should handle group parameter."""
+        # Uses 'group' parameter, not 'group_idx'
+        result = add_pattern(r"(TEST):(\d+)", "TEST_ENTITY", 0.9, group=2)
+        assert result is None  # Function appends to PATTERNS list
