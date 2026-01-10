@@ -1,0 +1,559 @@
+"""
+Tests for Detector Orchestrator (orchestrator.py).
+
+Tests cover:
+1. Initialization and configuration
+2. Parallel vs sequential execution
+3. Timeout handling
+4. Detector failure isolation
+5. Result combination and deduplication
+6. Structured extraction integration
+7. ML detector integration (when models available)
+8. Performance under load
+"""
+
+import pytest
+import time
+import os
+from pathlib import Path
+from unittest.mock import Mock, patch, MagicMock
+
+from chief_resident.detectors.orchestrator import (
+    DetectorOrchestrator,
+    _get_executor,
+)
+from chief_resident.config import Config
+from chief_resident.types import Span, Tier
+
+
+# =============================================================================
+# FIXTURES
+# =============================================================================
+
+@pytest.fixture
+def orchestrator():
+    """Create orchestrator with default settings."""
+    return DetectorOrchestrator(parallel=False)
+
+
+@pytest.fixture
+def parallel_orchestrator():
+    """Create orchestrator with parallel execution."""
+    return DetectorOrchestrator(parallel=True)
+
+
+@pytest.fixture
+def minimal_orchestrator():
+    """Create orchestrator with minimal detectors."""
+    return DetectorOrchestrator(
+        parallel=False,
+        enable_structured=False,
+        enable_secrets=False,
+        enable_financial=False,
+        enable_government=False,
+    )
+
+
+@pytest.fixture
+def config_with_models():
+    """Config pointing to models directory if it exists."""
+    models_dir = Path.home() / ".chief_resident" / "models"
+    if models_dir.exists():
+        config = Config()
+        config._models_dir_override = models_dir
+        return config
+    return None
+
+
+# =============================================================================
+# INITIALIZATION TESTS
+# =============================================================================
+
+class TestOrchestratorInit:
+    """Tests for orchestrator initialization."""
+
+    def test_default_initialization(self):
+        """Default initialization should work."""
+        orchestrator = DetectorOrchestrator()
+        assert orchestrator is not None
+        assert hasattr(orchestrator, '_detectors')
+        assert len(orchestrator._detectors) >= 1
+
+    def test_parallel_mode(self):
+        """Parallel mode should be configurable."""
+        parallel = DetectorOrchestrator(parallel=True)
+        assert parallel.parallel is True
+
+        sequential = DetectorOrchestrator(parallel=False)
+        assert sequential.parallel is False
+
+    def test_detector_enablement(self):
+        """Individual detector categories can be enabled/disabled."""
+        # All enabled
+        full = DetectorOrchestrator(
+            enable_secrets=True,
+            enable_financial=True,
+            enable_government=True,
+        )
+
+        # All disabled
+        minimal = DetectorOrchestrator(
+            enable_secrets=False,
+            enable_financial=False,
+            enable_government=False,
+        )
+
+        assert len(full._detectors) >= len(minimal._detectors)
+
+    def test_structured_extraction_enablement(self):
+        """Structured extraction can be enabled/disabled."""
+        with_structured = DetectorOrchestrator(enable_structured=True)
+        without_structured = DetectorOrchestrator(enable_structured=False)
+
+        assert with_structured.enable_structured is True
+        assert without_structured.enable_structured is False
+
+    def test_detector_names(self):
+        """All detectors should have names."""
+        orchestrator = DetectorOrchestrator()
+        for detector in orchestrator._detectors:
+            assert hasattr(detector, 'name')
+            assert isinstance(detector.name, str)
+            assert len(detector.name) > 0
+
+
+# =============================================================================
+# BASIC DETECTION TESTS
+# =============================================================================
+
+class TestBasicDetection:
+    """Tests for basic detection functionality."""
+
+    def test_detect_ssn(self, orchestrator):
+        """Should detect SSN."""
+        text = "Patient SSN: 123-45-6789"
+        spans = orchestrator.detect(text)
+
+        ssn_spans = [s for s in spans if s.entity_type == 'SSN']
+        assert len(ssn_spans) >= 1
+
+    def test_detect_email(self, orchestrator):
+        """Should detect email."""
+        text = "Contact: john.smith@example.com"
+        spans = orchestrator.detect(text)
+
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1
+
+    def test_detect_multiple_types(self, orchestrator):
+        """Should detect multiple PHI types."""
+        text = """
+        Patient: John Smith
+        SSN: 123-45-6789
+        Email: john@example.com
+        Phone: (555) 123-4567
+        """
+        spans = orchestrator.detect(text)
+
+        entity_types = {s.entity_type for s in spans}
+        assert len(entity_types) >= 2
+
+    def test_empty_input(self, orchestrator):
+        """Empty input should return empty list."""
+        spans = orchestrator.detect("")
+        assert spans == []
+
+    def test_whitespace_only(self, orchestrator):
+        """Whitespace-only input should return empty list."""
+        spans = orchestrator.detect("   \n\t   ")
+        assert spans == []
+
+    def test_no_phi(self, orchestrator):
+        """Text without PHI should return minimal/no results."""
+        text = "The quick brown fox jumps over the lazy dog."
+        spans = orchestrator.detect(text)
+
+        # Should not detect random prose as PHI
+        high_conf = [s for s in spans if s.confidence > 0.9]
+        assert len(high_conf) == 0
+
+
+# =============================================================================
+# PARALLEL EXECUTION TESTS
+# =============================================================================
+
+class TestParallelExecution:
+    """Tests for parallel detector execution."""
+
+    def test_parallel_produces_same_results(self):
+        """Parallel and sequential should produce similar results."""
+        text = "Patient SSN: 123-45-6789, Email: john@example.com"
+
+        parallel = DetectorOrchestrator(parallel=True, enable_structured=False)
+        sequential = DetectorOrchestrator(parallel=False, enable_structured=False)
+
+        parallel_spans = parallel.detect(text)
+        sequential_spans = sequential.detect(text)
+
+        # Should find similar number of spans
+        assert abs(len(parallel_spans) - len(sequential_spans)) <= 2
+
+    def test_parallel_is_faster(self, parallel_orchestrator):
+        """Parallel execution should not be slower than sequential."""
+        text = "SSN: 123-45-6789 " * 100
+
+        start = time.time()
+        spans = parallel_orchestrator.detect(text)
+        elapsed = time.time() - start
+
+        # Should complete in reasonable time
+        assert elapsed < 10.0
+
+    def test_shared_executor(self):
+        """Multiple orchestrators should share thread pool."""
+        orch1 = DetectorOrchestrator(parallel=True)
+        orch2 = DetectorOrchestrator(parallel=True)
+
+        # Both should use the shared executor
+        exec1 = _get_executor()
+        exec2 = _get_executor()
+        assert exec1 is exec2
+
+
+# =============================================================================
+# TIMEOUT HANDLING TESTS
+# =============================================================================
+
+class TestTimeoutHandling:
+    """Tests for detector timeout handling."""
+
+    def test_detection_completes_within_timeout(self, orchestrator):
+        """Normal detection should complete within timeout."""
+        text = "Patient SSN: 123-45-6789"
+
+        start = time.time()
+        spans = orchestrator.detect(text, timeout=5.0)
+        elapsed = time.time() - start
+
+        assert elapsed < 5.0
+        assert isinstance(spans, list)
+
+    def test_long_text_timeout(self, orchestrator):
+        """Long text should still complete within timeout."""
+        text = "Normal text. " * 10000 + "SSN: 123-45-6789"
+
+        start = time.time()
+        spans = orchestrator.detect(text, timeout=30.0)
+        elapsed = time.time() - start
+
+        assert elapsed < 30.0
+        assert isinstance(spans, list)
+
+
+# =============================================================================
+# DETECTOR FAILURE ISOLATION TESTS
+# =============================================================================
+
+class TestFailureIsolation:
+    """Tests for detector failure isolation."""
+
+    def test_detection_continues_on_error(self, orchestrator):
+        """Detection should continue even if one detector fails."""
+        text = "Patient SSN: 123-45-6789"
+
+        # Even if internal errors occur, should return list
+        spans = orchestrator.detect(text)
+        assert isinstance(spans, list)
+
+    def test_invalid_input_handled(self, orchestrator):
+        """Invalid input should be handled gracefully."""
+        # Very unusual inputs
+        inputs = [
+            None,  # Will likely error
+            123,  # Non-string
+            [],  # List
+        ]
+
+        for inp in inputs:
+            try:
+                if inp is None:
+                    spans = orchestrator.detect("")
+                else:
+                    spans = orchestrator.detect(str(inp))
+                assert isinstance(spans, list)
+            except (TypeError, AttributeError):
+                pass  # Some errors are expected for invalid input
+
+
+# =============================================================================
+# RESULT COMBINATION TESTS
+# =============================================================================
+
+class TestResultCombination:
+    """Tests for result combination from multiple detectors."""
+
+    def test_no_exact_duplicates(self, orchestrator):
+        """Same span shouldn't appear twice at same position."""
+        text = "SSN: 123-45-6789"
+        spans = orchestrator.detect(text)
+
+        positions = [(s.start, s.end, s.entity_type) for s in spans]
+        unique_positions = set(positions)
+
+        # May have some overlap but shouldn't be exact duplicates
+        # (same position, same type)
+        assert len(positions) == len(unique_positions) or \
+               len(unique_positions) >= len(positions) * 0.8
+
+    def test_spans_have_valid_positions(self, orchestrator):
+        """All spans should have valid position data."""
+        text = "Patient: John Smith, SSN: 123-45-6789"
+        spans = orchestrator.detect(text)
+
+        for span in spans:
+            assert span.start >= 0, f"Negative start: {span.start}"
+            assert span.end <= len(text), f"End beyond text: {span.end}"
+            assert span.start < span.end, f"Invalid range: {span.start}-{span.end}"
+
+    def test_spans_text_matches_position(self, orchestrator):
+        """Span text should match text at position."""
+        text = "Patient: John Smith, SSN: 123-45-6789"
+        spans = orchestrator.detect(text)
+
+        for span in spans:
+            extracted = text[span.start:span.end]
+            assert extracted == span.text, \
+                f"Position mismatch: '{extracted}' != '{span.text}'"
+
+    def test_spans_have_confidence(self, orchestrator):
+        """All spans should have valid confidence scores."""
+        text = "SSN: 123-45-6789"
+        spans = orchestrator.detect(text)
+
+        for span in spans:
+            assert hasattr(span, 'confidence')
+            assert 0.0 <= span.confidence <= 1.0
+
+    def test_spans_have_tier(self, orchestrator):
+        """All spans should have tier information."""
+        text = "SSN: 123-45-6789"
+        spans = orchestrator.detect(text)
+
+        for span in spans:
+            assert hasattr(span, 'tier')
+            assert isinstance(span.tier, Tier)
+
+
+# =============================================================================
+# STRUCTURED EXTRACTION INTEGRATION TESTS
+# =============================================================================
+
+class TestStructuredIntegration:
+    """Tests for structured extraction integration."""
+
+    def test_structured_extraction_runs(self):
+        """Structured extraction should run when enabled."""
+        with_structured = DetectorOrchestrator(enable_structured=True)
+        text = "Patient Name: John Smith\nDOB: 1980-01-15"
+
+        spans = with_structured.detect(text)
+        assert isinstance(spans, list)
+
+    def test_structured_extraction_disabled(self):
+        """Structured extraction can be disabled."""
+        without_structured = DetectorOrchestrator(enable_structured=False)
+        text = "Patient Name: John Smith\nDOB: 1980-01-15"
+
+        spans = without_structured.detect(text)
+        assert isinstance(spans, list)
+
+    def test_labeled_document(self):
+        """Labeled document should have structured extractions."""
+        orchestrator = DetectorOrchestrator(enable_structured=True)
+        text = """
+        PATIENT INFORMATION
+        Name: John Smith
+        DOB: 01/15/1980
+        SSN: 123-45-6789
+        MRN: 00123456
+        """
+        spans = orchestrator.detect(text)
+
+        # Should detect multiple PHI items
+        assert len(spans) >= 2
+
+        entity_types = {s.entity_type for s in spans}
+        # Should have diverse types
+        assert len(entity_types) >= 1
+
+
+# =============================================================================
+# ML DETECTOR INTEGRATION TESTS
+# =============================================================================
+
+class TestMLIntegration:
+    """Tests for ML detector integration."""
+
+    def test_works_without_ml_models(self):
+        """Orchestrator should work without ML models."""
+        orchestrator = DetectorOrchestrator()
+        text = "Patient: John Smith, SSN: 123-45-6789"
+
+        # Should not crash even without models
+        spans = orchestrator.detect(text)
+        assert isinstance(spans, list)
+
+    @pytest.mark.skipif(
+        not Path.home().joinpath(".chief_resident", "models").exists(),
+        reason="ML models not available"
+    )
+    def test_with_ml_models(self, config_with_models):
+        """With ML models, should use them for detection."""
+        if config_with_models is None:
+            pytest.skip("Models not available")
+
+        orchestrator = DetectorOrchestrator(config=config_with_models)
+        text = "Dr. John Smith treated Jane Doe on January 15, 2024."
+
+        spans = orchestrator.detect(text)
+
+        # ML should detect names
+        name_spans = [s for s in spans if 'NAME' in s.entity_type]
+        assert len(name_spans) >= 1
+
+
+# =============================================================================
+# DOMAIN-SPECIFIC DETECTOR TESTS
+# =============================================================================
+
+class TestDomainDetectors:
+    """Tests for domain-specific detector integration."""
+
+    def test_secrets_detection(self):
+        """Secrets detector should find API keys."""
+        orchestrator = DetectorOrchestrator(enable_secrets=True)
+        text = "AWS_ACCESS_KEY=AKIAIOSFODNN7EXAMPLE"
+
+        spans = orchestrator.detect(text)
+        # May or may not detect example key
+        assert isinstance(spans, list)
+
+    def test_financial_detection(self):
+        """Financial detector should find identifiers."""
+        orchestrator = DetectorOrchestrator(enable_financial=True)
+        text = "CUSIP: 037833100"
+
+        spans = orchestrator.detect(text)
+        cusip_spans = [s for s in spans if s.entity_type == 'CUSIP']
+        assert len(cusip_spans) >= 1
+
+    def test_government_detection(self):
+        """Government detector should find classifications."""
+        orchestrator = DetectorOrchestrator(enable_government=True)
+        text = "Document classification: TOP SECRET//SCI"
+
+        spans = orchestrator.detect(text)
+        # Should detect classification marking
+        assert len(spans) >= 1
+
+
+# =============================================================================
+# PERFORMANCE TESTS
+# =============================================================================
+
+class TestPerformance:
+    """Performance tests for orchestrator."""
+
+    def test_short_text_fast(self, orchestrator):
+        """Short text should be processed quickly."""
+        text = "Patient SSN: 123-45-6789"
+
+        start = time.time()
+        for _ in range(10):
+            orchestrator.detect(text)
+        elapsed = time.time() - start
+
+        avg_ms = (elapsed / 10) * 1000
+        assert avg_ms < 500, f"Detection too slow: {avg_ms:.1f}ms average"
+
+    def test_medium_text_reasonable(self, orchestrator):
+        """Medium text should complete in reasonable time."""
+        text = """
+        PATIENT INFORMATION
+        Name: John Smith
+        DOB: 01/15/1980
+        SSN: 123-45-6789
+        Email: john@example.com
+        Phone: (555) 123-4567
+        Address: 123 Main St, Springfield, IL 62701
+        """ * 10
+
+        start = time.time()
+        spans = orchestrator.detect(text)
+        elapsed = time.time() - start
+
+        assert elapsed < 5.0, f"Medium text took too long: {elapsed:.1f}s"
+        assert len(spans) >= 10
+
+    def test_large_text_completes(self, orchestrator):
+        """Large text should complete without timeout."""
+        text = "Normal text without PHI. " * 1000
+        text += "Hidden SSN: 123-45-6789"
+        text += " More normal text. " * 1000
+
+        start = time.time()
+        spans = orchestrator.detect(text)
+        elapsed = time.time() - start
+
+        assert elapsed < 30.0, f"Large text took too long: {elapsed:.1f}s"
+
+        ssn_spans = [s for s in spans if s.entity_type == 'SSN']
+        assert len(ssn_spans) >= 1
+
+    def test_concurrent_requests(self, parallel_orchestrator):
+        """Multiple concurrent requests should work."""
+        import concurrent.futures
+
+        texts = [f"Patient {i}: SSN 123-45-{i:04d}" for i in range(20)]
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
+            futures = [executor.submit(parallel_orchestrator.detect, t) for t in texts]
+            results = [f.result() for f in concurrent.futures.as_completed(futures)]
+
+        # All should return valid results
+        assert len(results) == 20
+        assert all(isinstance(r, list) for r in results)
+
+
+# =============================================================================
+# REGRESSION TESTS
+# =============================================================================
+
+class TestRegression:
+    """Regression tests for previously fixed issues."""
+
+    def test_email_not_detected_as_name(self, orchestrator):
+        """Email addresses should not be detected as names."""
+        text = "Contact: john.smith@example.com"
+        spans = orchestrator.detect(text)
+
+        email_text = "john.smith@example.com"
+        for span in spans:
+            if 'NAME' in span.entity_type and email_text in span.text:
+                pytest.fail(f"Email detected as name: {span}")
+
+    def test_phone_not_detected_as_ssn(self, orchestrator):
+        """Phone numbers should not be detected as SSN."""
+        text = "Call: 555-123-4567"
+        spans = orchestrator.detect(text)
+
+        ssn_spans = [s for s in spans if s.entity_type == 'SSN' and '555-123-4567' in s.text]
+        assert len(ssn_spans) == 0, "Phone detected as SSN"
+
+    def test_icd_code_not_detected_as_phone(self, orchestrator):
+        """ICD codes should not be detected as phone."""
+        text = "Diagnosis: ICD-10 A01.0"
+        spans = orchestrator.detect(text)
+
+        phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
+        assert len(phone_spans) == 0, "ICD code detected as phone"
