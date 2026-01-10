@@ -331,8 +331,8 @@ class TestPIIBertDetection:
         text = "Card: 4111-1111-1111-1111"
         spans = pii_bert_detector.detect(text)
         
-        # Should detect at least something (even if classified differently)
-        assert len(spans) > 0 or True, f"Credit card not detected in: '{text}'"  # Soft check
+        # HARDCORE: Credit card pattern MUST be detected
+        assert len(spans) > 0, f"Credit card not detected in: '{text}'"
     
     def test_detects_multiple_entities(self, pii_bert_detector):
         """PII-BERT should detect multiple entities in same text."""
