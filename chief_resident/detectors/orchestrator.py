@@ -144,8 +144,17 @@ class DetectorOrchestrator:
             self._detectors.append(DictionaryDetector(self.config.dictionaries_dir))
             logger.info(f"DictionaryDetector enabled ({self.config.dictionaries_dir})")
         
+        # Cache available detectors (checked once at init, not on every detect call)
+        # Detector availability doesn't change after loading
+        self._available_detectors: List[BaseDetector] = [
+            d for d in self._detectors if d.is_available()
+        ]
+
         # Log detector summary
-        logger.info(f"DetectorOrchestrator initialized with {len(self._detectors)} detectors")
+        logger.info(
+            f"DetectorOrchestrator initialized with {len(self._detectors)} detectors "
+            f"({len(self._available_detectors)} available)"
+        )
 
     def _add_ml_detectors(self):
         """Add ML detectors, preferring ONNX over PyTorch."""
@@ -256,7 +265,8 @@ class DetectorOrchestrator:
                 char_map = []
 
         # Step 2: Run all other detectors on (possibly processed) text
-        available = [d for d in self._detectors if d.is_available()]
+        # Use cached available detectors (checked once at init, not every call)
+        available = self._available_detectors
 
         if not available:
             logger.warning("No traditional detectors available, using only structured extraction")

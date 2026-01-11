@@ -197,6 +197,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._background_threads: List[threading.Thread] = []
         self._model_load_semaphore = threading.Semaphore(1)
 
+        # Cached geo signals (loaded once on first redact)
+        self._geo_signals_cache = None
+        self._geo_signals_loaded = False
+
         if pin:
             self.unlock(pin)
 
@@ -602,6 +606,13 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     # CORE PIPELINE: REDACT
     # =========================================================================
 
+    def _get_geo_signals(self):
+        """Get cached geo signals (loaded once on first call)."""
+        if not self._geo_signals_loaded:
+            self._geo_signals_cache = load_geo_signals(self.config.dictionaries_dir)
+            self._geo_signals_loaded = True
+        return self._geo_signals_cache
+
     def redact(self, text: str) -> RedactionResult:
         """Detect and redact PHI/PII from text."""
         self._require_unlock()
@@ -635,7 +646,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         merged = normalize_name_types(merged, normalized)
         merged = expand_repeated_values(normalized, merged, min_confidence=self.config.min_confidence)
 
-        geo_signals = load_geo_signals(self.config.dictionaries_dir)
+        geo_signals = self._get_geo_signals()
         if geo_signals:
             address_spans = [(s.start, s.end) for s in merged if s.entity_type in ("ADDRESS", "ZIP")]
             merged = [
