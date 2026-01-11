@@ -48,7 +48,7 @@ def pipeline_runner():
 
     If pipeline is not available, test FAILS - no skipping.
     """
-    from chief_resident.pipeline.runner import run_detection, PipelineConfig
+    from chief_resident.pipeline.runner import run_detection, run_post_processing, PipelineConfig
     from chief_resident.detectors import DetectorOrchestrator
 
     class Runner:
@@ -61,6 +61,9 @@ def pipeline_runner():
                 return PipelineResult(redacted=text, spans=[], normalized=text)
 
             normalized, spans = run_detection(text, self.detectors, self.config)
+
+            # Apply post-processing (including allowlist filtering)
+            spans = run_post_processing(normalized, spans, self.config)
 
             # Build redacted text
             redacted = normalized
