@@ -9,6 +9,9 @@ from ..types import Span
 # Common English words that are never PHI
 # (Stopwords that ML sometimes misclassifies as NAME entities)
 COMMON_WORDS = frozenset([
+    # Greetings (ML sometimes misclassifies as names)
+    "hello", "hi", "hey", "greetings", "welcome", "goodbye", "bye",
+    "good morning", "good afternoon", "good evening",
     # Articles/conjunctions/prepositions
     "if", "the", "a", "an", "and", "or", "but", "so", "as", "at", "by",
     "for", "in", "of", "on", "to", "with", "from", "into", "onto", "upon",
