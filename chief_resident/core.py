@@ -685,10 +685,14 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
         merged = apply_allowlist(normalized, merged)
         merged = [s for s in merged if s.confidence > 0]
-        redacted, merged = tokenize(normalized, merged, self._store)
-        
-        # Register entities in graph for pronoun resolution
-        self._register_entities_in_graph(merged, normalized)
+
+        # If no PHI detected, preserve original text exactly (don't return normalized)
+        if not merged:
+            redacted = text
+        else:
+            redacted, merged = tokenize(normalized, merged, self._store)
+            # Register entities in graph for pronoun resolution
+            self._register_entities_in_graph(merged, normalized)
         
         tokens = self._store.list_tokens()
         review_items = self._review_queue.flag_spans(merged, normalized, tokens)

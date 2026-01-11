@@ -84,7 +84,8 @@ def mock_token_store():
     """Create a mock token store."""
     store = MagicMock()
     store.get_or_create.side_effect = lambda val, etype: f"[{etype.upper()}_1]"
-    store.get_entry.return_value = MagicMock(original="John Smith")
+    # Mock get() for restorer - returns the restored string directly
+    store.get.return_value = "John Smith"
     return store
 
 
@@ -233,8 +234,8 @@ class TestEndToEndRestoration:
         # Simulate redacted text with token
         redacted = "The patient [PERSON_1] came in yesterday."
 
-        # Mock the store to return original value
-        mock_token_store.get_entry.return_value = MagicMock(original="John Smith")
+        # Mock the store to return original value (get() returns string directly)
+        mock_token_store.get.return_value = "John Smith"
 
         result = restore_tokens(redacted, mock_token_store)
 
@@ -248,7 +249,7 @@ class TestEndToEndRestoration:
         from chief_resident.pipeline.restorer import restore_tokens
 
         redacted = "The patient [UNKNOWN_TOKEN_999] came in."
-        mock_token_store.get_entry.return_value = None
+        mock_token_store.get.return_value = None
 
         result = restore_tokens(redacted, mock_token_store)
 
