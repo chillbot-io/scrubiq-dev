@@ -622,7 +622,7 @@ class TestModelAvailability:
         with pytest.raises(FileNotFoundError, match="YuNet model not found"):
             detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
 
-        def test_model_found(self):
+    def test_model_found(self):
         """With model present, detection should work."""
         detector = FaceDetector(model_path=YUNET_MODEL_PATH)
         result = detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))

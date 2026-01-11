@@ -543,14 +543,12 @@ class TestBarcodeRedaction:
 class TestConvenienceFunctions:
     """Test module-level convenience functions."""
 
-    @requires_pyzbar
     def test_get_detector_singleton(self):
         """get_detector should return same instance."""
         det1 = get_detector()
         det2 = get_detector()
         assert det1 is det2
 
-    @requires_pyzbar
     def test_detect_barcodes_function(self):
         """detect_barcodes convenience function should work."""
         image = load_image(BARCODES_DIR / "qr_url.png")
@@ -663,7 +661,6 @@ class TestPolygonDetection:
 # ADDITIONAL REDACTION TESTS
 # =============================================================================
 
-@requires_pyzbar
 class TestAdditionalRedaction:
     """Additional redaction tests for full coverage."""
 
@@ -813,7 +810,6 @@ class TestHighRiskBarcodesExtended:
 # EDGE CASE TESTS
 # =============================================================================
 
-@requires_pyzbar
 class TestBarcodeEdgeCases:
     """Edge case tests for barcode detection."""
 
@@ -852,7 +848,6 @@ class TestBarcodeEdgeCases:
 # SECURITY-CRITICAL REDACTION TESTS
 # =============================================================================
 
-@requires_pyzbar
 class TestRedactionSecurity:
     """
     SECURITY-CRITICAL: Verify redaction methods actually destroy barcode data.
