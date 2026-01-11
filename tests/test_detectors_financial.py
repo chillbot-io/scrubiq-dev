@@ -288,37 +288,35 @@ class TestBitcoinAddressValidation:
         address = "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNV0O"  # Has 0 and O
         assert _validate_bitcoin_base58(address) is False
 
-    def test_valid_bitcoin_bech32_with_separator(self):
-        """Test Bech32 address that contains '1' in data portion.
-
-        The validator requires a '1' separator after 'bc1' prefix.
-        Standard bech32 addresses may not have this, but addresses with '1'
-        in the data portion will pass.
-        """
-        # Address with '1' in data portion passes validator
-        address = "bc1q1w508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
-        result = _validate_bitcoin_bech32(address)
-        assert result is True, "Address with '1' in data should validate"
-
-    def test_bitcoin_bech32_standard_address_behavior(self):
-        """Test standard Bech32 address without extra '1'.
-
-        Note: The validator implementation requires a '1' separator after 'bc1',
-        which standard bech32 addresses may not have. This documents the behavior.
-        """
-        # Standard address without extra '1' - validator behavior
+    def test_valid_bitcoin_bech32_p2wpkh(self):
+        """Test valid P2WPKH (native SegWit) address - BIP-173 test vector."""
+        # Standard BIP-173 test vector - 42 chars total
         address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
         result = _validate_bitcoin_bech32(address)
-        # Document current behavior - may return False for standard addresses
-        assert isinstance(result, bool)
+        assert result is True, "Valid P2WPKH address should validate"
+
+    def test_valid_bitcoin_bech32_p2wsh(self):
+        """Test valid P2WSH address - 62 chars total."""
+        # P2WSH address (witness v0, 32-byte program)
+        address = "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3"
+        result = _validate_bitcoin_bech32(address)
+        assert result is True, "Valid P2WSH address should validate"
+
+    def test_invalid_bitcoin_bech32_bad_char(self):
+        """Test that address with invalid char '1' in data is rejected."""
+        # '1' is not in Bech32 charset
+        address = "bc1q1w508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        result = _validate_bitcoin_bech32(address)
+        assert result is False, "Address with '1' in data should be rejected"
 
     def test_bitcoin_bech32_case_insensitive(self):
         """Bech32 addresses are case-insensitive."""
-        address_upper = "BC1Q1W508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4"
-        address_lower = "bc1q1w508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
-        # Both should validate the same after lowercasing
+        address_upper = "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4"
+        address_lower = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
         result_upper = _validate_bitcoin_bech32(address_upper)
         result_lower = _validate_bitcoin_bech32(address_lower)
+        assert result_upper is True
+        assert result_lower is True
         assert result_upper == result_lower
 
 
@@ -343,19 +341,13 @@ class TestBitcoinDetection:
         assert len(btc_spans) == 1
 
     def test_segwit_bitcoin_address(self, detector):
-        """Detect SegWit (bc1q) Bitcoin address.
-
-        Tests native SegWit address detection. Address must have '1' in data
-        portion to pass the current validator implementation.
-        """
-        # SegWit address with '1' in data to pass validator
-        text = "Wallet: bc1q1w508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        """Detect SegWit (bc1q) Bitcoin address - BIP-173 test vector."""
+        text = "Wallet: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
         spans = detector.detect(text)
 
         btc_spans = [s for s in spans if s.entity_type == 'BITCOIN_ADDRESS']
         assert len(btc_spans) >= 1, "Should detect SegWit bc1q address"
-        if len(btc_spans) > 0:
-            assert btc_spans[0].confidence >= 0.95
+        assert btc_spans[0].confidence >= 0.95
 
 
 # =============================================================================

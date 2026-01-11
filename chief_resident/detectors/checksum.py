@@ -217,7 +217,7 @@ def validate_vin(vin: str) -> Tuple[bool, float]:
 def validate_aba_routing(aba: str) -> Tuple[bool, float]:
     """
     Validate ABA routing number using prefix and 3-7-1 weighted checksum.
-    
+
     Valid ABA prefixes (first two digits):
     - 00-12: Federal Reserve Bank districts
     - 21-32: Thrift institutions
@@ -237,7 +237,7 @@ def validate_aba_routing(aba: str) -> Tuple[bool, float]:
         (61 <= prefix <= 72) or
         prefix == 80
     )
-    
+
     if not valid_prefix:
         return False, 0.0
 
@@ -250,6 +250,165 @@ def validate_aba_routing(aba: str) -> Tuple[bool, float]:
         return False, 0.0
 
     return True, 0.99
+
+
+# =============================================================================
+# SHIPPING / TRACKING NUMBER VALIDATORS
+# =============================================================================
+
+def validate_ups_tracking(tracking: str) -> Tuple[bool, float]:
+    """
+    Validate UPS tracking number using check digit.
+
+    Format: 1Z + 6 char shipper + 2 digit service + 8 digit package + check digit
+    Total: 18 characters (1Z + 16 alphanumeric)
+
+    Check digit algorithm:
+    1. Take chars after "1Z" (16 chars)
+    2. Convert letters to numbers (A=2, B=3, ..., Z=27, but only odd values used)
+    3. Alternate add/double from right
+    4. Check digit = (10 - (sum mod 10)) mod 10
+    """
+    tracking = tracking.upper().replace(' ', '')
+
+    if not tracking.startswith('1Z'):
+        return False, 0.0
+
+    if len(tracking) != 18:
+        return False, 0.0
+
+    # Mapping for letters (UPS uses specific values)
+    # Only A-Z allowed, no I or O
+    letter_values = {
+        'A': 2, 'B': 3, 'C': 4, 'D': 5, 'E': 6, 'F': 7, 'G': 8, 'H': 9,
+        'J': 1, 'K': 2, 'L': 3, 'M': 4, 'N': 5, 'P': 7, 'Q': 8, 'R': 9,
+        'S': 1, 'T': 2, 'U': 3, 'V': 4, 'W': 5, 'X': 6, 'Y': 7, 'Z': 8,
+    }
+
+    # Get the part after 1Z (should be 16 chars)
+    data = tracking[2:]
+
+    # Convert to numeric values
+    values = []
+    for c in data:
+        if c.isdigit():
+            values.append(int(c))
+        elif c in letter_values:
+            values.append(letter_values[c])
+        else:
+            return False, 0.0
+
+    # Calculate check digit using odd positions (1, 3, 5, ...) * 2
+    total = 0
+    for i, v in enumerate(values[:-1]):  # Exclude check digit
+        if i % 2 == 1:  # Odd position (0-indexed, so 1, 3, 5...)
+            total += v * 2
+        else:
+            total += v
+
+    expected_check = (10 - (total % 10)) % 10
+    actual_check = values[-1]
+
+    if expected_check != actual_check:
+        return False, 0.0
+
+    return True, 0.99
+
+
+def validate_fedex_tracking(tracking: str) -> Tuple[bool, float]:
+    """
+    Validate FedEx tracking number.
+
+    Formats:
+    - 12 digits: Express/Ground (check digit is last digit, mod 10 weighted)
+    - 15 digits: Ground 96 (starts with 96, embedded check)
+    - 20 digits: Ground SSC (starts with 00-09, mod 10)
+    - 22 digits: SmartPost (starts with 92, USPS compatible)
+    """
+    digits = re.sub(r'\D', '', tracking)
+
+    if len(digits) == 12:
+        # FedEx Express: weighted mod 10
+        weights = [1, 7, 3, 1, 7, 3, 1, 7, 3, 1, 7]
+        total = sum(int(d) * w for d, w in zip(digits[:11], weights))
+        check = (total % 11) % 10
+        if check != int(digits[11]):
+            return False, 0.0
+        return True, 0.99
+
+    elif len(digits) == 15 and digits.startswith('96'):
+        # FedEx Ground 96: use last digit as check
+        # Simple mod 10 on sum
+        total = sum(int(d) for d in digits[:14])
+        check = (10 - (total % 10)) % 10
+        if check != int(digits[14]):
+            return False, 0.0
+        return True, 0.99
+
+    elif len(digits) == 20:
+        # FedEx Ground SSC: weighted mod 10
+        weights = [3, 1] * 9 + [3]
+        total = sum(int(d) * w for d, w in zip(digits[:19], weights))
+        check = (10 - (total % 10)) % 10
+        if check != int(digits[19]):
+            return False, 0.0
+        return True, 0.99
+
+    elif len(digits) == 22 and digits.startswith('92'):
+        # SmartPost: USPS compatible, mod 10
+        weights = [3, 1] * 10 + [3]
+        total = sum(int(d) * w for d, w in zip(digits[:21], weights))
+        check = (10 - (total % 10)) % 10
+        if check != int(digits[21]):
+            return False, 0.0
+        return True, 0.99
+
+    return False, 0.0
+
+
+def validate_usps_tracking(tracking: str) -> Tuple[bool, float]:
+    """
+    Validate USPS tracking number using Mod 10 check digit.
+
+    Formats:
+    - 20 digits: Most common (starts with various prefixes)
+    - 22 digits: IMpb format (starts with 92, 93, 94)
+    - 13 characters: International (2 letters + 9 digits + 2 letters)
+
+    Mod 10 algorithm (for numeric):
+    Multiply digits by weights [3,1,3,1,...], sum, check = (10 - sum%10) % 10
+    """
+    tracking = tracking.upper().replace(' ', '')
+
+    # International format: 2 letters + 9 digits + 2 letters (e.g., EZ123456789US)
+    if len(tracking) == 13 and tracking[:2].isalpha() and tracking[-2:].isalpha():
+        digits = tracking[2:11]
+        if not digits.isdigit():
+            return False, 0.0
+        weights = [8, 6, 4, 2, 3, 5, 9, 7]
+        total = sum(int(d) * w for d, w in zip(digits[:8], weights))
+        check = 11 - (total % 11)
+        if check == 10:
+            check = 0
+        elif check == 11:
+            check = 5
+        if check != int(digits[8]):
+            return False, 0.0
+        return True, 0.99
+
+    # Numeric formats
+    digits = re.sub(r'\D', '', tracking)
+
+    if len(digits) in (20, 22):
+        # Mod 10 with alternating 3,1 weights
+        weights = ([3, 1] * ((len(digits) - 1) // 2 + 1))[:len(digits) - 1]
+        total = sum(int(d) * w for d, w in zip(digits[:-1], weights))
+        check = (10 - (total % 10)) % 10
+        if check != int(digits[-1]):
+            return False, 0.0
+        return True, 0.99
+
+    return False, 0.0
 
 
 # PATTERNS
@@ -282,6 +441,23 @@ CHECKSUM_PATTERNS = [
     # ABA Routing - REQUIRE context to avoid SSN collision
     # Bare 9-digit numbers default to SSN in healthcare context
     # Labeled patterns handled in patterns.py
+
+    # -------------------------------------------------------------------------
+    # SHIPPING TRACKING NUMBERS (prevent false positive as MRN/SSN)
+    # -------------------------------------------------------------------------
+
+    # UPS: 1Z + 16 alphanumeric (18 total)
+    (re.compile(r'\b(1Z[A-Z0-9]{16})\b', re.I), 'TRACKING_NUMBER', validate_ups_tracking),
+
+    # FedEx: 12, 15, 20, or 22 digits
+    (re.compile(r'\b(\d{12})\b'), 'TRACKING_NUMBER', validate_fedex_tracking),
+    (re.compile(r'\b(96\d{13})\b'), 'TRACKING_NUMBER', validate_fedex_tracking),  # 15-digit starting with 96
+    (re.compile(r'\b(\d{20})\b'), 'TRACKING_NUMBER', validate_fedex_tracking),
+    (re.compile(r'\b(92\d{20})\b'), 'TRACKING_NUMBER', validate_fedex_tracking),  # 22-digit SmartPost
+
+    # USPS: 20-22 digits or international format
+    (re.compile(r'\b(\d{20,22})\b'), 'TRACKING_NUMBER', validate_usps_tracking),
+    (re.compile(r'\b([A-Z]{2}\d{9}[A-Z]{2})\b'), 'TRACKING_NUMBER', validate_usps_tracking),  # International
 ]
 
 

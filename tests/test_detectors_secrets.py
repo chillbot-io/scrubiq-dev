@@ -479,8 +479,8 @@ class TestAuthHeaderDetection:
         text = "Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature"
         spans = detector.detect(text)
 
-        # Should detect JWT or Bearer token
-        token_spans = [s for s in spans if s.entity_type in ('BEARER_TOKEN', 'JWT_TOKEN', 'API_KEY')]
+        # Should detect JWT or Bearer token (entity type is 'JWT' or 'BEARER_TOKEN')
+        token_spans = [s for s in spans if s.entity_type in ('BEARER_TOKEN', 'JWT', 'API_KEY')]
         assert len(token_spans) >= 1, "Should detect Bearer/JWT token"
 
 
