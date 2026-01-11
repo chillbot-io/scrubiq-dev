@@ -187,6 +187,11 @@ class FaceDetector:
                 # YuNet output format:
                 # [x, y, w, h, x_re, y_re, x_le, y_le, x_nt, y_nt, x_rcm, y_rcm, x_lcm, y_lcm, score]
                 # re=right eye, le=left eye, nt=nose tip, rcm=right corner mouth, lcm=left corner mouth
+
+                # Skip faces with invalid (infinity/NaN) values - can happen with tiny images
+                if not all(np.isfinite(face[:14])):
+                    continue
+
                 x, y, w, h = int(face[0]), int(face[1]), int(face[2]), int(face[3])
                 confidence = float(face[14])
                 
