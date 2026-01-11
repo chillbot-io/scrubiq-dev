@@ -119,6 +119,7 @@ freezegun>=1.2.0                  # Time mocking
 qrcode>=7.4.0                     # QR code generation
 python-barcode>=0.15.0            # Linear barcode generation
 reportlab>=4.0.0                  # PDF generation for test fixtures
+piexif>=1.1.0                     # EXIF metadata manipulation for tests
 
 # === Development ===
 black>=23.0.0                     # Code formatting
