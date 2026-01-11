@@ -391,27 +391,29 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
 
     for span in spans:
         text_lower = span.text.lower().strip()
+        # Strip leading/trailing punctuation for matching (e.g., "Hello," -> "hello")
+        text_clean = text_lower.strip('.,;:!?"\'-()[]{}')
 
         # Safe allowlist - always suppress
-        if text_lower in SAFE_ALLOWLIST:
+        if text_clean in SAFE_ALLOWLIST:
             continue  # Don't add to result
 
         # Common words - suppress if detected as NAME type
-        if text_lower in COMMON_WORDS and span.entity_type.startswith("NAME"):
+        if text_clean in COMMON_WORDS and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - "if" is not a name
 
         # False positive phrases - suppress if detected as NAME type
         # These are job titles ("Lab Director, MD") and instructions ("Call to schedule")
-        if text_lower in FALSE_POSITIVE_PHRASES and span.entity_type.startswith("NAME"):
+        if text_clean in FALSE_POSITIVE_PHRASES and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - not a personal name
 
         # Clinical labels - suppress if detected as NAME type
         # These are field headers like "SSN", "DOB", "MRN", not actual PHI
-        if text_lower in CLINICAL_LABELS and span.entity_type.startswith("NAME"):
+        if text_clean in CLINICAL_LABELS and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - "SSN" the label is not a name
 
         # Drug names - fully suppress with medication context
-        if text_lower in DRUG_NAMES:
+        if text_clean in DRUG_NAMES:
             if _has_medication_context(text, span):
                 continue  # Don't add to result - it's clearly a drug, not a name
             # Without context: keep it (could be a personal name like "Allegra")
