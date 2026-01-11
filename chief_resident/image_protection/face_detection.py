@@ -168,10 +168,16 @@ class FaceDetector:
                 image_width=0,
                 image_height=0,
             )
-        
+
+        # Convert grayscale to BGR if needed (YuNet requires 3-channel input)
+        if len(image.shape) == 2:
+            image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+        elif len(image.shape) == 3 and image.shape[2] == 1:
+            image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+
         height, width = image.shape[:2]
         self._ensure_loaded(width, height)
-        
+
         # Detect faces
         _, faces = self._detector.detect(image)
         
