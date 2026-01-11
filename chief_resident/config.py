@@ -81,7 +81,7 @@ def default_data_dir() -> Path:
     # 1. Explicit env var takes priority
     env_dir = os.environ.get("CHIEF_RESIDENT_HOME")
     if env_dir:
-        path = Path(env_dir)
+        path = Path(env_dir).expanduser()
         if not validate_data_path(path):
             logger.warning(f"CHIEF_RESIDENT_HOME={env_dir} failed validation, using default")
         else:
@@ -119,7 +119,7 @@ class Config:
         # Check env var (useful for tests to share models while isolating data)
         env_models = os.environ.get("CHIEF_RESIDENT_MODELS_DIR")
         if env_models:
-            return Path(env_models)
+            return Path(env_models).expanduser()
         
         return self.data_dir / "models"
 

@@ -169,6 +169,8 @@ class DetectorOrchestrator:
                     self._detectors.append(detector)
                     phi_bert_added = True
                     logger.info("PHI-BERT: Using ONNX model (fast)")
+                else:
+                    logger.warning("PHI-BERT ONNX model exists but failed to load")
 
             if not phi_bert_added and self.config.phi_bert_path.exists():
                 detector = PHIBertDetector(
@@ -180,6 +182,8 @@ class DetectorOrchestrator:
                 if detector.load() and detector.is_available():
                     self._detectors.append(detector)
                     logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
+                else:
+                    logger.warning("PHI-BERT PyTorch model exists but failed to load")
 
         # PII-BERT: Try ONNX first, then PyTorch
         if "pii_bert" not in disabled:
@@ -196,6 +200,8 @@ class DetectorOrchestrator:
                     self._detectors.append(detector)
                     pii_bert_added = True
                     logger.info("PII-BERT: Using ONNX model (fast)")
+                else:
+                    logger.warning("PII-BERT ONNX model exists but failed to load")
 
             if not pii_bert_added and self.config.pii_bert_path.exists():
                 detector = PIIBertDetector(
@@ -207,6 +213,8 @@ class DetectorOrchestrator:
                 if detector.load() and detector.is_available():
                     self._detectors.append(detector)
                     logger.info(f"PII-BERT: Using PyTorch model on {detector.get_device_used()}")
+                else:
+                    logger.warning("PII-BERT PyTorch model exists but failed to load")
 
     def detect(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> List[Span]:
         """

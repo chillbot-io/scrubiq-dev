@@ -149,7 +149,7 @@ class FileJob:
                     "entity_type": s.entity_type,
                     "confidence": s.confidence,
                     "detector": s.detector,
-                    "token": getattr(s, "token", None),
+                    "token": s.token,
                 }
                 for s in (self.spans or [])
             ],
