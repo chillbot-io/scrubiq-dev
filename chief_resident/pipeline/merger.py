@@ -221,18 +221,18 @@ def is_id_card_context(text: str) -> bool:
 def filter_ml_mrn_on_id_cards(spans: List[Span], text: str) -> List[Span]:
     """
     Filter out MRN detections from ML models when processing ID cards.
-    
+
     PHI-BERT is trained on clinical notes where MRN patterns make sense.
     On driver's licenses, it incorrectly flags:
     - "000" (DUPS count)
     - "99 999 999" (DL number)
     - "1234567890123" (document discriminator)
-    
+
     Rule-based MRN detections (with explicit "MRN:" labels) are kept.
     """
     if not is_id_card_context(text):
         return spans  # Not an ID card, keep all spans
-    
+
     result = []
     for span in spans:
         # Filter MRN from ML detectors on ID cards
@@ -240,7 +240,97 @@ def filter_ml_mrn_on_id_cards(spans: List[Span], text: str) -> List[Span]:
             # Skip this MRN - likely false positive on ID card
             continue
         result.append(span)
-    
+
+    return result
+
+
+# TRACKING NUMBER FILTERING
+# Common shipping carrier tracking number patterns that ML models misclassify as MRN
+
+# Carrier tracking number patterns (compiled for efficiency)
+_TRACKING_NUMBER_PATTERNS = [
+    # USPS: 20-22 digits, often starting with 94
+    re.compile(r'^94\d{18,20}$'),
+    # USPS: Other formats (20-22 digits)
+    re.compile(r'^\d{20,22}$'),
+    # FedEx: 12-15 digits
+    re.compile(r'^\d{12,15}$'),
+    # FedEx: 20-22 digits (door tag)
+    re.compile(r'^DT\d{12}$', re.I),
+    # UPS: 18 digits starting with 1Z
+    re.compile(r'^1Z[A-Z0-9]{16}$', re.I),
+    # UPS: 9-11 digits
+    re.compile(r'^\d{9,11}$'),
+]
+
+# Context patterns that indicate a tracking number context
+_TRACKING_CONTEXT_PATTERNS = [
+    re.compile(r'\b(?:USPS|UPS|FedEx|DHL|tracking)\s*[:#]?\s*$', re.I),
+    re.compile(r'\btrack(?:ing)?\s*(?:number|#|no\.?)?\s*[:#]?\s*$', re.I),
+    re.compile(r'\bshipment\s*[:#]?\s*$', re.I),
+    re.compile(r'\bdelivery\s*[:#]?\s*$', re.I),
+    re.compile(r'\bpackage\s*[:#]?\s*$', re.I),
+]
+
+
+def is_tracking_number(span_text: str, context_before: str) -> bool:
+    """
+    Check if a span looks like a shipping tracking number.
+
+    Args:
+        span_text: The detected span text (numbers only)
+        context_before: Text immediately before the span (up to 30 chars)
+
+    Returns:
+        True if this looks like a tracking number
+    """
+    # Strip any spaces/dashes from the span text for pattern matching
+    clean_text = re.sub(r'[\s\-]', '', span_text)
+
+    # Check if text matches tracking number patterns
+    matches_pattern = any(p.match(clean_text) for p in _TRACKING_NUMBER_PATTERNS)
+    if not matches_pattern:
+        return False
+
+    # Check for tracking context
+    context_lower = context_before.lower()
+    has_tracking_context = any(p.search(context_before) for p in _TRACKING_CONTEXT_PATTERNS)
+
+    # Also check for carrier names in context
+    carrier_keywords = ('usps', 'ups', 'fedex', 'dhl', 'tracking', 'shipment', 'package')
+    has_carrier_context = any(kw in context_lower for kw in carrier_keywords)
+
+    return has_tracking_context or has_carrier_context
+
+
+def filter_tracking_numbers(spans: List[Span], text: str) -> List[Span]:
+    """
+    Filter out tracking numbers that ML models misclassify as MRN.
+
+    Shipping carriers use long numeric codes that look like medical record numbers
+    to ML models trained on clinical notes. This filter removes MRN detections
+    that match tracking number patterns when carrier context is present.
+
+    Args:
+        spans: Spans to filter
+        text: Original text for context checking
+
+    Returns:
+        Spans with tracking number false positives removed
+    """
+    result = []
+    for span in spans:
+        # Only filter MRN from ML detectors
+        if span.entity_type == "MRN" and span.detector in ("phi_bert", "pii_bert", "ml"):
+            # Get context before the span (up to 30 chars)
+            context_start = max(0, span.start - 30)
+            context_before = text[context_start:span.start]
+
+            if is_tracking_number(span.text, context_before):
+                # Skip - this is a tracking number, not an MRN
+                continue
+        result.append(span)
+
     return result
 
 
@@ -1079,6 +1169,8 @@ def merge_spans(spans: List[Span], min_confidence: float = 0.50, text: str = Non
     # Step 7c: Filter ML-based MRN on ID cards (PHI-BERT false positives)
     if text:
         deduped = filter_ml_mrn_on_id_cards(deduped, text)
+        # Step 7d: Filter tracking numbers misclassified as MRN
+        deduped = filter_tracking_numbers(deduped, text)
 
     # Step 9: Sort by authority
     # Higher tier wins, then higher confidence, then longer span
