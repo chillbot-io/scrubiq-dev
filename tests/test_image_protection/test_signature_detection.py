@@ -482,7 +482,7 @@ class TestModelAvailability:
         with pytest.raises(FileNotFoundError, match="Signature detection model not found"):
             detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
 
-        def test_model_found(self):
+    def test_model_found(self):
         """With model present, detection should work."""
         detector = SignatureDetector(models_dir=MODELS_DIR)
         detections = detector.detect(np.zeros((100, 100, 3), dtype=np.uint8))
