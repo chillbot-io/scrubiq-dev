@@ -411,8 +411,9 @@ class TestPostprocessing:
     def test_postprocess_filters_low_confidence(self, detector):
         """Postprocessing filters out low confidence detections."""
         # YOLO output format: [batch, channels, num_detections]
-        # Each detection: [x_center, y_center, width, height, conf, ...]
-        output = np.array([[[320, 240, 100, 50, 0.2]]])  # Low confidence
+        # Shape (1, 5, 1) = 1 batch, 5 channels (x,y,w,h,conf), 1 detection
+        # After transpose: (1, 5) = 1 detection with 5 values
+        output = np.array([[[320], [240], [100], [50], [0.2]]])  # Low confidence
 
         detections = detector._postprocess(
             output,
@@ -431,8 +432,9 @@ class TestPostprocessing:
 
         Detection with 0.9 confidence should be kept when threshold is 0.4.
         """
-        # Create output with high confidence detection (0.9 > 0.4 threshold)
-        output = np.array([[[320, 240, 100, 50, 0.9]]])
+        # YOLO output format: [batch, channels, num_detections]
+        # Shape (1, 5, 1) = 1 batch, 5 channels (x,y,w,h,conf), 1 detection
+        output = np.array([[[320], [240], [100], [50], [0.9]]])
 
         detections = detector._postprocess(
             output,
