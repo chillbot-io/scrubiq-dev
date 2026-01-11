@@ -176,6 +176,20 @@ class FaceDetector:
             image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
         height, width = image.shape[:2]
+
+        # Minimum size check - YuNet produces garbage (infinity) for tiny images
+        # A detectable face needs at least ~20x20 pixels
+        MIN_DIMENSION = 20
+        if width < MIN_DIMENSION or height < MIN_DIMENSION:
+            elapsed_ms = (time.perf_counter() - start_time) * 1000
+            return FaceDetectionResult(
+                faces_detected=0,
+                detections=[],
+                processing_time_ms=elapsed_ms,
+                image_width=width,
+                image_height=height,
+            )
+
         self._ensure_loaded(width, height)
 
         # Detect faces
