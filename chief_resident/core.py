@@ -197,6 +197,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._background_threads: List[threading.Thread] = []
         self._model_load_semaphore = threading.Semaphore(1)
 
+        # Cached geo signals (loaded once on first redact)
+        self._geo_signals_cache = None
+        self._geo_signals_loaded = False
+
         if pin:
             self.unlock(pin)
 
@@ -465,23 +469,35 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         if ChiefResident._preloaded_detectors is not None:
             self._detectors = ChiefResident._preloaded_detectors
             self._models_loading = False
+            logger.debug("Using preloaded detectors")
             return
-        
+
         if ChiefResident._preload_started and not ChiefResident._preload_complete.is_set():
+            logger.debug("Waiting for preload to complete...")
             if ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT):
                 if ChiefResident._preloaded_detectors is not None:
                     self._detectors = ChiefResident._preloaded_detectors
                     self._models_loading = False
+                    logger.debug("Using preloaded detectors after wait")
                     return
-        
-        if not self._model_load_semaphore.acquire(blocking=False):
+
+        # Try to acquire semaphore with timeout to avoid deadlock
+        SEMAPHORE_TIMEOUT = 60.0  # 60 seconds max wait
+        acquired = self._model_load_semaphore.acquire(blocking=True, timeout=SEMAPHORE_TIMEOUT)
+        if not acquired:
+            logger.warning(
+                f"Failed to acquire model load semaphore after {SEMAPHORE_TIMEOUT}s - "
+                "another load may be stuck"
+            )
             self._models_loading = False
             return
-        
+
         try:
+            logger.debug("Loading detectors...")
             from .detectors.orchestrator import DetectorOrchestrator
             from .pipeline.coref import resolve_coreferences
             self._detectors = DetectorOrchestrator(self.config)
+            logger.info("Detectors loaded successfully")
         except Exception as e:
             logger.error(f"Detector load failed: {e}", exc_info=True)
         finally:
@@ -575,8 +591,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
     def advance_conversation_turn(self):
         """Advance entity graph turn counter (call between user messages)."""
-        if self._entity_graph:
-            self._entity_graph.advance_turn()
+        with self._conversation_lock:
+            entity_graph = self._entity_graph
+        if entity_graph:
+            entity_graph.advance_turn()
 
     def resolve_pronoun(self, pronoun: str) -> Optional[str]:
         """
@@ -601,6 +619,13 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     # =========================================================================
     # CORE PIPELINE: REDACT
     # =========================================================================
+
+    def _get_geo_signals(self):
+        """Get cached geo signals (loaded once on first call)."""
+        if not self._geo_signals_loaded:
+            self._geo_signals_cache = load_geo_signals(self.config.dictionaries_dir)
+            self._geo_signals_loaded = True
+        return self._geo_signals_cache
 
     def redact(self, text: str) -> RedactionResult:
         """Detect and redact PHI/PII from text."""
@@ -635,7 +660,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         merged = normalize_name_types(merged, normalized)
         merged = expand_repeated_values(normalized, merged, min_confidence=self.config.min_confidence)
 
-        geo_signals = load_geo_signals(self.config.dictionaries_dir)
+        geo_signals = self._get_geo_signals()
         if geo_signals:
             address_spans = [(s.start, s.end) for s in merged if s.entity_type in ("ADDRESS", "ZIP")]
             merged = [

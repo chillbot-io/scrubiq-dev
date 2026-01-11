@@ -2,6 +2,7 @@
 
 __all__ = [
     "detect_all",
+    "DetectorOrchestrator",
     "ChecksumDetector",
     "PatternDetector",
     "PHIBertDetector",
@@ -15,6 +16,9 @@ def __getattr__(name):
     if name == "detect_all":
         from .orchestrator import detect_all
         return detect_all
+    elif name == "DetectorOrchestrator":
+        from .orchestrator import DetectorOrchestrator
+        return DetectorOrchestrator
     elif name == "ChecksumDetector":
         from .checksum import ChecksumDetector
         return ChecksumDetector
