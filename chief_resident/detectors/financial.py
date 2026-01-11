@@ -301,32 +301,47 @@ def _validate_bitcoin_base58(address: str) -> bool:
 def _validate_bitcoin_bech32(address: str) -> bool:
     """
     Validate Bitcoin Bech32 address (SegWit).
-    
-    Native SegWit (P2WPKH): bc1q + 38 chars
-    Taproot (P2TR): bc1p + 58 chars
+
+    Format: bc1 + witness version + data + checksum
+    - Native SegWit (P2WPKH): bc1q + 38 chars (witness v0)
+    - Taproot (P2TR): bc1p + 58 chars (witness v1)
+
+    The '1' in 'bc1' is the Bech32 separator between HRP and data.
     """
     address = address.lower()
-    
+
+    # Must start with bc1 (mainnet) - the '1' is the separator
     if not address.startswith('bc1'):
         return False
-    
-    # Bech32 charset
+
+    # Data part is everything after 'bc1'
+    data_part = address[3:]
+
+    # Bech32 charset (excludes 1, b, i, o to avoid confusion)
     charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'
-    
-    # Split human-readable part and data
-    if '1' not in address[3:]:
+
+    # Check minimum length (version + program + 6-char checksum)
+    if len(data_part) < 8:
         return False
-    
-    hrp = address[:address.rindex('1')]
-    data_part = address[address.rindex('1') + 1:]
-    
-    if len(data_part) < 6:
-        return False
-    
+
+    # Check all characters are valid Bech32
     if not all(c in charset for c in data_part):
         return False
-    
-    # Basic structure validation (full Bech32 checksum is complex)
+
+    # Check witness version (first char): q=0, p=1
+    witness_version = data_part[0]
+    if witness_version not in ('q', 'p'):
+        return False
+
+    # Validate length based on witness version
+    # v0 (q): 42 chars total (bc1q + 38) for P2WPKH, or 62 for P2WSH
+    # v1 (p): 62 chars total (bc1p + 58) for Taproot
+    total_len = len(address)
+    if witness_version == 'q' and total_len not in (42, 62):
+        return False
+    if witness_version == 'p' and total_len != 62:
+        return False
+
     return True
 
 
