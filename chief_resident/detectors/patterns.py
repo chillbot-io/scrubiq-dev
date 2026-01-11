@@ -395,8 +395,8 @@ add_pattern(rf'(?:Patient(?:\s+Name)?|Pt):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})',
 
 # Patient without colon - REQUIRES First Last format (two+ capitalized words) to avoid false positives
 # "Patient John Smith" matches, but "Patient reports" doesn't (lowercase verb)
-# Lower confidence because no explicit label delimiter
-add_pattern(rf'\bPatient[ \t]+({_NAME}[ \t]+{_NAME}(?:[ \t]+{_NAME})?)\b', 'NAME_PATIENT', 0.75, 1, re.I)
+# Confidence 0.86 to pass default SDK threshold (0.85), lower than colon-delimited (0.92)
+add_pattern(rf'\bPatient[ \t]+({_NAME}[ \t]+{_NAME}(?:[ \t]+{_NAME})?)\b', 'NAME_PATIENT', 0.86, 1, re.I)
 add_pattern(rf'(?:Name):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})', 'NAME_PATIENT', 0.88, 1, re.I)
 add_pattern(rf'(?:RE|Re|Regarding):\s*({_NAME}(?:[ \t]+{_NAME}){{1,3}})\s*\(', 'NAME_PATIENT', 0.90, 1, re.I)
 # Last, First format common in referrals: "RE: Smith, John" - capture as "Smith, John"

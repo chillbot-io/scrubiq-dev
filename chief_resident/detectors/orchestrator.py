@@ -19,6 +19,7 @@ import logging
 from ..types import Span
 from ..config import Config
 from ..constants import DETECTOR_TIMEOUT, MAX_DETECTOR_WORKERS
+from ..pipeline.merger import filter_tracking_numbers
 from .base import BaseDetector
 from .checksum import ChecksumDetector
 from .patterns import PatternDetector
@@ -301,7 +302,12 @@ class DetectorOrchestrator:
             all_spans.extend(other_spans)
         
         # Deduplicate spans (same position + text = duplicate)
-        return self._dedupe_spans(all_spans)
+        deduped = self._dedupe_spans(all_spans)
+
+        # Filter tracking numbers that ML models misclassify as MRN
+        deduped = filter_tracking_numbers(deduped, text)
+
+        return deduped
 
     def detect_with_processed_text(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> Tuple[List[Span], str]:
         """
