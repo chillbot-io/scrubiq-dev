@@ -328,10 +328,16 @@ class HandwritingDetector:
     ) -> List[HandwritingDetection]:
         """Post-process YOLOv8 output."""
         detections = []
-        
+
         # Handle different output shapes
+        # YOLOv8 output is typically (1, channels, num_detections) where channels=5 (x,y,w,h,conf)
+        # We need rows to be detections, so transpose when channels dimension is small
         if len(output.shape) == 3:
-            if output.shape[1] < output.shape[2]:
+            # If shape[1] is small (<=6 for x,y,w,h,conf,class), it's the channels dim
+            # Transpose so each row is a detection with 5+ values
+            if output.shape[1] <= 6 and output.shape[2] >= 1:
+                boxes = output[0].T  # Transpose: (5, N) -> (N, 5)
+            elif output.shape[1] < output.shape[2]:
                 boxes = output[0].T
             else:
                 boxes = output[0]

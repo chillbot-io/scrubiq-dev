@@ -19,6 +19,7 @@ import logging
 from ..types import Span
 from ..config import Config
 from ..constants import DETECTOR_TIMEOUT, MAX_DETECTOR_WORKERS
+from ..pipeline.merger import filter_tracking_numbers
 from .base import BaseDetector
 from .checksum import ChecksumDetector
 from .patterns import PatternDetector
@@ -144,8 +145,17 @@ class DetectorOrchestrator:
             self._detectors.append(DictionaryDetector(self.config.dictionaries_dir))
             logger.info(f"DictionaryDetector enabled ({self.config.dictionaries_dir})")
         
+        # Cache available detectors (checked once at init, not on every detect call)
+        # Detector availability doesn't change after loading
+        self._available_detectors: List[BaseDetector] = [
+            d for d in self._detectors if d.is_available()
+        ]
+
         # Log detector summary
-        logger.info(f"DetectorOrchestrator initialized with {len(self._detectors)} detectors")
+        logger.info(
+            f"DetectorOrchestrator initialized with {len(self._detectors)} detectors "
+            f"({len(self._available_detectors)} available)"
+        )
 
     def _try_load_bert(
         self,
@@ -248,7 +258,8 @@ class DetectorOrchestrator:
                 char_map = []
 
         # Step 2: Run all other detectors on (possibly processed) text
-        available = [d for d in self._detectors if d.is_available()]
+        # Use cached available detectors (checked once at init, not every call)
+        available = self._available_detectors
 
         if not available:
             logger.warning("No traditional detectors available, using only structured extraction")
@@ -283,7 +294,12 @@ class DetectorOrchestrator:
             all_spans.extend(other_spans)
         
         # Deduplicate spans (same position + text = duplicate)
-        return self._dedupe_spans(all_spans)
+        deduped = self._dedupe_spans(all_spans)
+
+        # Filter tracking numbers that ML models misclassify as MRN
+        deduped = filter_tracking_numbers(deduped, text)
+
+        return deduped
 
     def detect_with_processed_text(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> Tuple[List[Span], str]:
         """

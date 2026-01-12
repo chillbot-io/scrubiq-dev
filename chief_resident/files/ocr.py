@@ -13,7 +13,7 @@ Models required in models_dir/rapidocr/:
 import logging
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple, Union, TYPE_CHECKING
 import numpy as np
@@ -76,47 +76,64 @@ class OCRBlock:
 class OCRResult:
     """
     Complete OCR result with text-to-coordinate mapping.
-    
+
     Contains the full extracted text, individual blocks with coordinates,
     and an offset map that links character positions in full_text back to
     their source blocks. This enables mapping PHI spans to image regions.
-    
+
     Offset map format: List of (start_char, end_char, block_index) tuples.
-    
+
     Example:
         Block 0: "SAMPLE"        chars 0-5
         Block 1: "ANDREW JASON"  chars 7-18   (char 6 is newline)
         Block 2: "01/07/1973"    chars 20-29  (char 19 is newline)
-        
+
         offset_map = [(0, 6, 0), (7, 19, 1), (20, 30, 2)]
-        
-        When PHI detection finds "01/07/1973" at chars 20-30, we look up 
+
+        When PHI detection finds "01/07/1973" at chars 20-30, we look up
         offset_map and find it maps to block_idx=2, which has bounding box.
+
+    Uses IntervalTree for O(log n + k) lookup instead of O(n) linear search.
     """
     full_text: str
     blocks: List[OCRBlock]
     offset_map: List[Tuple[int, int, int]]  # (start_char, end_char, block_index)
     confidence: float
-    
+    _interval_tree: IntervalTree = field(default_factory=IntervalTree, repr=False, compare=False)
+
+    def __post_init__(self):
+        """Build interval tree for fast span lookups."""
+        if self.offset_map and not self._interval_tree:
+            self._interval_tree = IntervalTree()
+            for (block_start, block_end, block_idx) in self.offset_map:
+                if block_start < block_end:  # IntervalTree requires non-empty intervals
+                    self._interval_tree[block_start:block_end] = block_idx
+
     def get_blocks_for_span(self, start: int, end: int) -> List[OCRBlock]:
         """
         Find all OCR blocks that overlap with a character span.
-        
-        Used to map a PHI detection span back to image regions for redaction.
-        
+
+        Uses IntervalTree for O(log n + k) performance where k is number of matches,
+        instead of O(n) linear search through all blocks.
+
         Args:
             start: Start character position in full_text
             end: End character position in full_text
-            
+
         Returns:
             List of OCRBlocks whose text overlaps the given span
         """
-        overlapping = []
-        for (block_start, block_end, block_idx) in self.offset_map:
-            # Check if span overlaps this block's character range
-            if start < block_end and end > block_start:
-                overlapping.append(self.blocks[block_idx])
-        return overlapping
+        if not self._interval_tree:
+            # Fallback to linear search if tree not built
+            overlapping = []
+            for (block_start, block_end, block_idx) in self.offset_map:
+                if start < block_end and end > block_start:
+                    overlapping.append(self.blocks[block_idx])
+            return overlapping
+
+        # Use interval tree for O(log n + k) lookup
+        overlaps = self._interval_tree[start:end]
+        return [self.blocks[interval.data] for interval in overlaps]
 
 
 class OCREngine:

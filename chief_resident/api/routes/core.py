@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from typing import List
 from urllib.parse import unquote
 
@@ -20,6 +21,10 @@ from .schemas import (
     ChatRequest, ChatResponse,
     TokenInfo,
 )
+
+# SSE stream safety limits
+SSE_MAX_RESPONSE_CHARS = 500_000  # 500KB max response size
+SSE_TIMEOUT_SECONDS = 300  # 5 minute timeout for streaming
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["core"])
@@ -223,10 +228,20 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked))
                 raise RuntimeError(f"LLM provider '{provider_name}' not available - check API key")
             
             full_response = ""
+            stream_start = time.monotonic()
             for chunk in llm_client.chat_stream(messages=messages, model=req.model):
                 if chunk is None:
                     break
                 full_response += chunk
+
+                # Safety limits to prevent DoS via unbounded streams
+                if len(full_response) > SSE_MAX_RESPONSE_CHARS:
+                    logger.warning("SSE response exceeded max size, truncating")
+                    break
+                if time.monotonic() - stream_start > SSE_TIMEOUT_SECONDS:
+                    logger.warning("SSE stream timed out")
+                    break
+
                 token_event = {"type": "token", "text": chunk}
                 yield f"data: {json.dumps(token_event)}\n\n"
             

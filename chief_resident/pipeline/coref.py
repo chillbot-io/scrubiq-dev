@@ -216,23 +216,33 @@ def _get_mention_candidates(
 ) -> List[Tuple[int, int, float]]:
     """
     Extract top-k mention span candidates from start/end scores.
-    
-    Returns list of (start_idx, end_idx, score) tuples.
+
+    Uses heap-based selection for O(n * max_span_length * log(k)) complexity
+    instead of O(n²) from building full candidate list + sorting.
+
+    Returns list of (start_idx, end_idx, score) tuples, sorted by score descending.
     """
-    seq_len = start_scores.shape[0]
     valid_len = int(attention_mask.sum())
-    
-    candidates = []
-    
+
+    # Use a min-heap of size top_k for efficient top-k selection
+    # Heap elements: (score, start, end) - score first for heap ordering
+    heap: List[Tuple[float, int, int]] = []
+
     # Consider all valid (start, end) pairs
     for start in range(1, valid_len - 1):  # Skip [CLS] and [SEP]
         for end in range(start, min(start + max_span_length, valid_len - 1)):
-            score = start_scores[start] + end_scores[end]
-            candidates.append((start, end, score))
-    
-    # Sort by score descending and take top-k
-    candidates.sort(key=lambda x: x[2], reverse=True)
-    return candidates[:top_k]
+            score = float(start_scores[start] + end_scores[end])
+
+            if len(heap) < top_k:
+                heapq.heappush(heap, (score, start, end))
+            elif score > heap[0][0]:
+                # Replace smallest element if current score is larger
+                heapq.heapreplace(heap, (score, start, end))
+
+    # Extract and convert to (start, end, score) format, sorted by score descending
+    result = [(start, end, score) for score, start, end in heap]
+    result.sort(key=lambda x: x[2], reverse=True)
+    return result
 
 
 def _compute_antecedent_scores(
