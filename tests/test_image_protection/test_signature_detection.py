@@ -29,7 +29,6 @@ from PIL import Image
 
 # Required imports - if not available, tests FAIL (not skip)
 import cv2  # OpenCV is required for image processing
-import onnxruntime as ort  # ONNX runtime is required for inference
 
 from chief_resident.image_protection.signature_detection import (
     SignatureDetector,
@@ -48,15 +47,13 @@ FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 SIGNATURES_DIR = FIXTURES_DIR / "images" / "signatures"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
-# YOLOX model path - MUST exist for tests to work
+# Models dir (kept for API compatibility, not actually used by OpenCV detector)
 MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
-YOLOX_MODEL_PATH = MODELS_DIR / "yolox_signature.onnx"
 
 
 @pytest.fixture
 def detector():
-    """Create a SignatureDetector instance. FAILS if model not available."""
-    assert YOLOX_MODEL_PATH.exists(), f"YOLOX signature model not found: {YOLOX_MODEL_PATH}"
+    """Create a SignatureDetector instance. No model file required (pure OpenCV)."""
     return SignatureDetector(models_dir=MODELS_DIR)
 
 
@@ -68,8 +65,7 @@ def redactor():
 
 @pytest.fixture
 def protector():
-    """Create a SignatureProtector instance. FAILS if model not available."""
-    assert YOLOX_MODEL_PATH.exists(), f"YOLOX signature model not found: {YOLOX_MODEL_PATH}"
+    """Create a SignatureProtector instance. No model file required (pure OpenCV)."""
     return SignatureProtector(models_dir=MODELS_DIR)
 
 
