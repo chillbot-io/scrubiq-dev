@@ -9,9 +9,15 @@ from ..types import Span
 # Common English words that are never PHI
 # (Stopwords that ML sometimes misclassifies as NAME entities)
 COMMON_WORDS = frozenset([
+    # Greetings (ML sometimes misclassifies as names)
+    "hello", "hi", "hey", "greetings", "welcome", "goodbye", "bye",
+    "good morning", "good afternoon", "good evening",
+    "thanks", "thank you", "please", "sorry", "okay", "ok",
     # Articles/conjunctions/prepositions
     "if", "the", "a", "an", "and", "or", "but", "so", "as", "at", "by",
     "for", "in", "of", "on", "to", "with", "from", "into", "onto", "upon",
+    "about", "above", "after", "before", "below", "between", "during",
+    "through", "until", "while", "since", "because", "although", "though",
     # Pronouns (these should be handled by coref, not detected as names)
     "i", "me", "my", "mine", "myself",
     "you", "your", "yours", "yourself",
@@ -20,14 +26,29 @@ COMMON_WORDS = frozenset([
     "it", "its", "itself",
     "we", "us", "our", "ours", "ourselves",
     "they", "them", "their", "theirs", "themselves",
+    "one", "ones", "whoever", "whatever", "whichever",
     # Common verbs/auxiliaries
     "is", "are", "was", "were", "be", "been", "being",
     "have", "has", "had", "do", "does", "did",
     "will", "would", "could", "should", "may", "might", "must",
     "can", "shall",
+    # Verbs that appear after clinical roles (Provider/Dr./Mr./Mrs./Ms. + verb)
+    # These get falsely detected as names after "Provider:", "Dr.", etc.
+    "reports", "notes", "states", "says", "advises", "recommends",
+    "suggests", "indicates", "documents", "records", "orders",
+    "prescribes", "diagnoses", "confirms", "denies", "describes",
+    "observes", "examines", "evaluates", "assesses", "determines",
+    "concludes", "believes", "thinks", "feels", "considers",
+    "called", "visited", "presented", "arrived", "returned",
+    "requested", "referred", "consulted", "treated", "discharged",
     # Common adverbs
     "not", "no", "yes", "very", "also", "just", "only", "even",
     "still", "already", "always", "never", "often", "sometimes",
+    "here", "there", "then", "now", "too",
+    # Common nouns that appear in clinical phrases (prevents "recommends rest" etc.)
+    "rest", "pain", "improvement", "stable", "labs", "tests", "medication",
+    "follow", "up", "care", "treatment", "therapy", "bed", "home",
+    "work", "activity", "diet", "fluids", "sleep", "exercise",
     # Question words
     "who", "what", "where", "when", "why", "how", "which",
     # Demonstratives
@@ -35,6 +56,20 @@ COMMON_WORDS = frozenset([
     # Other common words
     "all", "any", "some", "none", "each", "every", "both", "few", "many",
     "more", "most", "other", "another", "such", "same", "different",
+    # Interjections
+    "oh", "ah", "um", "uh", "hmm", "wow", "oops",
+    # Common words that are also first names (suppress when standalone)
+    # These should NOT be redacted when used as common words
+    "will", "mark", "bill", "sue", "rob", "bob", "jack", "don",
+    "gene", "art", "faith", "grace", "hope", "joy", "patience",
+    "charity", "crystal", "ivy", "dawn", "iris", "pearl", "ruby",
+    "sandy", "violet", "hazel", "rose", "cliff", "dale", "glen",
+    "heath", "lane", "lee", "max", "ray", "wade", "ward",
+    # Days of week (some are names)
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    # Months (some are names like April, May, June, August)
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
 ])
 
 # Safe allowlist - always suppress (confidence = 0)
@@ -42,9 +77,23 @@ SAFE_ALLOWLIST = frozenset([
     # Relative dates
     "today", "yesterday", "tomorrow", "now",
     "recently", "soon", "later", "currently",
+    "this week", "last week", "next week",
+    "this month", "last month", "next month",
+    "this year", "last year", "next year",
     # Brand names that look like names
     "dr. pepper", "dr pepper", "mr. clean", "mr clean",
     "mrs. butterworth", "mrs butterworth",
+    # Template/placeholder text (common in redacted documents)
+    "redacted", "removed", "deleted", "omitted", "withheld",
+    "tbd", "tba", "n/a", "na", "none", "null", "blank",
+    "unknown", "unspecified", "undetermined", "unavailable",
+    "xxxxx", "xxxx", "xxx", "xx",
+    "first name", "last name", "full name",
+    "patient name", "provider name", "doctor name",
+    # Generic status words
+    "pending", "complete", "completed", "active", "inactive",
+    "normal", "abnormal", "positive", "negative",
+    "stable", "unstable", "critical", "guarded",
 ])
 
 # Job titles and common phrases that look like names with credentials
@@ -388,27 +437,36 @@ def apply_allowlist(text: str, spans: List[Span]) -> List[Span]:
 
     for span in spans:
         text_lower = span.text.lower().strip()
+        # Strip leading/trailing punctuation for matching (e.g., "Hello," -> "hello")
+        text_clean = text_lower.strip('.,;:!?"\'-()[]{}')
 
         # Safe allowlist - always suppress
-        if text_lower in SAFE_ALLOWLIST:
+        if text_clean in SAFE_ALLOWLIST:
             continue  # Don't add to result
 
-        # Common words - suppress if detected as NAME type
-        if text_lower in COMMON_WORDS and span.entity_type.startswith("NAME"):
+        # Common words - suppress if detected as NAME type (single words only)
+        if text_clean in COMMON_WORDS and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - "if" is not a name
+
+        # For multi-word NAME spans, only filter if ALL words are common words
+        # This catches "recommends rest" but keeps "April Jones" (Jones is not common)
+        if span.entity_type.startswith("NAME") and " " in text_clean:
+            words = [w.strip('.,;:!?"\'-()[]{}') for w in text_clean.split()]
+            if all(word in COMMON_WORDS for word in words):
+                continue  # All words are common, not a name
 
         # False positive phrases - suppress if detected as NAME type
         # These are job titles ("Lab Director, MD") and instructions ("Call to schedule")
-        if text_lower in FALSE_POSITIVE_PHRASES and span.entity_type.startswith("NAME"):
+        if text_clean in FALSE_POSITIVE_PHRASES and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - not a personal name
 
         # Clinical labels - suppress if detected as NAME type
         # These are field headers like "SSN", "DOB", "MRN", not actual PHI
-        if text_lower in CLINICAL_LABELS and span.entity_type.startswith("NAME"):
+        if text_clean in CLINICAL_LABELS and span.entity_type.startswith("NAME"):
             continue  # Don't add to result - "SSN" the label is not a name
 
         # Drug names - fully suppress with medication context
-        if text_lower in DRUG_NAMES:
+        if text_clean in DRUG_NAMES:
             if _has_medication_context(text, span):
                 continue  # Don't add to result - it's clearly a drug, not a name
             # Without context: keep it (could be a personal name like "Allegra")
