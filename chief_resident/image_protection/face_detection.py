@@ -23,6 +23,8 @@ from typing import List, Optional, Tuple
 import cv2
 import numpy as np
 
+from ..constants import OCR_READY_TIMEOUT
+
 logger = logging.getLogger(__name__)
 
 # Default model path - .chief_resident/models/ at project root
@@ -482,7 +484,7 @@ class FaceProtector:
         finally:
             self._ready_event.set()
     
-    def await_ready(self, timeout: float = 30.0) -> bool:
+    def await_ready(self, timeout: float = OCR_READY_TIMEOUT) -> bool:
         """
         Wait for models to be ready.
         

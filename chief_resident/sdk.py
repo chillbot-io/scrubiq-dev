@@ -58,6 +58,8 @@ if TYPE_CHECKING:
     from chief_resident.types import Span as CoreSpan, PrivacyMode
     from chief_resident.core import ChiefResident
 
+from .constants import MODEL_LOAD_TIMEOUT
+
 logger = logging.getLogger(__name__)
 
 
@@ -1070,7 +1072,7 @@ class Redactor:
         except Exception as e:
             logger.warning(f"Failed to load allowlist file {path}: {e}")
     
-    def _wait_for_models(self, timeout: float = 60.0) -> None:
+    def _wait_for_models(self, timeout: float = MODEL_LOAD_TIMEOUT) -> None:
         """Wait for models to load."""
         import time
         start = time.time()
@@ -1867,7 +1869,7 @@ def preload(on_progress: Optional[callable] = None) -> None:
     if on_progress:
         on_progress(50, "Loading detectors")
     
-    ChiefResident.wait_for_preload(timeout=60.0)
+    ChiefResident.wait_for_preload(timeout=MODEL_LOAD_TIMEOUT)
     
     if on_progress:
         on_progress(100, "Ready")

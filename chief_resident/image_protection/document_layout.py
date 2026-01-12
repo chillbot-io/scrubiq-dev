@@ -26,6 +26,8 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
+from ..constants import MODEL_LOAD_TIMEOUT
+
 logger = logging.getLogger(__name__)
 
 
@@ -220,7 +222,7 @@ class DocumentLayoutDetector:
         finally:
             self._ready_event.set()
     
-    def await_ready(self, timeout: float = 60.0) -> bool:
+    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
         """Wait for model to be ready."""
         if self._initialized:
             return True

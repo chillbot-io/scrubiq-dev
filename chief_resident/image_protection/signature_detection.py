@@ -28,6 +28,8 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from ..constants import MODEL_LOAD_TIMEOUT
 from typing import List, Optional, Tuple
 
 import numpy as np
@@ -187,7 +189,7 @@ class SignatureDetector:
         finally:
             self._ready_event.set()
     
-    def await_ready(self, timeout: float = 60.0) -> bool:
+    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
         """
         Wait for model to be ready.
         
@@ -567,7 +569,7 @@ class SignatureProtector:
     def start_loading(self) -> None:
         self.detector.start_loading()
     
-    def await_ready(self, timeout: float = 60.0) -> bool:
+    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
         return self.detector.await_ready(timeout)
     
     def process(

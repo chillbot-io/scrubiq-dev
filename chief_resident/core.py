@@ -141,7 +141,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         return cls._preload_complete.is_set()
 
     @classmethod
-    def wait_for_preload(cls, timeout: float = 30.0) -> bool:
+    def wait_for_preload(cls, timeout: float = PRELOAD_WAIT_TIMEOUT) -> bool:
         """Wait for model preloading to complete."""
         return cls._preload_complete.wait(timeout=timeout)
 
