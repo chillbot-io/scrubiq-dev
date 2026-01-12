@@ -203,26 +203,32 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     # --- PROPERTIES ---
     @property
     def session_id(self) -> str:
+        """Unique identifier for this session."""
         return self._session_id
 
     @property
     def is_unlocked(self) -> bool:
+        """True if vault is unlocked and keys are loaded."""
         return self._unlocked and self._keys is not None
 
     @property
     def privacy_mode(self) -> PrivacyMode:
+        """Current privacy mode (RESEARCH or SAFE_HARBOR)."""
         return self._privacy_mode
 
     @property
     def has_keys_stored(self) -> bool:
+        """True if encryption keys exist in database."""
         return self._db.has_keys()
 
     @property
     def has_gateway(self) -> bool:
+        """True if connected to a gateway server."""
         return self._gateway is not None
 
     @property
     def vault_needs_upgrade(self) -> bool:
+        """True if KDF parameters need upgrading."""
         if not self.has_keys_stored:
             return False
         stored_n = self._db.get_stored_scrypt_n()
@@ -232,20 +238,24 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
     @property
     def is_new_vault(self) -> bool:
+        """True if this is a fresh vault with no keys."""
         return not self.has_keys_stored
 
     @property
     def entity_graph(self) -> Optional[EntityGraph]:
-        """Get the current entity graph (for pronoun resolution, etc.)."""
+        """Entity graph for cross-reference resolution."""
         return self._entity_graph
 
     def get_timeout_remaining(self) -> Optional[int]:
+        """Seconds until session timeout, or None if no timeout."""
         return self._timeout.get_remaining_seconds()
 
     def is_models_ready(self) -> bool:
+        """True if ML models are loaded and ready."""
         return self._detectors is not None and not self._models_loading
 
     def is_models_loading(self) -> bool:
+        """True if models are currently loading."""
         return self._models_loading or self._llm_loading
 
     def _wait_for_models(self, timeout: float = None) -> bool:
