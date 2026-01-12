@@ -157,9 +157,15 @@ class ImagePHIProcessor:
     def handwriting_detector(self):
         """Lazy load handwriting detector."""
         if self._handwriting_detector is None and self.enable_handwriting:
-            # TODO: Implement YOLOX handwriting detector
-            # For now, return None - will be implemented after training
-            pass
+            from .handwriting_detection import HandwritingDetector
+            models_dir = self.models_dir
+            if models_dir is None:
+                models_dir = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
+            if (models_dir / "yolov8n_handwriting_detection.onnx").exists():
+                self._handwriting_detector = HandwritingDetector(
+                    models_dir=models_dir,
+                    confidence_threshold=self.yolo_confidence,
+                )
         return self._handwriting_detector
     
     @property
@@ -265,8 +271,23 @@ class ImagePHIProcessor:
         # Handwriting detection
         if self.enable_handwriting and self.handwriting_detector:
             try:
-                # TODO: Implement after YOLOX training
+                # Convert BGR to RGB for handwriting detector
+                rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+                detections = self.handwriting_detector.detect(rgb_image)
                 detectors_run.append("handwriting_yolox")
+                handwriting_detected = len(detections)
+
+                for det in detections:
+                    phi_regions.append(PHIRegion(
+                        x=det.x,
+                        y=det.y,
+                        width=det.width,
+                        height=det.height,
+                        phi_type="handwriting",
+                        confidence=det.confidence,
+                        detector="yolox",
+                        metadata={"class": det.class_name},
+                    ))
             except Exception as e:
                 logger.error(f"Handwriting detection failed: {e}")
                 errors.append(f"handwriting: {str(e)}")

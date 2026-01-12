@@ -29,10 +29,7 @@ def _add(pattern: str, entity_type: str, confidence: float, group: int = 0, flag
     ADDITIONAL_PATTERNS.append((pattern, entity_type, confidence, group, flags))
 
 
-# =============================================================================
-# EMPLOYER - Company/Organization Names (~773 missed)
-# =============================================================================
-
+# --- EMPLOYER - Company/Organization Names (~773 missed) ---
 # Company names with common suffixes
 _add(
     r"\b([A-Z][A-Za-z0-9&'\-]*(?:\s+[A-Z][A-Za-z0-9&'\-]*){0,5})\s+"
@@ -56,10 +53,7 @@ _add(
 )
 
 
-# =============================================================================
-# AGE - Age Expressions (~579 missed)
-# =============================================================================
-
+# --- AGE - Age Expressions (~579 missed) ---
 # "45 years old", "45-year-old", "45 y/o", "45yo", "45 yr old"
 _add(
     r"\b(\d{1,3})\s*[-–]?\s*(?:years?\s*old|year[-–]old|y/?o(?:ld)?|yo|yr\s*old)\b",
@@ -91,10 +85,7 @@ _add(
 )
 
 
-# =============================================================================
-# HEALTH_PLAN_ID / MEMBER_ID - Insurance Identifiers (~873 missed)
-# =============================================================================
-
+# --- HEALTH_PLAN_ID / MEMBER_ID - Insurance Identifiers (~873 missed) ---
 # "Member ID: ABC123456", "Subscriber ID: 123456789", "Policy #: XYZ789"
 _add(
     r"\b(?:member|subscriber|policy|group|plan|insurance|ins|beneficiary)\s*"
@@ -127,10 +118,7 @@ _add(
 )
 
 
-# =============================================================================
-# NPI - National Provider Identifier (10 digits, starts with 1 or 2)
-# =============================================================================
-
+# --- NPI - National Provider Identifier (10 digits, starts with 1 or 2) ---
 _add(
     r"\b(?:NPI|national\s+provider\s+(?:id|identifier|number))\s*[:\s#]*([12]\d{9})\b",
     "NPI", 0.95, 1, re.IGNORECASE
@@ -143,10 +131,7 @@ _add(
 )
 
 
-# =============================================================================
-# BANK_ROUTING - ABA Routing Numbers (9 digits)
-# =============================================================================
-
+# --- BANK_ROUTING - ABA Routing Numbers (9 digits) ---
 _add(
     r"\b(?:routing|ABA|RTN)\s*(?:number|#|no\.?)?\s*[:\s#]*(\d{9})\b",
     "BANK_ROUTING", 0.90, 1, re.IGNORECASE
@@ -159,10 +144,7 @@ _add(
 )
 
 
-# =============================================================================
-# EMPLOYEE_ID - Employee/Staff Identifiers
-# =============================================================================
-
+# --- EMPLOYEE_ID - Employee/Staff Identifiers ---
 _add(
     r"\b(?:employee|staff|personnel|worker)\s*(?:id|#|number|no\.?)\s*[:\s#]*([A-Z0-9]{4,15})\b",
     "EMPLOYEE_ID", 0.82, 1, re.IGNORECASE
@@ -174,10 +156,7 @@ _add(
 )
 
 
-# =============================================================================
-# Detector Class
-# =============================================================================
-
+# --- Detector Class ---
 class AdditionalPatternDetector(BaseDetector):
     """
     Pattern detector for additional entity types.
@@ -258,17 +237,15 @@ class AdditionalPatternDetector(BaseDetector):
                         detector=self.name,
                         tier=self.tier,
                     ))
-                    
-                except Exception:
-                    # Skip problematic matches
+
+                except (IndexError, AttributeError, ValueError):
+                    # Skip problematic matches (bad regex group, None match, etc.)
                     continue
         
         return spans
 
 
-# =============================================================================
-# ORCHESTRATOR REGISTRATION
-# =============================================================================
+# --- ORCHESTRATOR REGISTRATION ---
 # Add this to orchestrator.py in the _init_detectors() method:
 #
 # from .additional_patterns import AdditionalPatternDetector
@@ -280,4 +257,3 @@ class AdditionalPatternDetector(BaseDetector):
 # Or if using lazy loading:
 #
 #     ("additional_patterns", lambda: AdditionalPatternDetector()),
-# =============================================================================

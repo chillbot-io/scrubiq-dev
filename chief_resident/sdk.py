@@ -58,13 +58,12 @@ if TYPE_CHECKING:
     from chief_resident.types import Span as CoreSpan, PrivacyMode
     from chief_resident.core import ChiefResident
 
+from .constants import MODEL_LOAD_TIMEOUT
+
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# ENVIRONMENT HELPERS
-# =============================================================================
-
+# --- ENVIRONMENT HELPERS ---
 def _env_bool(key: str, default: bool = False) -> bool:
     """Get boolean from environment variable."""
     val = os.environ.get(key, "").lower()
@@ -105,10 +104,7 @@ def _env_list(key: str, default: Optional[List[str]] = None) -> Optional[List[st
     return default
 
 
-# =============================================================================
-# CONFIGURATION
-# =============================================================================
-
+# --- CONFIGURATION ---
 @dataclass
 class RedactorConfig:
     """
@@ -159,10 +155,7 @@ class RedactorConfig:
         )
 
 
-# =============================================================================
-# ENTITY - Friendly wrapper for detected PHI
-# =============================================================================
-
+# --- ENTITY - Friendly wrapper for detected PHI ---
 @dataclass
 class Entity:
     """
@@ -199,6 +192,7 @@ class Entity:
         )
     
     def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
         return {
             "text": self.text,
             "type": self.type,
@@ -208,8 +202,7 @@ class Entity:
             "end": self.end,
             "detector": self.detector,
         }
-    
-    # Alias for backward compatibility
+
     @property
     def entity_type(self) -> str:
         """Alias for type (backward compatibility)."""
@@ -219,10 +212,7 @@ class Entity:
         return f"Entity({self.type}: {self.text!r} @ {self.confidence:.0%})"
 
 
-# =============================================================================
-# REVIEW ITEM - Items needing human review
-# =============================================================================
-
+# --- REVIEW ITEM - Items needing human review ---
 @dataclass
 class ReviewItem:
     """
@@ -244,8 +234,9 @@ class ReviewItem:
     reason: str
     context: str
     suggested_action: str
-    
+
     def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
         return {
             "id": self.id,
             "token": self.token,
@@ -257,10 +248,7 @@ class ReviewItem:
         }
 
 
-# =============================================================================
-# RESULT - Smart result object that behaves like a string
-# =============================================================================
-
+# --- RESULT - Smart result object that behaves like a string ---
 class RedactionResult:
     """
     Result of redacting text. Behaves like a string but has superpowers.
@@ -453,10 +441,7 @@ class RedactionResult:
         return json.dumps(self.to_dict())
 
 
-# =============================================================================
-# SCAN RESULT - Detection without tokenization
-# =============================================================================
-
+# --- SCAN RESULT - Detection without tokenization ---
 class ScanResult:
     """
     Result of scanning text for PHI (detection only, no tokenization).
@@ -512,13 +497,16 @@ class ScanResult:
     
     @property
     def error(self) -> Optional[str]:
+        """Error message if processing failed."""
         return self._error
-    
+
     @property
     def warning(self) -> Optional[str]:
+        """Warning message (non-fatal issues)."""
         return self._warning
-    
+
     def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
         return {
             "has_phi": self.has_phi,
             "entities": [e.to_dict() for e in self._entities],
@@ -528,8 +516,9 @@ class ScanResult:
             "error": self._error,
             "warning": self._warning,
         }
-    
+
     def to_json(self) -> str:
+        """Convert to JSON string."""
         return json.dumps(self.to_dict())
     
     def __repr__(self) -> str:
@@ -540,10 +529,7 @@ class ScanResult:
         return self.has_phi
 
 
-# =============================================================================
-# CHAT RESULT - LLM interaction result
-# =============================================================================
-
+# --- CHAT RESULT - LLM interaction result ---
 @dataclass
 class ChatResult:
     """
@@ -599,10 +585,7 @@ class ChatResult:
         return f"ChatResult(model={self.model!r}, tokens={self.tokens_used})"
 
 
-# =============================================================================
-# FILE RESULT - File processing result
-# =============================================================================
-
+# --- FILE RESULT - File processing result ---
 @dataclass
 class FileResult:
     """
@@ -652,10 +635,7 @@ class FileResult:
         return json.dumps(self.to_dict())
 
 
-# =============================================================================
-# SUB-INTERFACES - Conversations, Review, Memory, Audit
-# =============================================================================
-
+# --- SUB-INTERFACES - Conversations, Review, Memory, Audit ---
 class ConversationsInterface:
     """Interface for conversation management."""
     
@@ -869,10 +849,7 @@ class AuditInterface:
         return json.dumps(filtered)
 
 
-# =============================================================================
-# REDACTOR - Main SDK class
-# =============================================================================
-
+# --- REDACTOR - Main SDK class ---
 class Redactor:
     """
     Privacy infrastructure that just works.
@@ -1070,7 +1047,7 @@ class Redactor:
         except Exception as e:
             logger.warning(f"Failed to load allowlist file {path}: {e}")
     
-    def _wait_for_models(self, timeout: float = 60.0) -> None:
+    def _wait_for_models(self, timeout: float = MODEL_LOAD_TIMEOUT) -> None:
         """Wait for models to load."""
         import time
         start = time.time()
@@ -1725,10 +1702,7 @@ class Redactor:
         self.close()
 
 
-# =============================================================================
-# MODULE-LEVEL CONVENIENCE FUNCTIONS
-# =============================================================================
-
+# --- MODULE-LEVEL CONVENIENCE FUNCTIONS ---
 _default_redactor: Optional[Redactor] = None
 
 
@@ -1867,7 +1841,7 @@ def preload(on_progress: Optional[callable] = None) -> None:
     if on_progress:
         on_progress(50, "Loading detectors")
     
-    ChiefResident.wait_for_preload(timeout=60.0)
+    ChiefResident.wait_for_preload(timeout=MODEL_LOAD_TIMEOUT)
     
     if on_progress:
         on_progress(100, "Ready")
@@ -1879,10 +1853,7 @@ async def preload_async() -> None:
     await loop.run_in_executor(None, preload)
 
 
-# =============================================================================
-# EXPORTS
-# =============================================================================
-
+# --- EXPORTS ---
 __all__ = [
     # Main class
     "Redactor",

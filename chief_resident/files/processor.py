@@ -41,7 +41,7 @@ from .extractor import (
 from .validators import infer_content_type
 from .jobs import FileJob, JobStatus, JobManager
 from .temp_storage import SecureTempDir
-from ..constants import MAX_DOCUMENT_PAGES, MAX_PAGE_WORKERS, MODEL_LOAD_TIMEOUT
+from ..constants import MAX_DOCUMENT_PAGES, MODEL_LOAD_TIMEOUT
 
 if TYPE_CHECKING:
     from ..core import ChiefResident
@@ -583,7 +583,227 @@ class FileProcessor:
         self._executor.submit(self._process_job, job, content)
         
         return job
-    
+
+    def _detect_and_redact_image_feature(
+        self,
+        content: bytes,
+        job: FileJob,
+        protector,
+        feature_name: str,
+        metadata_key: str,
+        progress: float,
+    ) -> bytes:
+        """
+        Detect and redact a feature (faces/signatures) from image bytes.
+
+        Args:
+            content: Image bytes
+            job: Job for status updates
+            protector: Face or signature protector instance
+            feature_name: "faces" or "signatures" for logging
+            metadata_key: Key to store result in job.metadata
+            progress: Progress value (0-1) for status update
+
+        Returns:
+            Possibly-modified image bytes
+        """
+        self.job_manager.update_job(
+            job.id,
+            status=JobStatus.PROCESSING,
+            progress=progress,
+            status_message=f"Detecting {feature_name}...",
+        )
+
+        try:
+            import numpy as np
+            from PIL import Image
+
+            # Load image
+            img = Image.open(io.BytesIO(content))
+
+            # Convert to RGB mode - required for detection
+            if img.mode != 'RGB':
+                logger.debug(f"Converting image from {img.mode} to RGB for {feature_name} detection")
+                img = img.convert('RGB')
+
+            img_array = np.array(img)
+
+            # Detect and redact
+            result, redacted_array = protector.process(img_array)
+
+            if result.redaction_applied:
+                # Save back to bytes
+                redacted_img = Image.fromarray(redacted_array)
+                output = io.BytesIO()
+
+                # Determine format
+                fmt = 'JPEG' if job.content_type == 'image/jpeg' else 'PNG'
+                if fmt == 'JPEG':
+                    redacted_img.save(output, format=fmt, quality=95)
+                else:
+                    redacted_img.save(output, format=fmt)
+
+                content = output.getvalue()
+
+                # Get count from result (works for both face and signature results)
+                count = getattr(result, 'faces_detected', None) or getattr(result, 'signatures_detected', 0)
+                logger.info(f"Redacted {count} {feature_name} in {job.filename}")
+
+            # Store detection result
+            if hasattr(job, 'metadata'):
+                job.metadata[metadata_key] = result.to_audit_dict()
+
+        except Exception as e:
+            logger.error(f"{feature_name.capitalize()} detection failed: {e}")
+            # Continue processing - detection failure shouldn't block
+
+        return content
+
+    def _apply_visual_redaction(
+        self,
+        job: FileJob,
+        content: bytes,
+        extraction: ExtractionResult,
+        detection_spans: List["Span"],
+        is_image: bool,
+    ) -> bool:
+        """
+        Apply visual redaction (face blur + PHI boxes) to scanned pages.
+
+        Returns:
+            True if redacted image was stored, False otherwise
+        """
+        from ..storage import ImageFileType
+        from ..types import AuditEventType, Span
+        from PIL import Image
+        import numpy as np
+
+        redacted_pages = []
+        page_text_offset = 0
+
+        scanned_pages = [p for p in extraction.page_infos if p.is_scanned]
+
+        for page_info in scanned_pages:
+            page_idx = page_info.page_num
+
+            # Get page image bytes
+            if page_info.temp_image_path:
+                page_bytes = Path(page_info.temp_image_path).read_bytes()
+            elif is_image and page_idx == 0:
+                page_bytes = content
+            else:
+                logger.warning(f"No image available for page {page_idx}")
+                continue
+
+            # Apply face detection for PDF pages (images already processed)
+            if not is_image and self.enable_face_detection and self.face_protector:
+                try:
+                    img = Image.open(io.BytesIO(page_bytes))
+                    if img.mode != 'RGB':
+                        img = img.convert('RGB')
+                    img_array = np.array(img)
+
+                    face_result, redacted_array = self.face_protector.process(img_array)
+
+                    if face_result.redaction_applied:
+                        redacted_img = Image.fromarray(redacted_array)
+                        output_buffer = io.BytesIO()
+                        redacted_img.save(output_buffer, format='PNG')
+                        page_bytes = output_buffer.getvalue()
+                        logger.debug(f"Page {page_idx}: blurred {face_result.faces_detected} faces")
+                except Exception as e:
+                    logger.warning(f"Face detection failed for page {page_idx}: {e}")
+
+            # Find PHI spans for this page
+            if page_info.ocr_result:
+                page_text_len = len(page_info.ocr_result.full_text)
+                page_spans = [
+                    s for s in detection_spans
+                    if page_text_offset <= s.start < page_text_offset + page_text_len
+                ]
+
+                # Adjust span offsets to be page-relative
+                adjusted_spans = [
+                    Span(
+                        start=s.start - page_text_offset,
+                        end=s.end - page_text_offset,
+                        text=s.text,
+                        entity_type=s.entity_type,
+                        confidence=s.confidence,
+                        detector=s.detector,
+                        tier=s.tier,
+                    )
+                    for s in page_spans
+                ]
+
+                # Redact PHI on this page
+                if adjusted_spans:
+                    redacted_page = self._redact_image_phi(
+                        page_bytes, page_info.ocr_result, adjusted_spans
+                    )
+                else:
+                    redacted_page = page_bytes
+
+                redacted_pages.append(redacted_page)
+                page_text_offset += page_text_len + 2  # +2 for \n\n separator
+
+        if not redacted_pages:
+            return False
+
+        # Store results
+        if len(redacted_pages) == 1 and is_image:
+            self.image_store.store(
+                job_id=job.id,
+                file_type=ImageFileType.REDACTED,
+                image_bytes=redacted_pages[0],
+                original_filename=job.filename,
+                content_type="image/png",
+            )
+        else:
+            import tempfile
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
+                tmp_path = Path(tmp.name)
+
+            self._images_to_pdf(redacted_pages, tmp_path)
+            pdf_bytes = tmp_path.read_bytes()
+            tmp_path.unlink()
+
+            self.image_store.store(
+                job_id=job.id,
+                file_type=ImageFileType.REDACTED_PDF,
+                image_bytes=pdf_bytes,
+                original_filename=job.filename.rsplit('.', 1)[0] + '.pdf',
+                content_type="application/pdf",
+            )
+
+        # Log audit event
+        regions = []
+        for page_info in scanned_pages:
+            if page_info.ocr_result:
+                for span in detection_spans:
+                    blocks = page_info.ocr_result.get_blocks_for_span(span.start, span.end)
+                    for block in blocks:
+                        regions.append({
+                            "page": page_info.page_num,
+                            "bbox": list(block.bounding_rect),
+                            "entity_type": span.entity_type,
+                        })
+
+        self.cr._audit.log(AuditEventType.IMAGE_REDACTED, {
+            "job_id": job.id,
+            "filename": job.filename,
+            "scanned_pages": len(scanned_pages),
+            "phi_regions_count": len(regions),
+            "regions": regions[:50],
+        })
+
+        logger.info(
+            f"Redacted {len(detection_spans)} PHI regions "
+            f"across {len(scanned_pages)} page(s) in {job.filename}"
+        )
+
+        return True
+
     def _process_job(self, job: FileJob, content: bytes) -> None:
         """
         Internal job processing.
@@ -667,111 +887,23 @@ class FileProcessor:
             
             # 3. Face detection/redaction (for images only)
             is_image = job.content_type in IMAGE_MIME_TYPES
-            
+
             if is_image and self.enable_face_detection and self.face_protector:
-                self.job_manager.update_job(
-                    job.id,
-                    status=JobStatus.PROCESSING,
+                content = self._detect_and_redact_image_feature(
+                    content, job, self.face_protector,
+                    feature_name="faces",
+                    metadata_key="face_detection",
                     progress=0.15,
-                    status_message="Detecting faces...",
                 )
-                
-                try:
-                    import numpy as np
-                    from PIL import Image
-                    import io
-                    
-                    # Load image
-                    img = Image.open(io.BytesIO(content))
-                    
-                    # Convert to RGB mode - required for face detection
-                    # Handles CMYK, palette (P), grayscale (L), RGBA, etc.
-                    if img.mode != 'RGB':
-                        logger.debug(f"Converting image from {img.mode} to RGB for face detection")
-                        img = img.convert('RGB')
-                    
-                    img_array = np.array(img)
-                    
-                    # Detect and redact faces
-                    face_result, redacted_array = self.face_protector.process(img_array)
-                    
-                    if face_result.redaction_applied:
-                        # Save back to bytes
-                        redacted_img = Image.fromarray(redacted_array)
-                        output = io.BytesIO()
-                        
-                        # Determine format
-                        fmt = 'JPEG' if job.content_type == 'image/jpeg' else 'PNG'
-                        if fmt == 'JPEG':
-                            redacted_img.save(output, format=fmt, quality=95)
-                        else:
-                            redacted_img.save(output, format=fmt)
-                        
-                        content = output.getvalue()
-                        
-                        logger.info(
-                            f"Redacted {face_result.faces_detected} faces in {job.filename}"
-                        )
-                    
-                    # Store face detection result
-                    if hasattr(job, 'metadata'):
-                        job.metadata['face_detection'] = face_result.to_audit_dict()
-                        
-                except Exception as e:
-                    logger.error(f"Face detection failed: {e}")
-                    # Continue processing - face detection failure shouldn't block
-            
+
             # 3b. Signature detection/redaction (for images only)
             if is_image and self.enable_signature_detection and self.signature_protector:
-                self.job_manager.update_job(
-                    job.id,
-                    status=JobStatus.PROCESSING,
+                content = self._detect_and_redact_image_feature(
+                    content, job, self.signature_protector,
+                    feature_name="signatures",
+                    metadata_key="signature_detection",
                     progress=0.2,
-                    status_message="Detecting signatures...",
                 )
-                
-                try:
-                    import numpy as np
-                    from PIL import Image
-                    import io
-                    
-                    # Load image (may have been modified by face detection)
-                    img = Image.open(io.BytesIO(content))
-                    
-                    # Convert to RGB mode
-                    if img.mode != 'RGB':
-                        img = img.convert('RGB')
-                    
-                    img_array = np.array(img)
-                    
-                    # Detect and redact signatures
-                    sig_result, redacted_array = self.signature_protector.process(img_array)
-                    
-                    if sig_result.redaction_applied:
-                        # Save back to bytes
-                        redacted_img = Image.fromarray(redacted_array)
-                        output = io.BytesIO()
-                        
-                        # Determine format
-                        fmt = 'JPEG' if job.content_type == 'image/jpeg' else 'PNG'
-                        if fmt == 'JPEG':
-                            redacted_img.save(output, format=fmt, quality=95)
-                        else:
-                            redacted_img.save(output, format=fmt)
-                        
-                        content = output.getvalue()
-                        
-                        logger.info(
-                            f"Redacted {sig_result.signatures_detected} signatures in {job.filename}"
-                        )
-                    
-                    # Store signature detection result
-                    if hasattr(job, 'metadata'):
-                        job.metadata['signature_detection'] = sig_result.to_audit_dict()
-                        
-                except Exception as e:
-                    logger.error(f"Signature detection failed: {e}")
-                    # Continue processing - signature detection failure shouldn't block
             
             # 4. Extract text
             self.job_manager.update_job(
@@ -865,182 +997,28 @@ class FileProcessor:
             
             # 6. Visual redaction (face blur + PHI redaction for images/scanned PDFs)
             has_redacted_image = False
-            
-            # Debug logging for visual redaction
-            logger.info(
-                f"Visual redaction check: enable={self.enable_image_redaction}, "
-                f"image_store={self.image_store is not None}, "
-                f"spans={len(detection_spans)}, "
-                f"page_infos={len(extraction.page_infos) if extraction.page_infos else 0}, "
-                f"is_image={is_image}, has_scanned={extraction.has_scanned_pages if hasattr(extraction, 'has_scanned_pages') else 'N/A'}"
-            )
-            
-            # Check if visual redaction applies:
-            # - Images: always (already face-blurred, need PHI redaction)
-            # - PDFs: only if has scanned pages
+
+            # Check if visual redaction applies
             needs_visual_redaction = (
-                self.enable_image_redaction and 
-                self.image_store and 
+                self.enable_image_redaction and
+                self.image_store and
                 detection_spans and
                 extraction.page_infos and
                 (is_image or extraction.has_scanned_pages)
             )
-            
-            logger.info(f"needs_visual_redaction: {needs_visual_redaction}")
-            
+
             if needs_visual_redaction:
                 self.job_manager.update_job(
                     job.id,
                     progress=0.85,
                     status_message=f"Redacting PHI in {'image' if is_image else 'scanned pages'}...",
                 )
-                
                 try:
-                    from ..storage import ImageFileType
-                    from ..types import AuditEventType
-                    from PIL import Image
-                    import numpy as np
-                    
-                    redacted_pages = []
-                    page_text_offset = 0
-                    
-                    # Process each page with scanned content
-                    scanned_pages = [p for p in extraction.page_infos if p.is_scanned]
-                    
-                    for page_info in scanned_pages:
-                        page_idx = page_info.page_num
-                        
-                        # Get page image bytes
-                        if page_info.temp_image_path:
-                            # Read from temp file
-                            page_bytes = Path(page_info.temp_image_path).read_bytes()
-                        elif is_image and page_idx == 0:
-                            # Single image - use content (already face-blurred)
-                            page_bytes = content
-                        else:
-                            logger.warning(f"No image available for page {page_idx}")
-                            continue
-                        
-                        # Apply face detection if not already done (for PDF pages)
-                        if not is_image and self.enable_face_detection and self.face_protector:
-                            try:
-                                img = Image.open(io.BytesIO(page_bytes))
-                                if img.mode != 'RGB':
-                                    img = img.convert('RGB')
-                                img_array = np.array(img)
-                                
-                                face_result, redacted_array = self.face_protector.process(img_array)
-                                
-                                if face_result.redaction_applied:
-                                    redacted_img = Image.fromarray(redacted_array)
-                                    output_buffer = io.BytesIO()
-                                    redacted_img.save(output_buffer, format='PNG')
-                                    page_bytes = output_buffer.getvalue()
-                                    logger.debug(f"Page {page_idx}: blurred {face_result.faces_detected} faces")
-                            except Exception as e:
-                                logger.warning(f"Face detection failed for page {page_idx}: {e}")
-                        
-                        # Find PHI spans for this page
-                        if page_info.ocr_result:
-                            page_text_len = len(page_info.ocr_result.full_text)
-                            page_spans = [
-                                s for s in detection_spans
-                                if page_text_offset <= s.start < page_text_offset + page_text_len
-                            ]
-                            
-                            # Adjust span offsets to be page-relative
-                            adjusted_spans = []
-                            for s in page_spans:
-                                from ..types import Span
-                                adjusted_spans.append(Span(
-                                    start=s.start - page_text_offset,
-                                    end=s.end - page_text_offset,
-                                    text=s.text,
-                                    entity_type=s.entity_type,
-                                    confidence=s.confidence,
-                                    detector=s.detector,
-                                    tier=s.tier,
-                                ))
-                            
-                            # Redact PHI on this page
-                            if adjusted_spans:
-                                redacted_page = self._redact_image_phi(
-                                    page_bytes,
-                                    page_info.ocr_result,
-                                    adjusted_spans,
-                                )
-                            else:
-                                redacted_page = page_bytes
-                            
-                            redacted_pages.append(redacted_page)
-                            
-                            # Update offset for next page (add 2 for \n\n separator)
-                            page_text_offset += page_text_len + 2
-                    
-                    # Store results
-                    if redacted_pages:
-                        if len(redacted_pages) == 1 and is_image:
-                            # Single image - store as PNG
-                            self.image_store.store(
-                                job_id=job.id,
-                                file_type=ImageFileType.REDACTED,
-                                image_bytes=redacted_pages[0],
-                                original_filename=job.filename,
-                                content_type="image/png",
-                            )
-                        else:
-                            # Multiple pages or PDF - combine to PDF
-                            import tempfile
-                            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
-                                tmp_path = Path(tmp.name)
-                            
-                            self._images_to_pdf(redacted_pages, tmp_path)
-                            pdf_bytes = tmp_path.read_bytes()
-                            tmp_path.unlink()
-                            
-                            self.image_store.store(
-                                job_id=job.id,
-                                file_type=ImageFileType.REDACTED_PDF,
-                                image_bytes=pdf_bytes,
-                                original_filename=job.filename.rsplit('.', 1)[0] + '.pdf',
-                                content_type="application/pdf",
-                            )
-                        
-                        has_redacted_image = True
-                    
-                    # Log audit event
-                    if has_redacted_image:
-                        # Build region info for audit
-                        regions = []
-                        for page_info in scanned_pages:
-                            if page_info.ocr_result:
-                                for span in detection_spans:
-                                    blocks = page_info.ocr_result.get_blocks_for_span(
-                                        span.start, span.end
-                                    )
-                                    for block in blocks:
-                                        regions.append({
-                                            "page": page_info.page_num,
-                                            "bbox": list(block.bounding_rect),
-                                            "entity_type": span.entity_type,
-                                        })
-                        
-                        self.cr._audit.log(AuditEventType.IMAGE_REDACTED, {
-                            "job_id": job.id,
-                            "filename": job.filename,
-                            "scanned_pages": len(scanned_pages),
-                            "phi_regions_count": len(regions),
-                            "regions": regions[:50],  # Limit for audit log size
-                        })
-                        
-                        logger.info(
-                            f"Redacted {len(detection_spans)} PHI regions "
-                            f"across {len(scanned_pages)} page(s) in {job.filename}"
-                        )
-                        
+                    has_redacted_image = self._apply_visual_redaction(
+                        job, content, extraction, detection_spans, is_image
+                    )
                 except Exception as e:
                     logger.error(f"Visual redaction failed: {e}", exc_info=True)
-                    # Continue without visual redaction - text redaction still works
             
             # 7. Complete job
             # Store raw extracted_text - tokenization happens at chat time

@@ -17,8 +17,6 @@ Constraints:
 - New span confidence = anchor.confidence × 0.90
 """
 
-import heapq
-import json
 import logging
 import re
 from pathlib import Path
@@ -28,6 +26,7 @@ import numpy as np
 
 from ..types import Span, Tier
 from ..config import default_data_dir
+from ..constants import BERT_MAX_LENGTH
 
 
 logger = logging.getLogger(__name__)
@@ -156,7 +155,7 @@ def _get_tokenizer():
     if tokenizer_json_path.exists():
         from tokenizers import Tokenizer
         _TOKENIZER = Tokenizer.from_file(str(tokenizer_json_path))
-        _TOKENIZER.enable_truncation(max_length=512)
+        _TOKENIZER.enable_truncation(max_length=BERT_MAX_LENGTH)
         # NO PADDING - dynamic length for fast inference
         _TOKENIZER.no_padding()
         _USE_FAST_TOKENIZER = True
@@ -197,7 +196,7 @@ def _tokenize_for_coref(text: str) -> Tuple[np.ndarray, np.ndarray, List[Tuple[i
             return_tensors="np",
             padding=False,  # No padding - dynamic length
             truncation=True,
-            max_length=512,
+            max_length=BERT_MAX_LENGTH,
             return_offsets_mapping=True,
         )
         input_ids = inputs['input_ids']

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple, Union, TYPE_CHECKING
 import numpy as np
 
-from intervaltree import IntervalTree
+from ..constants import MODEL_LOAD_TIMEOUT
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -213,7 +213,7 @@ class OCREngine:
         finally:
             self._ready_event.set()
     
-    def await_ready(self, timeout: float = 60.0) -> bool:
+    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
         """
         Wait for models to be ready.
         

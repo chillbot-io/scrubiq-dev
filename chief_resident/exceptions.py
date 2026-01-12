@@ -65,19 +65,13 @@ __all__ = [
 ]
 
 
-# =============================================================================
-# BASE EXCEPTION
-# =============================================================================
-
+# --- BASE EXCEPTION ---
 class ChiefResidentError(Exception):
     """Base exception for all Chief Resident errors."""
     pass
 
 
-# =============================================================================
-# CONFIGURATION ERRORS
-# =============================================================================
-
+# --- CONFIGURATION ERRORS ---
 class ConfigurationError(ChiefResidentError):
     """Configuration or initialization error."""
     pass
@@ -94,10 +88,7 @@ class ModelNotFoundError(ConfigurationError):
         super().__init__(msg)
 
 
-# =============================================================================
-# DETECTION ERRORS
-# =============================================================================
-
+# --- DETECTION ERRORS ---
 class DetectionError(ChiefResidentError):
     """Error during PHI/PII detection."""
     pass
@@ -115,10 +106,7 @@ class DetectorLoadError(DetectionError):
     pass
 
 
-# =============================================================================
-# STORAGE ERRORS
-# =============================================================================
-
+# --- STORAGE ERRORS ---
 class StorageError(ChiefResidentError):
     """Error with data storage."""
     pass
@@ -139,10 +127,7 @@ class TokenStoreError(StorageError):
     pass
 
 
-# =============================================================================
-# PROCESSING ERRORS
-# =============================================================================
-
+# --- PROCESSING ERRORS ---
 class ProcessingError(ChiefResidentError):
     """Error during file/text processing."""
     pass
@@ -160,10 +145,7 @@ class OCRError(ProcessingError):
     pass
 
 
-# =============================================================================
-# AUTHENTICATION ERRORS
-# =============================================================================
-
+# --- AUTHENTICATION ERRORS ---
 class AuthenticationError(ChiefResidentError):
     """Authentication or authorization error."""
     pass
@@ -184,10 +166,7 @@ class SessionExpiredError(AuthenticationError):
         super().__init__(msg)
 
 
-# =============================================================================
-# GATEWAY ERRORS
-# =============================================================================
-
+# --- GATEWAY ERRORS ---
 class GatewayError(ChiefResidentError):
     """Error communicating with external gateway."""
     pass

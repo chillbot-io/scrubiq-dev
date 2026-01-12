@@ -11,24 +11,7 @@ except ImportError:
     _INTERVALTREE_AVAILABLE = False
 
 from ..types import Span
-from ..constants import MIN_NAME_LENGTH
-
-
-# NAME span boundary validation - common words that should never end a name
-_NON_NAME_WORDS = frozenset({
-    'appears', 'is', 'was', 'were', 'has', 'have', 'had', 'does', 'did',
-    'said', 'says', 'went', 'came', 'will', 'would', 'could', 'should',
-    'being', 'been', 'are', 'am', 'the', 'a', 'an', 'this', 'that',
-    'these', 'those', 'to', 'of', 'in', 'on', 'at', 'for', 'with',
-    'by', 'from', 'about', 'he', 'she', 'it', 'they', 'we', 'you',
-    'his', 'her', 'their', 'its', 'and', 'or', 'but', 'if', 'then', 'because',
-})
-
-# Name connectors (van, von, de, etc.) that ARE valid in names
-_NAME_CONNECTORS = frozenset({
-    'van', 'von', 'de', 'del', 'della', 'la', 'le', 'du', 'dos', 'das',
-    'ben', 'ibn', 'bin', 'al', 'el', 'y', 'di', 'da', 'der', 'den', 'ter',
-})
+from ..constants import MIN_NAME_LENGTH, NON_NAME_WORDS, NAME_CONNECTORS
 
 
 # TYPE COMPATIBILITY
@@ -532,7 +515,7 @@ def trim_name_at_non_name_words(spans: List[Span], text: str) -> List[Span]:
     due to ML model boundary detection issues.
 
     A trailing word is trimmed if:
-    1. It's in _NON_NAME_WORDS (case-insensitive), OR
+    1. It's in NON_NAME_WORDS (case-insensitive), OR
     2. It's lowercase, not a name connector, and > 5 chars
 
     Args:
@@ -563,11 +546,11 @@ def trim_name_at_non_name_words(spans: List[Span], text: str) -> List[Span]:
 
             should_trim = False
             # Rule 1: Explicit non-name words
-            if last_lower in _NON_NAME_WORDS:
+            if last_lower in NON_NAME_WORDS:
                 should_trim = True
             # Rule 2: Lowercase, not a connector, and > 5 chars
             elif (last_word.islower() and
-                  last_lower not in _NAME_CONNECTORS and
+                  last_lower not in NAME_CONNECTORS and
                   len(last_word) > 5):
                 should_trim = True
 

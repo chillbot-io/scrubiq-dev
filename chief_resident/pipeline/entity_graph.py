@@ -69,10 +69,7 @@ class EntityGraph:
     # Turn counter for recency tracking
     current_turn: int = 0
     
-    # =========================================================================
-    # REGISTRATION - PHI goes to store, graph gets token
-    # =========================================================================
-    
+    # --- REGISTRATION - PHI goes to store, graph gets token ---
     def register(
         self, 
         text: str, 
@@ -116,10 +113,7 @@ class EntityGraph:
         safe_keys = {"gender", "is_org", "detector", "confidence", "is_plural"}
         return {k: v for k, v in metadata.items() if k in safe_keys}
     
-    # =========================================================================
-    # FOCUS / SLOTS - for pronoun resolution
-    # =========================================================================
-    
+    # --- FOCUS / SLOTS - for pronoun resolution ---
     def _update_focus(self, token: str, entity_type: str) -> None:
         """Update conversation focus slots based on entity type."""
         slot = self._type_to_slot(entity_type)
@@ -226,10 +220,7 @@ class EntityGraph:
         if token in self.tokens:
             self.focus[slot] = token
     
-    # =========================================================================
-    # EDGES - relationships between entities
-    # =========================================================================
-    
+    # --- EDGES - relationships between entities ---
     def link(self, source: str, target: str, relation: str) -> None:
         """
         Create directed relationship between entities.
@@ -294,18 +285,12 @@ class EntityGraph:
                     results.append(source)
         return results
     
-    # =========================================================================
-    # TURN MANAGEMENT
-    # =========================================================================
-    
+    # --- TURN MANAGEMENT ---
     def advance_turn(self) -> None:
         """Advance to next conversation turn."""
         self.current_turn += 1
     
-    # =========================================================================
-    # QUERIES
-    # =========================================================================
-    
+    # --- QUERIES ---
     def get_metadata(self, token: str) -> Optional[dict]:
         """Get metadata for token."""
         return self.token_metadata.get(token)
@@ -330,10 +315,7 @@ class EntityGraph:
             if meta.get("type") in person_types
         ]
     
-    # =========================================================================
-    # SERIALIZATION - zero PHI, safe to store
-    # =========================================================================
-    
+    # --- SERIALIZATION - zero PHI, safe to store ---
     def to_dict(self) -> dict:
         """
         Serialize graph state. Contains NO PHI.
@@ -377,10 +359,7 @@ class EntityGraph:
         graph.current_turn = data.get("current_turn", 0)
         return graph
     
-    # =========================================================================
-    # UTILITIES
-    # =========================================================================
-    
+    # --- UTILITIES ---
     def __len__(self) -> int:
         """Number of entities tracked."""
         return len(self.tokens)

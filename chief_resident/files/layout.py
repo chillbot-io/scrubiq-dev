@@ -46,10 +46,7 @@ warnings.warn(
 )
 
 
-# =============================================================================
-# DOCUMENT TYPE DETECTION
-# =============================================================================
-
+# --- DOCUMENT TYPE DETECTION ---
 def detect_document_type(ocr_result: OCRResult) -> str:
     """
     Classify document type based on OCR content.
@@ -93,10 +90,7 @@ def detect_document_type(ocr_result: OCRResult) -> str:
     return 'unknown'
 
 
-# =============================================================================
-# FIELD CODE CLEANUP
-# =============================================================================
-
+# --- FIELD CODE CLEANUP ---
 # PA Driver's License field codes
 PA_FIELD_CODES = {
     '1': 'FAMILY_NAME',
@@ -154,10 +148,7 @@ def clean_ocr_artifacts(text: str, doc_type: str = 'unknown') -> str:
     return text.strip()
 
 
-# =============================================================================
-# LAYOUT GROUPING
-# =============================================================================
-
+# --- LAYOUT GROUPING ---
 @dataclass
 class LayoutField:
     """A label:value pair extracted from layout analysis."""
@@ -280,10 +271,7 @@ def extract_fields_by_layout(ocr_result: OCRResult) -> List[LayoutField]:
     return fields
 
 
-# =============================================================================
-# MAIN PROCESSING
-# =============================================================================
-
+# --- MAIN PROCESSING ---
 def process_structured_document(ocr_result: OCRResult) -> OCRResult:
     """
     Apply layout-aware processing to OCR result.
@@ -397,10 +385,7 @@ def _apply_basic_cleanup(ocr_result: OCRResult, doc_type: str) -> OCRResult:
     )
 
 
-# =============================================================================
-# FIELD-BASED PHI TAGGING (for structured docs)
-# =============================================================================
-
+# --- FIELD-BASED PHI TAGGING (for structured docs) ---
 # Fields that are always PHI on driver's licenses
 DL_PHI_FIELDS = {
     'DLN', 'DOB', 'NAME', 'GIVEN_NAME', 'FAMILY_NAME', 'ADDRESS', 

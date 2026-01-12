@@ -21,10 +21,7 @@ import re
 from typing import Any
 
 
-# =============================================================================
-# PRODUCTION MODE DETECTION
-# =============================================================================
-
+# --- PRODUCTION MODE DETECTION ---
 def _is_production_mode() -> bool:
     """Check if running in production mode."""
     # Check CHIEF_RESIDENT_ENV
@@ -48,10 +45,7 @@ def _is_production_mode() -> bool:
 _PRODUCTION_MODE = _is_production_mode()
 
 
-# =============================================================================
-# PHI PATTERNS FOR LOG SANITIZATION
-# =============================================================================
-
+# --- PHI PATTERNS FOR LOG SANITIZATION ---
 # Patterns that indicate potential PHI - used for log sanitization
 _PHI_PATTERNS = [
     # SSN patterns
@@ -218,10 +212,7 @@ def get_phi_safe_logger(name: str) -> PHISafeLogger:
     return PHISafeLogger(name)
 
 
-# =============================================================================
-# DEBUG_PHI CHECK - SECURITY FIX
-# =============================================================================
-
+# --- DEBUG_PHI CHECK - SECURITY FIX ---
 # Track if we've already warned about DEBUG_PHI being blocked
 _DEBUG_PHI_WARNED = False
 

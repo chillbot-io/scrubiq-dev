@@ -23,6 +23,8 @@ from typing import List, Optional, Tuple
 import cv2
 import numpy as np
 
+from ..constants import OCR_READY_TIMEOUT
+
 logger = logging.getLogger(__name__)
 
 # Default model path - .chief_resident/models/ at project root
@@ -284,10 +286,7 @@ def redact_faces(
     return result
 
 
-# =============================================================================
-# REDACTION METHOD ENUM
-# =============================================================================
-
+# --- REDACTION METHOD ENUM ---
 from enum import Enum
 
 class RedactionMethod(Enum):
@@ -297,10 +296,7 @@ class RedactionMethod(Enum):
     PIXELATE = "pixelate" # Pixelated/mosaic effect
 
 
-# =============================================================================
-# FACE REDACTION RESULT
-# =============================================================================
-
+# --- FACE REDACTION RESULT ---
 @dataclass
 class FaceRedactionResult:
     """Result of face redaction operation."""
@@ -327,10 +323,7 @@ class FaceRedactionResult:
         }
 
 
-# =============================================================================
-# FACE REDACTOR
-# =============================================================================
-
+# --- FACE REDACTOR ---
 class FaceRedactor:
     """
     Redacts faces in images using various methods.
@@ -398,10 +391,7 @@ class FaceRedactor:
         return result, redacted
 
 
-# =============================================================================
-# FACE PROTECTOR (High-level API for processor.py)
-# =============================================================================
-
+# --- FACE PROTECTOR (High-level API for processor.py) ---
 import threading
 
 class FaceProtector:
@@ -488,7 +478,7 @@ class FaceProtector:
         finally:
             self._ready_event.set()
     
-    def await_ready(self, timeout: float = 30.0) -> bool:
+    def await_ready(self, timeout: float = OCR_READY_TIMEOUT) -> bool:
         """
         Wait for models to be ready.
         

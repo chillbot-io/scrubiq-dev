@@ -10,6 +10,8 @@ import logging
 from dataclasses import dataclass
 from typing import Optional, List, Dict
 
+from .constants import LLM_MAX_OUTPUT_TOKENS
+
 logger = logging.getLogger(__name__)
 
 
@@ -183,6 +185,7 @@ class AnthropicClient:
         model: str = "claude-3.5-sonnet",
         system: Optional[str] = None,
     ) -> LLMResponse:
+        """Send chat messages to Anthropic API and return response."""
         start = time.time()
         
         # Ensure client is initialized (will be instant if already done)
@@ -215,7 +218,7 @@ class AnthropicClient:
             # Build request kwargs
             request_kwargs = {
                 "model": api_model,
-                "max_tokens": 4096,
+                "max_tokens": LLM_MAX_OUTPUT_TOKENS,
                 "messages": chat_messages,
             }
             if system_content:
@@ -288,7 +291,7 @@ class AnthropicClient:
             # Build request kwargs
             request_kwargs = {
                 "model": api_model,
-                "max_tokens": 4096,
+                "max_tokens": LLM_MAX_OUTPUT_TOKENS,
                 "messages": chat_messages,
             }
             if system_content:
@@ -380,9 +383,11 @@ class OpenAIClient:
             return False
     
     def is_available(self) -> bool:
+        """Check if API key is configured."""
         return bool(self.api_key)
-    
+
     def is_ready(self) -> bool:
+        """Check if client is initialized and ready."""
         return self._client is not None
     
     def list_models(self) -> List[str]:
@@ -401,8 +406,9 @@ class OpenAIClient:
         model: str = "gpt-4o",
         system: Optional[str] = None,
     ) -> LLMResponse:
+        """Send chat messages to OpenAI API and return response."""
         start = time.time()
-        
+
         if not self._ensure_client():
             return LLMResponse(
                 success=False,
@@ -430,7 +436,7 @@ class OpenAIClient:
             response = self._client.chat.completions.create(
                 model=api_model,
                 messages=chat_messages,
-                max_tokens=4096,
+                max_tokens=LLM_MAX_OUTPUT_TOKENS,
             )
             
             latency = (time.time() - start) * 1000
@@ -497,7 +503,7 @@ class OpenAIClient:
             stream = self._client.chat.completions.create(
                 model=api_model,
                 messages=chat_messages,
-                max_tokens=4096,
+                max_tokens=LLM_MAX_OUTPUT_TOKENS,
                 stream=True,
             )
             

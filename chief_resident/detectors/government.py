@@ -33,10 +33,7 @@ def _add(pattern: str, entity_type: str, confidence: float, group: int = 0, flag
     GOVERNMENT_PATTERNS.append((re.compile(pattern, flags), entity_type, confidence, group))
 
 
-# =============================================================================
-# CLASSIFICATION LEVELS
-# =============================================================================
-
+# --- CLASSIFICATION LEVELS ---
 # Basic classification levels
 _add(r'\b(TOP\s*SECRET)\b', 'CLASSIFICATION_LEVEL', 0.98, 1, re.I)
 _add(r'\b(SECRET)\b(?!\s*(?:santa|garden|service|recipe|ingredient|weapon|sauce))', 
@@ -50,10 +47,7 @@ _add(r'\b(CUI)\b(?=.*(?:controlled|unclassified|information|category))',
 _add(r'\b(CONTROLLED\s+UNCLASSIFIED\s+INFORMATION)\b', 'CLASSIFICATION_LEVEL', 0.98, 1, re.I)
 
 
-# =============================================================================
-# FULL CLASSIFICATION MARKINGS (with caveats)
-# =============================================================================
-
+# --- FULL CLASSIFICATION MARKINGS (with caveats) ---
 # Classification with SCI: "TOP SECRET//SCI"
 _add(r'\b((?:TOP\s*SECRET|SECRET)//SCI)\b', 'CLASSIFICATION_MARKING', 0.99, 1, re.I)
 
@@ -72,10 +66,7 @@ _add(r'\(([TCS]S?(?://[A-Z/]+)?)\)', 'CLASSIFICATION_MARKING', 0.92, 1)
 _add(r'\((TS//SCI(?:/[A-Z]+)*)\)', 'CLASSIFICATION_MARKING', 0.98, 1)
 
 
-# =============================================================================
-# SCI (Sensitive Compartmented Information) MARKERS
-# =============================================================================
-
+# --- SCI (Sensitive Compartmented Information) MARKERS ---
 # Common SCI compartments
 _add(r'\b(//SI)\b', 'SCI_MARKING', 0.98, 1)  # Special Intelligence
 _add(r'\b(//TK)\b', 'SCI_MARKING', 0.98, 1)  # TALENT KEYHOLE
@@ -94,10 +85,7 @@ _add(r'\b(SPECIAL\s+ACCESS\s+(?:PROGRAM|REQUIRED))\b', 'SCI_MARKING', 0.98, 1, r
 _add(r'\b(WAIVED\s+SAP)\b', 'SCI_MARKING', 0.98, 1, re.I)
 
 
-# =============================================================================
-# DISSEMINATION CONTROLS
-# =============================================================================
-
+# --- DISSEMINATION CONTROLS ---
 # NOFORN: Not Releasable to Foreign Nationals
 _add(r'\b(NOFORN|NF)\b(?=.*(?://|secret|classified|rel|dissem))', 
      'DISSEMINATION_CONTROL', 0.95, 1, re.I)
@@ -121,10 +109,7 @@ _add(r'\b(LAW\s+ENFORCEMENT\s+SENSITIVE)\b', 'DISSEMINATION_CONTROL', 0.98, 1, r
 _add(r'\b(LES)\b(?=.*(?:law|enforcement|sensitive|//|dissem))', 'DISSEMINATION_CONTROL', 0.85, 1)
 
 
-# =============================================================================
-# GOVERNMENT ENTITY CODES
-# =============================================================================
-
+# --- GOVERNMENT ENTITY CODES ---
 # CAGE Code: 5 alphanumeric (Commercial and Government Entity)
 _add(r'(?:CAGE|cage)[:\s#]+([A-Z0-9]{5})\b', 'CAGE_CODE', 0.98, 1, re.I)
 _add(r'\b(?:cage\s+code)[:\s]+([A-Z0-9]{5})\b', 'CAGE_CODE', 0.98, 1, re.I)
@@ -140,10 +125,7 @@ _add(r'(?:UEI|Unique\s+Entity\s+(?:ID|Identifier))[:\s#]+([A-Z0-9]{12})\b', 'UEI
 _add(r'(?:SAM|SAM\.gov)[:\s]+(?:registration|ID|#)[:\s]*([A-Z0-9]{12})\b', 'UEI', 0.95, 1, re.I)
 
 
-# =============================================================================
-# DOD CONTRACT NUMBERS
-# =============================================================================
-
+# --- DOD CONTRACT NUMBERS ---
 # DoD Contract Number Formats:
 # FA####-##-C-#### (Air Force)
 # W####-##-C-#### (Army)  
@@ -167,10 +149,7 @@ _add(r'\b([A-Z]{1,6}\d{4,5}-\d{2}-[CDGM]-\d{4})\b', 'DOD_CONTRACT', 0.90, 1)
 _add(r'(?:Contract|Contract\s+(?:No|Number|#))[:\s]+([A-Z0-9\-]{10,25})\b', 'DOD_CONTRACT', 0.85, 1, re.I)
 
 
-# =============================================================================
-# GSA CONTRACT NUMBERS
-# =============================================================================
-
+# --- GSA CONTRACT NUMBERS ---
 # GSA Schedule contract: GS-###-####
 _add(r'\b(GS-\d{2}[A-Z]-\d{4}[A-Z]?)\b', 'GSA_CONTRACT', 0.98, 1)
 _add(r'\b(GS-\d{3}-\d{4}[A-Z]?)\b', 'GSA_CONTRACT', 0.98, 1)
@@ -183,10 +162,7 @@ _add(r'(?:GSA\s+(?:Schedule|Contract)|Schedule\s+Contract)[:\s#]+([A-Z0-9\-]{8,2
      'GSA_CONTRACT', 0.92, 1, re.I)
 
 
-# =============================================================================
-# SECURITY CLEARANCE
-# =============================================================================
-
+# --- SECURITY CLEARANCE ---
 # Clearance level references
 _add(r'\b(TS/SCI)\b', 'CLEARANCE_LEVEL', 0.98, 1)
 _add(r'\b(TOP\s*SECRET\s+(?:SCI\s+)?CLEARANCE)\b', 'CLEARANCE_LEVEL', 0.98, 1, re.I)
@@ -202,10 +178,7 @@ _add(r'\b((?:FULL\s+SCOPE|CI|COUNTER[- ]?INTELLIGENCE|LIFESTYLE)\s+POLY(?:GRAPH)
      'CLEARANCE_LEVEL', 0.95, 1, re.I)
 
 
-# =============================================================================
-# EXPORT CONTROL (ITAR/EAR)
-# =============================================================================
-
+# --- EXPORT CONTROL (ITAR/EAR) ---
 # ITAR markings
 _add(r'\b(ITAR\s+(?:CONTROLLED|RESTRICTED|DATA|INFORMATION))\b', 'ITAR_MARKING', 0.98, 1, re.I)
 _add(r'\b((?:THIS\s+)?(?:DOCUMENT|DATA|INFORMATION)\s+(?:IS\s+)?(?:SUBJECT\s+TO\s+)?ITAR)\b', 
@@ -220,10 +193,7 @@ _add(r'\b(15\s*CFR\s*7[3-9][0-9])\b', 'EAR_MARKING', 0.95, 1, re.I)  # EAR regul
 _add(r'\b(EXPORT\s+(?:CONTROLLED|RESTRICTED))\b', 'EAR_MARKING', 0.88, 1, re.I)
 
 
-# =============================================================================
-# SENSITIVE BUT UNCLASSIFIED CATEGORIES
-# =============================================================================
-
+# --- SENSITIVE BUT UNCLASSIFIED CATEGORIES ---
 # SBU categories
 _add(r'\b(SENSITIVE\s+BUT\s+UNCLASSIFIED)\b', 'CLASSIFICATION_LEVEL', 0.98, 1, re.I)
 _add(r'\b(LIMITED\s+OFFICIAL\s+USE)\b', 'CLASSIFICATION_LEVEL', 0.98, 1, re.I)
@@ -232,10 +202,7 @@ _add(r'\b(DEA\s+SENSITIVE)\b', 'CLASSIFICATION_LEVEL', 0.98, 1, re.I)
 _add(r'\b(DOD\s+UNCLASSIFIED\s+CONTROLLED)\b', 'CLASSIFICATION_LEVEL', 0.98, 1, re.I)
 
 
-# =============================================================================
-# DETECTOR CLASS
-# =============================================================================
-
+# --- DETECTOR CLASS ---
 class GovernmentDetector(BaseDetector):
     """
     Detects government classification markings and identifiers.

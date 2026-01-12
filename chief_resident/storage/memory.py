@@ -19,10 +19,7 @@ from .database import Database
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# PHI VALIDATION - Prevent raw PHI from being stored in memories
-# =============================================================================
-
+# --- PHI VALIDATION - Prevent raw PHI from being stored in memories ---
 # Patterns for obvious PHI that should NEVER appear in stored memories
 _PHI_PATTERNS: List[Tuple[re.Pattern, str]] = [
     # SSN - various formats
@@ -175,10 +172,7 @@ class MemoryStore:
             self._db.conn.commit()
             logger.info("FTS5 index created and populated")
     
-    # =========================================================================
-    # MEMORY CRUD
-    # =========================================================================
-    
+    # --- MEMORY CRUD ---
     def add_memory(
         self,
         conversation_id: str,
@@ -339,10 +333,7 @@ class MemoryStore:
         self._db.conn.commit()
         return cursor.rowcount
     
-    # =========================================================================
-    # FULL-TEXT SEARCH
-    # =========================================================================
-    
+    # --- FULL-TEXT SEARCH ---
     def search_messages(
         self,
         query: str,
@@ -423,10 +414,7 @@ class MemoryStore:
         # Use OR between words for broader matching
         return ' OR '.join(f'"{word}"' for word in words if word)
     
-    # =========================================================================
-    # RECENT CONTEXT
-    # =========================================================================
-    
+    # --- RECENT CONTEXT ---
     def get_recent_context(
         self,
         exclude_conversation_id: Optional[str] = None,
@@ -463,10 +451,7 @@ class MemoryStore:
             for row in rows
         ]
     
-    # =========================================================================
-    # STATISTICS
-    # =========================================================================
-    
+    # --- STATISTICS ---
     def count_memories(self) -> int:
         """Count total memories."""
         row = self._db.fetchone("SELECT COUNT(*) as n FROM memories")

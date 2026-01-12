@@ -108,40 +108,42 @@ class Config:
 
     @property
     def db_path(self) -> Path:
+        """Path to SQLite database file."""
         return self.data_dir / "data.db"
 
     @property
     def models_dir(self) -> Path:
-        # Priority: explicit override > env var > default (data_dir/models)
+        """Directory containing ML models (BERT, YOLO, etc.)."""
         if self._models_dir_override is not None:
             return self._models_dir_override
-        
-        # Check env var (useful for tests to share models while isolating data)
         env_models = os.environ.get("CHIEF_RESIDENT_MODELS_DIR")
         if env_models:
             return Path(env_models).expanduser()
-        
         return self.data_dir / "models"
 
     @property
     def phi_bert_path(self) -> Path:
+        """Path to PHI-BERT model directory."""
         return self.models_dir / "phi_bert"
 
     @property
     def pii_bert_path(self) -> Path:
+        """Path to PII-BERT model directory."""
         return self.models_dir / "pii_bert"
 
     @property
     def rapidocr_dir(self) -> Path:
+        """Path to RapidOCR model directory."""
         return self.models_dir / "rapidocr"
 
     @property
     def face_detection_dir(self) -> Path:
-        """Directory for face detection models."""
+        """Path to face detection model directory."""
         return self.models_dir / "face_detection"
 
     @property
     def dictionaries_dir(self) -> Path:
+        """Path to dictionary files (drugs, facilities, etc.)."""
         return self.data_dir / "dictionaries"
 
     # Detection

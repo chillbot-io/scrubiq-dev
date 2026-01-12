@@ -29,6 +29,8 @@ import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from ..constants import MODEL_LOAD_TIMEOUT
 from typing import List, Optional, Tuple
 
 import cv2
@@ -206,28 +208,26 @@ class SignatureDetector:
 
         Uses adaptive thresholding which handles varying lighting.
         """
-        # Convert to grayscale if needed
-        if len(image.shape) == 3:
-            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        else:
-            gray = image.copy()
-
-        # Adaptive threshold: ink becomes white (255), background black (0)
-        binary = cv2.adaptiveThreshold(
-            gray, 255,
-            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-            cv2.THRESH_BINARY_INV,
-            blockSize=self.ADAPTIVE_BLOCK_SIZE,
-            C=self.ADAPTIVE_C
-        )
-
-        # Clean up noise
-        kernel = np.ones((2, 2), np.uint8)
-        binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
-
-        return binary
-
-    def _find_contours(self, binary: np.ndarray) -> List[Tuple[np.ndarray, dict]]:
+        with self._lock:
+            if self._initialized or self._loading:
+                return
+            self._loading = True
+        
+        thread = threading.Thread(target=self._background_load, daemon=True)
+        thread.start()
+    
+    def _background_load(self) -> None:
+        """Background thread for model loading."""
+        try:
+            self._load_model()
+            self.warm_up()
+        except Exception as e:
+            self._load_error = e
+            logger.error(f"Background signature detection loading failed: {e}")
+        finally:
+            self._ready_event.set()
+    
+    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
         """
         Find connected ink regions and compute their properties.
 
@@ -514,8 +514,8 @@ class SignatureProtector:
 
     def start_loading(self) -> None:
         self.detector.start_loading()
-
-    def await_ready(self, timeout: float = 60.0) -> bool:
+    
+    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
         return self.detector.await_ready(timeout)
 
     def process(
