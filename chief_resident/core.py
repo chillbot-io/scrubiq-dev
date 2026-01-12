@@ -200,10 +200,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         if pin:
             self.unlock(pin)
 
-    # =========================================================================
-    # PROPERTIES
-    # =========================================================================
-    
+    # --- PROPERTIES ---
     @property
     def session_id(self) -> str:
         return self._session_id
@@ -303,10 +300,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         if not self.is_unlocked:
             raise RuntimeError("Session not unlocked - call unlock() first")
 
-    # =========================================================================
-    # AUTHENTICATION
-    # =========================================================================
-
+    # --- AUTHENTICATION ---
     def unlock(self, pin: str) -> bool:
         """Unlock session with PIN."""
         start_time = time.monotonic()
@@ -440,10 +434,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         """Set display mode for restored text."""
         self._privacy_mode = mode
 
-    # =========================================================================
-    # BACKGROUND LOADERS
-    # =========================================================================
-
+    # --- BACKGROUND LOADERS ---
     def _load_llm_background(self):
         try:
             if self._llm_client and self._llm_client.is_available():
@@ -520,10 +511,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             logger.warning(f"FileProcessor init failed: {e}")
             self._file_processor = None
 
-    # =========================================================================
-    # ENTITY GRAPH MANAGEMENT
-    # =========================================================================
-
+    # --- ENTITY GRAPH MANAGEMENT ---
     def _ensure_entity_graph(self):
         """Ensure entity graph is initialized for current conversation."""
         if self._entity_graph is None and self._store is not None:
@@ -598,10 +586,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             return None
         return self._entity_graph.to_dict()
 
-    # =========================================================================
-    # CORE PIPELINE: REDACT
-    # =========================================================================
-
+    # --- CORE PIPELINE: REDACT ---
     def redact(self, text: str) -> RedactionResult:
         """Detect and redact PHI/PII from text."""
         self._require_unlock()
@@ -702,10 +687,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         merged = expand_repeated_values(normalized, merged, min_confidence=self.config.min_confidence)
         return [s for s in merged if s.confidence > 0]
 
-    # =========================================================================
-    # CORE PIPELINE: RESTORE
-    # =========================================================================
-
+    # --- CORE PIPELINE: RESTORE ---
     def restore(self, text: str, mode: Optional[PrivacyMode] = None) -> RestorationResult:
         """Restore tokens to original or Safe Harbor values."""
         self._require_unlock()
@@ -737,10 +719,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             tokens_found=found, tokens_unknown=unknown,
         )
 
-    # =========================================================================
-    # LIFECYCLE
-    # =========================================================================
-
+    # --- LIFECYCLE ---
     def close(self):
         """Clean shutdown with key destruction."""
         if self._file_processor:

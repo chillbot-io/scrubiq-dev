@@ -252,10 +252,7 @@ def validate_aba_routing(aba: str) -> Tuple[bool, float]:
     return True, 0.99
 
 
-# =============================================================================
-# SHIPPING / TRACKING NUMBER VALIDATORS
-# =============================================================================
-
+# --- SHIPPING / TRACKING NUMBER VALIDATORS ---
 def validate_ups_tracking(tracking: str) -> Tuple[bool, float]:
     """
     Validate UPS tracking number using check digit.

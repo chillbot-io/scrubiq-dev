@@ -67,17 +67,13 @@ def sanitize_filename(filename: str) -> str:
     return filename or "unknown"
 
 
-# =============================================================================
-# MAGIC BYTE SIGNATURES
-# =============================================================================
+# --- MAGIC BYTE SIGNATURES ---
 # File format magic bytes for content validation.
 # Each entry: (byte_sequence, offset) - offset is typically 0 for header magic
 #
 # Sources:
 # - https://en.wikipedia.org/wiki/List_of_file_signatures
 # - https://www.garykessler.net/library/file_sigs.html
-# =============================================================================
-
 MAGIC_SIGNATURES = {
     # PDF: "%PDF" at start
     "application/pdf": [
@@ -324,10 +320,7 @@ def _validate_text_file(file_path: Path, sample_size: int = 8192) -> bool:
         raise FileValidationError(f"Cannot read file for text validation: {e}")
 
 
-# =============================================================================
-# ALLOWED FILE TYPES
-# =============================================================================
-
+# --- ALLOWED FILE TYPES ---
 # Allowed file types with constraints
 # Format: MIME type -> {extensions, max size in MB, optional page/row limits}
 ALLOWED_TYPES = {

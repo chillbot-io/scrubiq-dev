@@ -63,10 +63,7 @@ from .constants import MODEL_LOAD_TIMEOUT
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# ENVIRONMENT HELPERS
-# =============================================================================
-
+# --- ENVIRONMENT HELPERS ---
 def _env_bool(key: str, default: bool = False) -> bool:
     """Get boolean from environment variable."""
     val = os.environ.get(key, "").lower()
@@ -107,10 +104,7 @@ def _env_list(key: str, default: Optional[List[str]] = None) -> Optional[List[st
     return default
 
 
-# =============================================================================
-# CONFIGURATION
-# =============================================================================
-
+# --- CONFIGURATION ---
 @dataclass
 class RedactorConfig:
     """
@@ -161,10 +155,7 @@ class RedactorConfig:
         )
 
 
-# =============================================================================
-# ENTITY - Friendly wrapper for detected PHI
-# =============================================================================
-
+# --- ENTITY - Friendly wrapper for detected PHI ---
 @dataclass
 class Entity:
     """
@@ -221,10 +212,7 @@ class Entity:
         return f"Entity({self.type}: {self.text!r} @ {self.confidence:.0%})"
 
 
-# =============================================================================
-# REVIEW ITEM - Items needing human review
-# =============================================================================
-
+# --- REVIEW ITEM - Items needing human review ---
 @dataclass
 class ReviewItem:
     """
@@ -259,10 +247,7 @@ class ReviewItem:
         }
 
 
-# =============================================================================
-# RESULT - Smart result object that behaves like a string
-# =============================================================================
-
+# --- RESULT - Smart result object that behaves like a string ---
 class RedactionResult:
     """
     Result of redacting text. Behaves like a string but has superpowers.
@@ -455,10 +440,7 @@ class RedactionResult:
         return json.dumps(self.to_dict())
 
 
-# =============================================================================
-# SCAN RESULT - Detection without tokenization
-# =============================================================================
-
+# --- SCAN RESULT - Detection without tokenization ---
 class ScanResult:
     """
     Result of scanning text for PHI (detection only, no tokenization).
@@ -542,10 +524,7 @@ class ScanResult:
         return self.has_phi
 
 
-# =============================================================================
-# CHAT RESULT - LLM interaction result
-# =============================================================================
-
+# --- CHAT RESULT - LLM interaction result ---
 @dataclass
 class ChatResult:
     """
@@ -601,10 +580,7 @@ class ChatResult:
         return f"ChatResult(model={self.model!r}, tokens={self.tokens_used})"
 
 
-# =============================================================================
-# FILE RESULT - File processing result
-# =============================================================================
-
+# --- FILE RESULT - File processing result ---
 @dataclass
 class FileResult:
     """
@@ -654,10 +630,7 @@ class FileResult:
         return json.dumps(self.to_dict())
 
 
-# =============================================================================
-# SUB-INTERFACES - Conversations, Review, Memory, Audit
-# =============================================================================
-
+# --- SUB-INTERFACES - Conversations, Review, Memory, Audit ---
 class ConversationsInterface:
     """Interface for conversation management."""
     
@@ -871,10 +844,7 @@ class AuditInterface:
         return json.dumps(filtered)
 
 
-# =============================================================================
-# REDACTOR - Main SDK class
-# =============================================================================
-
+# --- REDACTOR - Main SDK class ---
 class Redactor:
     """
     Privacy infrastructure that just works.
@@ -1727,10 +1697,7 @@ class Redactor:
         self.close()
 
 
-# =============================================================================
-# MODULE-LEVEL CONVENIENCE FUNCTIONS
-# =============================================================================
-
+# --- MODULE-LEVEL CONVENIENCE FUNCTIONS ---
 _default_redactor: Optional[Redactor] = None
 
 
@@ -1881,10 +1848,7 @@ async def preload_async() -> None:
     await loop.run_in_executor(None, preload)
 
 
-# =============================================================================
-# EXPORTS
-# =============================================================================
-
+# --- EXPORTS ---
 __all__ = [
     # Main class
     "Redactor",

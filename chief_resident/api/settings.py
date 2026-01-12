@@ -73,10 +73,7 @@ class AllowlistUpdateRequest(BaseModel):
     values: List[str]
 
 
-# =============================================================================
-# ENTITY TYPE CATEGORIZATION
-# =============================================================================
-
+# --- ENTITY TYPE CATEGORIZATION ---
 def _categorize_entity_types() -> Dict[str, List[str]]:
     """
     Organize entity types into meaningful categories for the UI.
@@ -212,10 +209,7 @@ def _categorize_entity_types() -> Dict[str, List[str]]:
     return {k: sorted(v) for k, v in categories.items() if v}
 
 
-# =============================================================================
-# ROUTES
-# =============================================================================
-
+# --- ROUTES ---
 @router.get("", response_model=SettingsResponse)
 async def get_settings(cr=Depends(get_chief_resident)) -> SettingsResponse:
     """

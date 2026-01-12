@@ -6,10 +6,7 @@ from pydantic import BaseModel, Field
 from ...constants import MAX_TEXT_LENGTH
 
 
-# =============================================================================
-# AUTH
-# =============================================================================
-
+# --- AUTH ---
 class UnlockRequest(BaseModel):
     pin: str = Field(..., min_length=4, max_length=128)
 
@@ -32,10 +29,7 @@ class StatusResponse(BaseModel):
     vault_needs_upgrade: bool = False
 
 
-# =============================================================================
-# CORE (REDACT / RESTORE / CHAT)
-# =============================================================================
-
+# --- CORE (REDACT / RESTORE / CHAT) ---
 class RedactRequest(BaseModel):
     text: str = Field(..., max_length=MAX_TEXT_LENGTH)
 
@@ -111,10 +105,7 @@ class TokenInfo(BaseModel):
     safe_harbor: str
 
 
-# =============================================================================
-# FILE UPLOADS
-# =============================================================================
-
+# --- FILE UPLOADS ---
 class UploadResponse(BaseModel):
     """Response when upload starts (async)."""
     job_id: str
@@ -146,10 +137,7 @@ class UploadResultResponse(BaseModel):
     has_redacted_image: bool = False
 
 
-# =============================================================================
-# REVIEWS & AUDITS
-# =============================================================================
-
+# --- REVIEWS & AUDITS ---
 class ReviewItem(BaseModel):
     id: str
     token: str
@@ -172,10 +160,7 @@ class AuditVerifyResponse(BaseModel):
     error: Optional[str] = None
 
 
-# =============================================================================
-# CONVERSATIONS
-# =============================================================================
-
+# --- CONVERSATIONS ---
 class ConversationCreate(BaseModel):
     title: Optional[str] = None
 
@@ -217,10 +202,7 @@ class ConversationDetailResponse(ConversationResponse):
     messages: List[MessageResponse]
 
 
-# =============================================================================
-# ADMIN / MISC
-# =============================================================================
-
+# --- ADMIN / MISC ---
 class GreetingResponse(BaseModel):
     greeting: str
     cached: bool = False

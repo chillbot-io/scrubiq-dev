@@ -25,10 +25,7 @@ from fastapi import Request, HTTPException
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# CONFIGURATION
-# =============================================================================
-
+# --- CONFIGURATION ---
 # Environment variable to trust proxy headers (only set if behind known proxy)
 _TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
 _TRUSTED_PROXIES = set(
@@ -61,10 +58,7 @@ def get_client_ip(request: Request) -> str:
     return direct_ip
 
 
-# =============================================================================
-# RATE LIMITER
-# =============================================================================
-
+# --- RATE LIMITER ---
 class RateLimiter:
     """
     SQLite-backed rate limiter that persists across restarts.
@@ -206,10 +200,7 @@ class RateLimiter:
         return cursor.rowcount
 
 
-# =============================================================================
-# GLOBAL INSTANCE & HELPERS
-# =============================================================================
-
+# --- GLOBAL INSTANCE & HELPERS ---
 # Global rate limiter instance (set during app initialization)
 _rate_limiter: Optional[RateLimiter] = None
 

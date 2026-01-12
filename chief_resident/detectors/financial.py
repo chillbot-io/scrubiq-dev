@@ -25,10 +25,7 @@ from ..types import Span, Tier
 from .base import BaseDetector
 
 
-# =============================================================================
-# CHECKSUM VALIDATORS
-# =============================================================================
-
+# --- CHECKSUM VALIDATORS ---
 def _validate_cusip(cusip: str) -> bool:
     """
     Validate CUSIP check digit (position 9).
@@ -403,10 +400,7 @@ def _validate_seed_phrase(text: str) -> bool:
     return common_bip39 >= len(words) * 0.5  # Relaxed for sample list
 
 
-# =============================================================================
-# PATTERN DEFINITIONS
-# =============================================================================
-
+# --- PATTERN DEFINITIONS ---
 FINANCIAL_PATTERNS: List[Tuple[re.Pattern, str, float, int, callable]] = []
 
 
@@ -422,10 +416,7 @@ def _add(pattern: str, entity_type: str, confidence: float, group: int = 0,
     ))
 
 
-# =============================================================================
-# SECURITY IDENTIFIERS
-# =============================================================================
-
+# --- SECURITY IDENTIFIERS ---
 # CUSIP: 9 alphanumeric (labeled)
 _add(r'(?:CUSIP)[:\s#]+([A-Z0-9]{9})\b', 'CUSIP', 0.98, 1, _validate_cusip, re.I)
 # CUSIP: Bare format (requires validation)
@@ -452,10 +443,7 @@ _add(r'(?:FIGI)[:\s#]+([A-Z0-9]{12})\b', 'FIGI', 0.98, 1, _validate_figi, re.I)
 _add(r'\b(BBG[A-Z0-9]{9})\b', 'FIGI', 0.95, 1, _validate_figi)
 
 
-# =============================================================================
-# CRYPTOCURRENCY
-# =============================================================================
-
+# --- CRYPTOCURRENCY ---
 # Bitcoin Legacy (P2PKH): starts with 1
 _add(r'\b(1[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{25,34})\b', 
      'BITCOIN_ADDRESS', 0.95, 1, _validate_bitcoin_base58)
@@ -496,10 +484,7 @@ _add(r'\b(r[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{24,34})\
      'XRP_ADDRESS', 0.80, 1, None)
 
 
-# =============================================================================
-# SEED PHRASES
-# =============================================================================
-
+# --- SEED PHRASES ---
 # 12-word seed phrase (contextual)
 _add(r'(?:seed|mnemonic|recovery|backup)\s*(?:phrase|words?)?[:\s]+([a-z]+(?:\s+[a-z]+){11})\b', 
      'CRYPTO_SEED_PHRASE', 0.95, 1, _validate_seed_phrase, re.I)
@@ -509,10 +494,7 @@ _add(r'(?:seed|mnemonic|recovery|backup)\s*(?:phrase|words?)?[:\s]+([a-z]+(?:\s+
      'CRYPTO_SEED_PHRASE', 0.95, 1, _validate_seed_phrase, re.I)
 
 
-# =============================================================================
-# DETECTOR CLASS
-# =============================================================================
-
+# --- DETECTOR CLASS ---
 class FinancialDetector(BaseDetector):
     """
     Detects financial security identifiers and cryptocurrency addresses.

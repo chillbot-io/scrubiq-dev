@@ -11,10 +11,7 @@ from ..dependencies import require_unlocked
 router = APIRouter(tags=["memory"])
 
 
-# ============================================================================
-# SCHEMAS
-# ============================================================================
-
+# --- SCHEMAS ---
 class MemoryResponse(BaseModel):
     """A stored memory/fact."""
     id: str
@@ -58,10 +55,7 @@ class ExtractResult(BaseModel):
     memories_extracted: int
 
 
-# ============================================================================
-# SEARCH ROUTES
-# ============================================================================
-
+# --- SEARCH ROUTES ---
 @router.get("/search", response_model=List[SearchResult])
 def search_conversations(
     q: str = Query(..., min_length=2, description="Search query"),
@@ -94,10 +88,7 @@ def search_conversations(
     ]
 
 
-# ============================================================================
-# MEMORY ROUTES
-# ============================================================================
-
+# --- MEMORY ROUTES ---
 @router.get("/memories", response_model=List[MemoryResponse])
 def list_memories(
     entity_token: Optional[str] = Query(default=None, description="Filter by entity token"),
@@ -226,10 +217,7 @@ def get_memory_stats(
     return MemoryStats(**stats)
 
 
-# ============================================================================
-# EXTRACTION ROUTES
-# ============================================================================
-
+# --- EXTRACTION ROUTES ---
 @router.post("/memories/extract/{conversation_id}", response_model=ExtractResult)
 async def extract_memories(
     conversation_id: str,

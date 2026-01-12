@@ -236,10 +236,7 @@ class ONNXDetector(BaseDetector):
             
             return inputs['input_ids'], inputs['attention_mask'], offset_mapping
 
-    # =========================================================================
-    # CHUNKING FOR LONG DOCUMENTS
-    # =========================================================================
-
+    # --- CHUNKING FOR LONG DOCUMENTS ---
     def _chunk_text(self, text: str) -> List[Tuple[int, str]]:
         """
         Split long text into overlapping chunks for processing.
@@ -400,10 +397,7 @@ class ONNXDetector(BaseDetector):
         
         return result
 
-    # =========================================================================
-    # MAIN DETECTION
-    # =========================================================================
-
+    # --- MAIN DETECTION ---
     def detect(self, text: str) -> List[Span]:
         """Run NER inference using ONNX runtime.
         

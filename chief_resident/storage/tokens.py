@@ -142,10 +142,7 @@ class TokenStore:
             self._counters[prefix] = current + 1
             return f"[{prefix}_{self._counters[prefix]}]"
 
-    # =========================================================================
-    # FUZZY MATCHING LOGIC
-    # =========================================================================
-
+    # --- FUZZY MATCHING LOGIC ---
     def _normalize_name(self, name: str) -> str:
         """Normalize name for comparison (lowercase, strip titles)."""
         name = name.lower().strip()
@@ -312,10 +309,7 @@ class TokenStore:
         
         logger.debug(f"Added variant '{value}' for token {token}")
 
-    # =========================================================================
-    # MAIN API
-    # =========================================================================
-
+    # --- MAIN API ---
     def get_or_create(
         self,
         value: str,

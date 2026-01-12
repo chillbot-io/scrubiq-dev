@@ -53,10 +53,7 @@ def _add(pattern: str, entity_type: str, confidence: float, group: int = 0, flag
     SECRETS_PATTERNS.append((re.compile(pattern, flags), entity_type, confidence, group))
 
 
-# =============================================================================
-# AWS
-# =============================================================================
-
+# --- AWS ---
 # AWS Access Key ID: Always starts with AKIA, ABIA, ACCA, AGPA, AIDA, AIPA, ANPA, ANVA, APKA, AROA, ASCA, ASIA
 _AWS_KEY_PREFIXES = r'(?:AKIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|APKA|AROA|ASCA|ASIA)'
 _add(rf'\b({_AWS_KEY_PREFIXES}[A-Z0-9]{{16}})\b', 'AWS_ACCESS_KEY', 0.99, 1)
@@ -68,10 +65,7 @@ _add(r'(?:aws_secret_access_key|aws_secret|secret_key|secretaccesskey)["\s:=]+([
 _add(r'(?:aws_session_token|session_token)["\s:=]+([A-Za-z0-9+/=]{100,})', 'AWS_SESSION_TOKEN', 0.92, 1, re.I)
 
 
-# =============================================================================
-# GITHUB
-# =============================================================================
-
+# --- GITHUB ---
 # GitHub Personal Access Token (classic and fine-grained)
 _add(r'\b(ghp_[a-zA-Z0-9]{36})\b', 'GITHUB_TOKEN', 0.99, 1)  # Personal access token
 _add(r'\b(gho_[a-zA-Z0-9]{36})\b', 'GITHUB_TOKEN', 0.99, 1)  # OAuth access token
@@ -83,10 +77,7 @@ _add(r'\b(ghr_[a-zA-Z0-9]{36})\b', 'GITHUB_TOKEN', 0.99, 1)  # Refresh token
 _add(r'\b(v1\.[a-f0-9]{40})\b', 'GITHUB_TOKEN', 0.90, 1)
 
 
-# =============================================================================
-# GITLAB
-# =============================================================================
-
+# --- GITLAB ---
 # GitLab Personal Access Token
 _add(r'\b(glpat-[a-zA-Z0-9\-_]{20,})\b', 'GITLAB_TOKEN', 0.99, 1)
 
@@ -97,10 +88,7 @@ _add(r'\b(glptt-[a-zA-Z0-9]{20,})\b', 'GITLAB_TOKEN', 0.98, 1)
 _add(r'\b(glrt-[a-zA-Z0-9\-_]{20,})\b', 'GITLAB_TOKEN', 0.98, 1)
 
 
-# =============================================================================
-# SLACK
-# =============================================================================
-
+# --- SLACK ---
 # Slack Bot Token
 _add(r'\b(xoxb-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24})\b', 'SLACK_TOKEN', 0.99, 1)
 
@@ -117,10 +105,7 @@ _add(r'\b(xoxr-[0-9]+-[a-zA-Z0-9]+)\b', 'SLACK_TOKEN', 0.95, 1)
 _add(r'(https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[a-zA-Z0-9]+)', 'SLACK_WEBHOOK', 0.99, 1)
 
 
-# =============================================================================
-# STRIPE
-# =============================================================================
-
+# --- STRIPE ---
 # Stripe Secret Key (live)
 _add(r'\b(sk_live_[a-zA-Z0-9]{24,})\b', 'STRIPE_KEY', 0.99, 1)
 
@@ -141,10 +126,7 @@ _add(r'\b(rk_test_[a-zA-Z0-9]{24,})\b', 'STRIPE_KEY', 0.90, 1)
 _add(r'\b(whsec_[a-zA-Z0-9]{32,})\b', 'STRIPE_KEY', 0.98, 1)
 
 
-# =============================================================================
-# GOOGLE
-# =============================================================================
-
+# --- GOOGLE ---
 # Google API Key
 _add(r'\b(AIza[a-zA-Z0-9\-_]{35})\b', 'GOOGLE_API_KEY', 0.98, 1)
 
@@ -158,10 +140,7 @@ _add(r'(?:client_secret|google_secret)["\s:=]+([a-zA-Z0-9\-_]{24})', 'GOOGLE_OAU
 _add(r'(?:firebase|fcm)["\s:=_-]*(?:api[_-]?key|server[_-]?key)["\s:=]+([a-zA-Z0-9\-_]{39})', 'FIREBASE_KEY', 0.95, 1, re.I)
 
 
-# =============================================================================
-# TWILIO
-# =============================================================================
-
+# --- TWILIO ---
 # Twilio Account SID
 _add(r'\b(AC[a-f0-9]{32})\b', 'TWILIO_ACCOUNT_SID', 0.98, 1)
 
@@ -172,26 +151,17 @@ _add(r'\b(SK[a-f0-9]{32})\b', 'TWILIO_KEY', 0.98, 1)
 _add(r'(?:twilio|auth)[_\s]*token["\s:=]+([a-f0-9]{32})\b', 'TWILIO_TOKEN', 0.92, 1, re.I)
 
 
-# =============================================================================
-# SENDGRID
-# =============================================================================
-
+# --- SENDGRID ---
 # SendGrid API Key
 _add(r'\b(SG\.[a-zA-Z0-9\-_]{22}\.[a-zA-Z0-9\-_]{43})\b', 'SENDGRID_KEY', 0.99, 1)
 
 
-# =============================================================================
-# MAILCHIMP
-# =============================================================================
-
+# --- MAILCHIMP ---
 # Mailchimp API Key: 32 hex chars + datacenter
 _add(r'\b([a-f0-9]{32}-us[0-9]{1,2})\b', 'MAILCHIMP_KEY', 0.98, 1)
 
 
-# =============================================================================
-# DISCORD
-# =============================================================================
-
+# --- DISCORD ---
 # Discord Bot Token: base64 user id + timestamp + hmac
 _add(r'\b([MN][a-zA-Z0-9]{23,}\.[a-zA-Z0-9\-_]{6}\.[a-zA-Z0-9\-_]{27,})\b', 'DISCORD_TOKEN', 0.95, 1)
 
@@ -199,10 +169,7 @@ _add(r'\b([MN][a-zA-Z0-9]{23,}\.[a-zA-Z0-9\-_]{6}\.[a-zA-Z0-9\-_]{27,})\b', 'DIS
 _add(r'(https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]+/[a-zA-Z0-9\-_]+)', 'DISCORD_WEBHOOK', 0.98, 1)
 
 
-# =============================================================================
-# NPM / PYPI / NUGET
-# =============================================================================
-
+# --- NPM / PYPI / NUGET ---
 # NPM Token
 _add(r'\b(npm_[a-zA-Z0-9]{36})\b', 'NPM_TOKEN', 0.99, 1)
 
@@ -216,18 +183,12 @@ _add(r'\b(pypi-[a-zA-Z0-9\-_]{50,})\b', 'PYPI_TOKEN', 0.99, 1)
 _add(r'\b(oy2[a-z0-9]{43})\b', 'NUGET_KEY', 0.95, 1)
 
 
-# =============================================================================
-# HEROKU
-# =============================================================================
-
+# --- HEROKU ---
 # Heroku API Key (UUID format in heroku context)
 _add(r'(?:heroku|HEROKU)[_\s]*(?:api[_\s]*)?(?:key|token)["\s:=]+([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})', 'HEROKU_KEY', 0.95, 1, re.I)
 
 
-# =============================================================================
-# SQUARE
-# =============================================================================
-
+# --- SQUARE ---
 # Square Access Token
 _add(r'\b(sq0atp-[a-zA-Z0-9\-_]{22})\b', 'SQUARE_TOKEN', 0.98, 1)
 
@@ -235,10 +196,7 @@ _add(r'\b(sq0atp-[a-zA-Z0-9\-_]{22})\b', 'SQUARE_TOKEN', 0.98, 1)
 _add(r'\b(sq0csp-[a-zA-Z0-9\-_]{43})\b', 'SQUARE_SECRET', 0.98, 1)
 
 
-# =============================================================================
-# SHOPIFY
-# =============================================================================
-
+# --- SHOPIFY ---
 # Shopify Access Token
 _add(r'\b(shpat_[a-f0-9]{32})\b', 'SHOPIFY_TOKEN', 0.99, 1)
 
@@ -249,10 +207,7 @@ _add(r'\b(shpka_[a-f0-9]{32})\b', 'SHOPIFY_KEY', 0.99, 1)
 _add(r'\b(shpss_[a-f0-9]{32})\b', 'SHOPIFY_SECRET', 0.99, 1)
 
 
-# =============================================================================
-# DATADOG / MONITORING
-# =============================================================================
-
+# --- DATADOG / MONITORING ---
 # Datadog API Key
 _add(r'(?:datadog|dd)[_\s]*(?:api[_\s]*)?key["\s:=]+([a-f0-9]{32})\b', 'DATADOG_KEY', 0.92, 1, re.I)
 
@@ -263,10 +218,7 @@ _add(r'(?:datadog|dd)[_\s]*(?:app(?:lication)?[_\s]*)?key["\s:=]+([a-f0-9]{40})\
 _add(r'\b(NRAK-[A-Z0-9]{27})\b', 'NEWRELIC_KEY', 0.98, 1)
 
 
-# =============================================================================
-# PRIVATE KEYS (PEM)
-# =============================================================================
-
+# --- PRIVATE KEYS (PEM) ---
 # RSA/DSA/EC Private Key Header
 _add(r'(-----BEGIN (?:RSA |DSA |EC |OPENSSH |PGP )?PRIVATE KEY-----)', 'PRIVATE_KEY', 0.99, 1)
 
@@ -280,18 +232,12 @@ _add(r'(-----BEGIN OPENSSH PRIVATE KEY-----)', 'PRIVATE_KEY', 0.99, 1)
 _add(r'(-----BEGIN PGP PRIVATE KEY BLOCK-----)', 'PRIVATE_KEY', 0.99, 1)
 
 
-# =============================================================================
-# JWT
-# =============================================================================
-
+# --- JWT ---
 # JSON Web Token: header.payload.signature (all base64url)
 _add(r'\b(eyJ[a-zA-Z0-9\-_]+\.eyJ[a-zA-Z0-9\-_]+\.[a-zA-Z0-9\-_]+)\b', 'JWT', 0.98, 1)
 
 
-# =============================================================================
-# AUTH HEADERS
-# =============================================================================
-
+# --- AUTH HEADERS ---
 # Basic Auth header
 _add(r'\b(Basic\s+[a-zA-Z0-9+/=]{20,})\b', 'BASIC_AUTH', 0.95, 1)
 
@@ -299,10 +245,7 @@ _add(r'\b(Basic\s+[a-zA-Z0-9+/=]{20,})\b', 'BASIC_AUTH', 0.95, 1)
 _add(r'(?:Authorization|Bearer)[:\s]+Bearer\s+([a-zA-Z0-9\-_\.]{20,})', 'BEARER_TOKEN', 0.90, 1, re.I)
 
 
-# =============================================================================
-# DATABASE CONNECTION STRINGS
-# =============================================================================
-
+# --- DATABASE CONNECTION STRINGS ---
 # PostgreSQL
 _add(r'(postgres(?:ql)?://[^:]+:[^@]+@[^\s"\'<>]+)', 'DATABASE_URL', 0.98, 1, re.I)
 
@@ -324,10 +267,7 @@ _add(r'(Server=[^;]+;.*Password=[^;]+)', 'DATABASE_URL', 0.92, 1, re.I)
 _add(r'(Data Source=[^;]+;.*Password=[^;]+)', 'DATABASE_URL', 0.92, 1, re.I)
 
 
-# =============================================================================
-# AZURE
-# =============================================================================
-
+# --- AZURE ---
 # Azure Storage Account Key
 _add(r'(?:AccountKey|azure[_\s]*storage[_\s]*key)["\s:=]+([a-zA-Z0-9+/=]{88})', 'AZURE_STORAGE_KEY', 0.98, 1, re.I)
 
@@ -341,10 +281,7 @@ _add(r'(\?sv=\d{4}-\d{2}-\d{2}&[^"\s]+sig=[a-zA-Z0-9%]+)', 'AZURE_SAS_TOKEN', 0.
 _add(r'(Endpoint=sb://[^;]+;SharedAccessKeyName=[^;]+;SharedAccessKey=[a-zA-Z0-9+/=]+)', 'AZURE_CONNECTION_STRING', 0.98, 1)
 
 
-# =============================================================================
-# GENERIC SECRETS (CONTEXTUAL)
-# =============================================================================
-
+# --- GENERIC SECRETS (CONTEXTUAL) ---
 # Password in config/code
 _add(r'(?:password|passwd|pwd)["\s:=]+["\']([^"\']{8,})["\']', 'PASSWORD', 0.85, 1, re.I)
 
@@ -358,10 +295,7 @@ _add(r'(?:secret|token|credential)["\s:=]+["\']([a-zA-Z0-9\-_]{16,})["\']', 'SEC
 _add(r'(?:private[_\s]?key|priv[_\s]?key)["\s:=]+["\']([a-zA-Z0-9+/=\-_]{20,})["\']', 'PRIVATE_KEY', 0.85, 1, re.I)
 
 
-# =============================================================================
-# DETECTOR CLASS
-# =============================================================================
-
+# --- DETECTOR CLASS ---
 class SecretsDetector(BaseDetector):
     """
     Detects API keys, tokens, and other secrets.

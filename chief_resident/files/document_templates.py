@@ -33,10 +33,7 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# ENUMS AND BASE TYPES
-# =============================================================================
-
+# --- ENUMS AND BASE TYPES ---
 class DocumentType(Enum):
     """Supported document types."""
     # ID Documents
@@ -124,10 +121,7 @@ class DocumentParseResult:
         return '\n'.join(f.value for f in self.fields.values() if f.value)
 
 
-# =============================================================================
-# FIELD LABEL PATTERNS BY DOCUMENT TYPE
-# =============================================================================
-
+# --- FIELD LABEL PATTERNS BY DOCUMENT TYPE ---
 # AAMVA Driver's License / State ID field codes
 AAMVA_FIELD_PATTERNS = [
     # Combined prefix + label patterns (most common on scanned IDs)
@@ -441,10 +435,7 @@ EOB_PATTERNS = [
 ]
 
 
-# =============================================================================
-# VALIDATION FUNCTIONS
-# =============================================================================
-
+# --- VALIDATION FUNCTIONS ---
 def validate_luhn(number: str) -> bool:
     """
     Validate a number using the Luhn algorithm.
@@ -652,10 +643,7 @@ def validate_passport_mrz(mrz_lines: List[str]) -> bool:
     return True
 
 
-# =============================================================================
-# DOCUMENT DETECTION
-# =============================================================================
-
+# --- DOCUMENT DETECTION ---
 # Detection keywords for each document type
 DOCUMENT_KEYWORDS = {
     DocumentType.DRIVERS_LICENSE: [
@@ -860,10 +848,7 @@ def detect_document_type(text: str, aspect_ratio: float = None) -> Tuple[Documen
     return best_type, confidence
 
 
-# =============================================================================
-# DOCUMENT-SPECIFIC PARSERS
-# =============================================================================
-
+# --- DOCUMENT-SPECIFIC PARSERS ---
 class DocumentParser(ABC):
     """Base class for document-specific parsers."""
     
@@ -1750,10 +1735,7 @@ class EOBParser(DocumentParser):
         return fields
 
 
-# =============================================================================
-# PARSER REGISTRY AND MAIN INTERFACE
-# =============================================================================
-
+# --- PARSER REGISTRY AND MAIN INTERFACE ---
 # Registry of all parsers
 DOCUMENT_PARSERS = {
     DocumentType.DRIVERS_LICENSE: DriversLicenseParser,
