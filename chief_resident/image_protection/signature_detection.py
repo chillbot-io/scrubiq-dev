@@ -1,35 +1,37 @@
 """
 Signature Detection for Chief Resident.
 
-Uses YOLOX-nano object detection to find signatures in documents.
+Uses pure OpenCV contour analysis to find signatures in documents.
+No ML models required - Apache 2.0 compatible.
+
 These regions are redacted (black box) without OCR since signatures
 contain PII but aren't machine-readable text.
 
 HIPAA Safe Harbor: Handwritten signatures are biometric identifiers that
 must be de-identified (45 CFR § 164.514(b)(2)(i)).
 
-Model:
-- yolox_signature.onnx (~4MB) - YOLOX-nano trained on Tobacco-800 signatures
-  Architecture: YOLOX-nano (depth=0.33, width=0.25)
-  License: Apache 2.0
+Detection Strategy:
+    1. Convert to binary (ink vs background) via adaptive threshold
+    2. Find connected ink regions (contours)
+    3. Score each region based on signature-like properties:
+       - Aspect ratio (signatures are wider than tall)
+       - Ink density (signatures have gaps/whitespace)
+       - Complexity (signatures have many strokes)
+       - Solidity (signatures aren't solid shapes)
+    4. Regions scoring above threshold are classified as signatures
 
 Architecture:
-    Image → Letterbox Preprocessing → YOLOX Detection → NMS → Redaction Regions
-
-YOLOX Output Format:
-    Shape: [batch, num_boxes, 6] for single-class
-    Each box: [x_center, y_center, width, height, objectness, class_score]
-    Confidence = objectness × class_score
+    Image → Grayscale → Adaptive Threshold → Contours → Scoring → Detections
 """
 
 import hashlib
 import logging
-import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+import cv2
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -44,24 +46,24 @@ class SignatureDetection:
     height: int
     confidence: float
     class_name: str  # 'signature'
-    
+
     @property
     def x2(self) -> int:
         return self.x + self.width
-    
+
     @property
     def y2(self) -> int:
         return self.y + self.height
-    
+
     @property
     def area(self) -> int:
         return self.width * self.height
-    
+
     @property
     def bbox(self) -> Tuple[int, int, int, int]:
         """Return (x1, y1, x2, y2) format."""
         return (self.x, self.y, self.x2, self.y2)
-    
+
     def to_dict(self) -> dict:
         """Convert to dict for serialization."""
         return {
@@ -82,7 +84,7 @@ class SignatureRedactionResult:
     detections: List[SignatureDetection]
     processing_time_ms: float
     redaction_applied: bool
-    
+
     def to_audit_dict(self) -> dict:
         """Convert to audit-safe dict."""
         return {
@@ -95,171 +97,220 @@ class SignatureRedactionResult:
 
 class SignatureDetector:
     """
-    YOLOX-nano signature detection.
-    
+    OpenCV-based signature detection using contour analysis.
+
     Detects handwritten signatures in document images. Signatures are
     biometric identifiers under HIPAA and must be redacted.
-    
-    Confidence threshold is moderate (0.5) because:
-    1. False positives (redacting non-signature) is acceptable
-    2. False negatives (missing signature) is a HIPAA violation
-    3. Model is specifically trained for signatures on Tobacco-800
+
+    No ML models required - uses traditional computer vision.
+    All parameters are tunable for different document types.
     """
-    
-    # Model filename - must match actual file in models directory
-    MODEL_FILENAME = "yolox_signature.onnx"
-    
-    # Detection parameters
-    # Note: Must match the size used during ONNX export
-    INPUT_SIZE = (416, 416)
+
+    # Detection parameters - all tunable
     DEFAULT_CONFIDENCE_THRESHOLD = 0.5
-    NMS_IOU_THRESHOLD = 0.45
-    BOX_EXPANSION = 0.1  # Expand boxes by 10% for safety margin
-    
-    # Single class for this model
-    CLASS_NAMES = ['signature']
-    
+
+    # Contour filtering
+    MIN_CONTOUR_AREA = 500          # Minimum ink area in pixels
+    MAX_CONTOUR_AREA_RATIO = 0.5    # Max ratio of image area (skip huge regions)
+
+    # Signature characteristics
+    MIN_ASPECT_RATIO = 1.5          # Signatures are wider than tall
+    MAX_ASPECT_RATIO = 15.0         # But not extremely wide (that's a line)
+    MIN_INK_DENSITY = 0.05          # Min ink pixels / bounding box area
+    MAX_INK_DENSITY = 0.6           # Max density (solid shapes aren't signatures)
+    MIN_COMPLEXITY = 0.3            # Perimeter^2 / area ratio (higher = more curves)
+    MAX_SOLIDITY = 0.8              # Signatures aren't solid shapes
+
+    # Preprocessing
+    ADAPTIVE_BLOCK_SIZE = 15        # Block size for adaptive threshold
+    ADAPTIVE_C = 10                 # Constant subtracted from mean
+
+    # Box expansion for safety margin
+    BOX_EXPANSION = 0.1             # Expand boxes by 10%
+    NMS_IOU_THRESHOLD = 0.45        # NMS overlap threshold
+
     def __init__(
         self,
-        models_dir: Path,
+        models_dir: Path = None,  # Kept for API compatibility, not used
         confidence_threshold: float = None,
+        min_aspect_ratio: float = None,
+        max_aspect_ratio: float = None,
+        min_ink_density: float = None,
+        max_ink_density: float = None,
+        min_complexity: float = None,
+        max_solidity: float = None,
+        min_contour_area: int = None,
     ):
         """
         Initialize signature detector.
-        
+
         Args:
-            models_dir: Path to models directory
-            confidence_threshold: Override default threshold (0.5)
+            models_dir: Ignored (kept for API compatibility)
+            confidence_threshold: Minimum score to classify as signature (0-1)
+            min_aspect_ratio: Minimum width/height ratio
+            max_aspect_ratio: Maximum width/height ratio
+            min_ink_density: Minimum ink fill ratio
+            max_ink_density: Maximum ink fill ratio
+            min_complexity: Minimum perimeter^2/area ratio
+            max_solidity: Maximum convex hull fill ratio
+            min_contour_area: Minimum contour area in pixels
         """
-        self.models_dir = Path(models_dir)
+        # Store models_dir for API compatibility even though not used
+        self.models_dir = Path(models_dir) if models_dir else None
+
+        # Tunable parameters
         self.confidence_threshold = confidence_threshold or self.DEFAULT_CONFIDENCE_THRESHOLD
-        
-        # Model lives in models_dir directly (not subfolder)
-        self.model_path = self.models_dir / self.MODEL_FILENAME
-        
-        # Lazy-loaded ONNX session
-        self._session = None
-        self._initialized = False
-        
-        # Threading for async loading
-        self._loading = False
-        self._ready_event = threading.Event()
-        self._load_error: Optional[Exception] = None
-        self._lock = threading.Lock()
-    
+        self.min_aspect_ratio = min_aspect_ratio or self.MIN_ASPECT_RATIO
+        self.max_aspect_ratio = max_aspect_ratio or self.MAX_ASPECT_RATIO
+        self.min_ink_density = min_ink_density or self.MIN_INK_DENSITY
+        self.max_ink_density = max_ink_density or self.MAX_INK_DENSITY
+        self.min_complexity = min_complexity or self.MIN_COMPLEXITY
+        self.max_solidity = max_solidity or self.MAX_SOLIDITY
+        self.min_contour_area = min_contour_area or self.MIN_CONTOUR_AREA
+
+        # Always initialized (no model to load)
+        self._initialized = True
+
+        logger.info("OpenCV signature detector initialized (no ML model required)")
+
     @property
     def is_available(self) -> bool:
-        """Check if model file exists."""
-        return self.model_path.exists()
-    
+        """Always available - no model file needed."""
+        return True
+
     @property
     def is_initialized(self) -> bool:
-        """Check if model is loaded and ready."""
-        return self._initialized
-    
+        """Always initialized - no model to load."""
+        return True
+
     @property
     def is_loading(self) -> bool:
-        """Check if models are currently loading."""
-        return self._loading and not self._initialized
-    
+        """Never loading - instant initialization."""
+        return False
+
     def start_loading(self) -> None:
-        """
-        Start loading model in background thread.
-        
-        Non-blocking. Use await_ready() to wait for completion.
-        """
-        with self._lock:
-            if self._initialized or self._loading:
-                return
-            self._loading = True
-        
-        thread = threading.Thread(target=self._background_load, daemon=True)
-        thread.start()
-    
-    def _background_load(self) -> None:
-        """Background thread for model loading."""
-        try:
-            self._load_model()
-            self.warm_up()
-        except Exception as e:
-            self._load_error = e
-            logger.error(f"Background signature detection loading failed: {e}")
-        finally:
-            self._ready_event.set()
-    
+        """No-op for API compatibility."""
+        pass
+
     def await_ready(self, timeout: float = 60.0) -> bool:
-        """
-        Wait for model to be ready.
-        
-        Args:
-            timeout: Maximum seconds to wait
-            
-        Returns:
-            True if ready, False if timeout
-        """
-        if self._initialized:
-            return True
-        
-        if not self._loading:
-            self.start_loading()
-        
-        ready = self._ready_event.wait(timeout=timeout)
-        
-        if self._load_error:
-            raise self._load_error
-        
-        return ready
-    
-    def _load_model(self) -> None:
-        """Load ONNX model."""
-        if not self.is_available:
-            raise FileNotFoundError(
-                f"Signature detection model not found at {self.model_path}. "
-                "Train using lambda_signature_training.sh or download yolox_signature.onnx"
-            )
-        
-        import onnxruntime as ort
-        
-        # Prefer GPU if available
-        providers = ['CUDAExecutionProvider', 'CPUExecutionProvider']
-        available = ort.get_available_providers()
-        providers = [p for p in providers if p in available]
-        
-        logger.info(f"Loading YOLOX signature detector from {self.model_path}")
-        
-        self._session = ort.InferenceSession(
-            str(self.model_path),
-            providers=providers
-        )
-        
-        self._initialized = True
-        logger.info(f"Signature detector loaded with providers: {providers}")
-    
+        """Always ready immediately."""
+        return True
+
     def warm_up(self) -> None:
-        """Warm up model with dummy inference."""
-        if not self._initialized:
-            return
-        
-        h, w = self.INPUT_SIZE
-        dummy = np.zeros((1, 3, h, w), dtype=np.float32)
-        input_name = self._session.get_inputs()[0].name
-        
-        try:
-            self._session.run(None, {input_name: dummy})
-            logger.debug("Signature detector warmed up")
-        except Exception as e:
-            logger.warning(f"Signature detector warm-up failed: {e}")
-    
-    def _ensure_initialized(self) -> None:
-        """Ensure model is loaded before detection."""
-        if self._initialized:
-            return
-        
-        with self._lock:
-            if self._initialized:
-                return
-            self._load_model()
-    
+        """No-op for API compatibility."""
+        pass
+
+    def _preprocess(self, image: np.ndarray) -> np.ndarray:
+        """
+        Convert image to binary (ink = white, background = black).
+
+        Uses adaptive thresholding which handles varying lighting.
+        """
+        # Convert to grayscale if needed
+        if len(image.shape) == 3:
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        else:
+            gray = image.copy()
+
+        # Adaptive threshold: ink becomes white (255), background black (0)
+        binary = cv2.adaptiveThreshold(
+            gray, 255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY_INV,
+            blockSize=self.ADAPTIVE_BLOCK_SIZE,
+            C=self.ADAPTIVE_C
+        )
+
+        # Clean up noise
+        kernel = np.ones((2, 2), np.uint8)
+        binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
+
+        return binary
+
+    def _find_contours(self, binary: np.ndarray) -> List[Tuple[np.ndarray, dict]]:
+        """
+        Find connected ink regions and compute their properties.
+
+        Returns:
+            List of (contour, properties_dict) tuples
+        """
+        contours, _ = cv2.findContours(
+            binary,
+            cv2.RETR_EXTERNAL,  # Only outer contours
+            cv2.CHAIN_APPROX_SIMPLE
+        )
+
+        img_area = binary.shape[0] * binary.shape[1]
+        regions = []
+
+        for contour in contours:
+            contour_area = cv2.contourArea(contour)
+
+            # Skip tiny regions
+            if contour_area < self.min_contour_area:
+                continue
+
+            # Skip huge regions (probably background)
+            if contour_area > img_area * self.MAX_CONTOUR_AREA_RATIO:
+                continue
+
+            # Bounding box
+            x, y, w, h = cv2.boundingRect(contour)
+            bbox_area = w * h
+
+            # Compute properties
+            ink_density = contour_area / bbox_area if bbox_area > 0 else 0
+            aspect_ratio = w / h if h > 0 else 0
+            perimeter = cv2.arcLength(contour, True)
+            complexity = (perimeter ** 2) / contour_area if contour_area > 0 else 0
+
+            # Convex hull for solidity
+            hull = cv2.convexHull(contour)
+            hull_area = cv2.contourArea(hull)
+            solidity = contour_area / hull_area if hull_area > 0 else 0
+
+            props = {
+                'x': x, 'y': y, 'w': w, 'h': h,
+                'contour_area': contour_area,
+                'ink_density': ink_density,
+                'aspect_ratio': aspect_ratio,
+                'complexity': complexity,
+                'solidity': solidity,
+            }
+
+            regions.append((contour, props))
+
+        return regions
+
+    def _score_region(self, props: dict) -> float:
+        """
+        Score a region on how signature-like it is.
+
+        Returns:
+            Score from 0.0 to 1.0
+        """
+        score = 0.0
+
+        # Aspect ratio check (signatures are wider than tall)
+        ar = props['aspect_ratio']
+        if self.min_aspect_ratio <= ar <= self.max_aspect_ratio:
+            score += 0.3
+
+        # Ink density check (signatures have gaps/whitespace)
+        density = props['ink_density']
+        if self.min_ink_density <= density <= self.max_ink_density:
+            score += 0.25
+
+        # Complexity check (signatures have many strokes/curves)
+        if props['complexity'] >= self.min_complexity:
+            score += 0.25
+
+        # Solidity check (signatures aren't solid shapes)
+        if props['solidity'] < self.max_solidity:
+            score += 0.2
+
+        return score
+
     def detect(
         self,
         image: np.ndarray,
@@ -267,246 +318,133 @@ class SignatureDetector:
     ) -> List[SignatureDetection]:
         """
         Detect signatures in image.
-        
+
         Args:
-            image: RGB image as numpy array (H, W, C)
+            image: Image as numpy array (H, W, C) in BGR or RGB format
             conf_threshold: Override default confidence threshold
-            
+
         Returns:
             List of SignatureDetection objects
         """
-        self._ensure_initialized()
-        
         conf_threshold = conf_threshold or self.confidence_threshold
-        
+
         # Handle different image formats
         if len(image.shape) == 2:
-            # Grayscale - convert to RGB
-            image = np.stack([image] * 3, axis=-1)
+            # Grayscale - keep as is
+            pass
         elif image.shape[2] == 4:
             # RGBA - drop alpha
             image = image[:, :, :3]
-        
+
         orig_h, orig_w = image.shape[:2]
-        
-        # Preprocess
-        input_tensor, scale, pad_w, pad_h = self._preprocess(image)
-        
-        # Inference
-        input_name = self._session.get_inputs()[0].name
-        outputs = self._session.run(None, {input_name: input_tensor})
-        
-        # Post-process
-        detections = self._postprocess(
-            outputs[0],
-            orig_w, orig_h,
-            scale, pad_w, pad_h,
-            conf_threshold
-        )
-        
-        # Expand boxes slightly for safety
-        detections = [self._expand_box(d, orig_w, orig_h) for d in detections]
-        
-        return detections
-    
-    def _preprocess(self, image: np.ndarray) -> Tuple[np.ndarray, float, int, int]:
-        """
-        Preprocess image for YOLOX (letterbox with padding).
-        
-        Returns:
-            (input_tensor, scale, pad_w, pad_h)
-        """
-        import cv2
-        
-        h, w = image.shape[:2]
-        input_h, input_w = self.INPUT_SIZE
-        
-        # Calculate scale maintaining aspect ratio
-        scale = min(input_w / w, input_h / h)
-        new_w, new_h = int(w * scale), int(h * scale)
-        
-        # Resize
-        resized = cv2.resize(image, (new_w, new_h))
-        
-        # Pad to target size (center padding)
-        pad_w = (input_w - new_w) // 2
-        pad_h = (input_h - new_h) // 2
-        
-        padded = np.full((input_h, input_w, 3), 114, dtype=np.uint8)
-        padded[pad_h:pad_h+new_h, pad_w:pad_w+new_w] = resized
-        
-        # Normalize and transpose: HWC -> NCHW, [0,255] -> [0,1]
-        blob = padded.astype(np.float32) / 255.0
-        blob = np.transpose(blob, (2, 0, 1))
-        blob = np.expand_dims(blob, axis=0)
-        
-        return blob, scale, pad_w, pad_h
-    
-    def _postprocess(
-        self,
-        output: np.ndarray,
-        orig_w: int,
-        orig_h: int,
-        scale: float,
-        pad_w: int,
-        pad_h: int,
-        conf_threshold: float,
-    ) -> List[SignatureDetection]:
-        """
-        Post-process YOLOX output.
-        
-        YOLOX output format: [batch, num_boxes, 5+num_classes]
-        For single-class signature detection: [1, 8400, 6]
-        Each box: [x_center, y_center, width, height, objectness, class_score]
-        
-        Final confidence = objectness * class_score
-        """
+
+        # Preprocess to binary
+        binary = self._preprocess(image)
+
+        # Find contours
+        regions = self._find_contours(binary)
+
+        logger.debug(f"Found {len(regions)} candidate ink regions")
+
+        # Score and filter regions
         detections = []
-        
-        # Handle output shape
-        # YOLOX outputs: [batch, num_boxes, 6] for single class
-        if len(output.shape) == 3:
-            # Standard YOLOX format: [batch, num_boxes, 5+num_classes]
-            if output.shape[2] >= 5:
-                boxes = output[0]  # [num_boxes, 6]
-            elif output.shape[1] >= 5:
-                # Transposed format: [batch, 5+num_classes, num_boxes]
-                boxes = output[0].T  # -> [num_boxes, 6]
-            else:
-                logger.warning(f"Unexpected output shape: {output.shape}")
-                return []
-        elif len(output.shape) == 2:
-            boxes = output
-        else:
-            logger.warning(f"Unexpected output dimensions: {output.shape}")
-            return []
-        
-        logger.debug(f"Processing {len(boxes)} candidate boxes, shape per box: {boxes.shape[-1] if len(boxes) > 0 else 0}")
-        
-        for box in boxes:
-            if len(box) < 5:
-                continue
-            
-            x_center, y_center, bw, bh = box[:4]
-            
-            # YOLOX confidence = objectness * class_score
-            # box[4] = objectness, box[5:] = class scores
-            objectness = box[4]
-            if len(box) > 5:
-                # Multi-class: objectness * max class score
-                class_score = np.max(box[5:])
-                conf = objectness * class_score
-            else:
-                # Single combined confidence (some export formats)
-                conf = objectness
-            
-            if conf < conf_threshold:
-                continue
-            
-            # Convert from center format to corner format
-            x1 = x_center - bw / 2
-            y1 = y_center - bh / 2
-            
-            # Remove padding and scale back to original
-            x1 = (x1 - pad_w) / scale
-            y1 = (y1 - pad_h) / scale
-            bw = bw / scale
-            bh = bh / scale
-            
-            # Clip to image bounds
-            x1 = max(0, int(x1))
-            y1 = max(0, int(y1))
-            bw = min(orig_w - x1, int(bw))
-            bh = min(orig_h - y1, int(bh))
-            
-            if bw > 0 and bh > 0:
+        for contour, props in regions:
+            score = self._score_region(props)
+
+            if score >= conf_threshold:
                 detections.append(SignatureDetection(
-                    x=x1, y=y1, width=bw, height=bh,
-                    confidence=float(conf),
+                    x=props['x'],
+                    y=props['y'],
+                    width=props['w'],
+                    height=props['h'],
+                    confidence=score,
                     class_name="signature"
                 ))
-        
-        logger.debug(f"Found {len(detections)} detections above threshold {conf_threshold}")
-        
-        # Apply NMS
+
+        logger.debug(f"Found {len(detections)} signatures above threshold {conf_threshold}")
+
+        # Apply NMS to remove overlapping detections
         detections = self._nms(detections)
-        
-        logger.debug(f"After NMS: {len(detections)} detections")
-        
+
+        # Expand boxes slightly for safety
+        detections = [self._expand_box(d, orig_w, orig_h) for d in detections]
+
+        logger.debug(f"After NMS and expansion: {len(detections)} detections")
+
         return detections
-    
+
     def _nms(self, detections: List[SignatureDetection]) -> List[SignatureDetection]:
-        """Non-maximum suppression."""
+        """Non-maximum suppression to remove overlapping detections."""
         if not detections:
             return []
-        
+
         # Sort by confidence descending
         detections = sorted(detections, key=lambda d: d.confidence, reverse=True)
-        
+
         keep = []
         while detections:
             best = detections.pop(0)
             keep.append(best)
-            
+
             # Filter remaining by IOU
             detections = [
                 d for d in detections
                 if self._iou(best.bbox, d.bbox) < self.NMS_IOU_THRESHOLD
             ]
-        
+
         return keep
-    
+
     def _expand_box(
         self,
         detection: SignatureDetection,
         img_w: int,
         img_h: int
     ) -> SignatureDetection:
-        """Expand detection box by configured percentage."""
+        """Expand detection box by configured percentage for safety margin."""
         expand_w = int(detection.width * self.BOX_EXPANSION / 2)
         expand_h = int(detection.height * self.BOX_EXPANSION / 2)
-        
+
         new_x = max(0, detection.x - expand_w)
         new_y = max(0, detection.y - expand_h)
         new_w = min(img_w - new_x, detection.width + 2 * expand_w)
         new_h = min(img_h - new_y, detection.height + 2 * expand_h)
-        
+
         return SignatureDetection(
             x=new_x, y=new_y, width=new_w, height=new_h,
             confidence=detection.confidence,
             class_name=detection.class_name
         )
-    
+
     @staticmethod
     def _iou(box1: Tuple[int, int, int, int], box2: Tuple[int, int, int, int]) -> float:
-        """Calculate intersection over union."""
+        """Calculate intersection over union of two boxes."""
         x1 = max(box1[0], box2[0])
         y1 = max(box1[1], box2[1])
         x2 = min(box1[2], box2[2])
         y2 = min(box1[3], box2[3])
-        
+
         if x2 <= x1 or y2 <= y1:
             return 0.0
-        
+
         intersection = (x2 - x1) * (y2 - y1)
         area1 = (box1[2] - box1[0]) * (box1[3] - box1[1])
         area2 = (box2[2] - box2[0]) * (box2[3] - box2[1])
         union = area1 + area2 - intersection
-        
+
         return intersection / union if union > 0 else 0.0
 
 
 class SignatureRedactor:
     """
     Redact detected signatures from images.
-    
+
     Uses solid black fill (not blur) because signatures should be
     completely removed, not just obscured.
     """
-    
+
     def __init__(self):
         pass
-    
+
     def redact(
         self,
         image: np.ndarray,
@@ -514,83 +452,93 @@ class SignatureRedactor:
     ) -> np.ndarray:
         """
         Redact signatures from image with black boxes.
-        
+
         Args:
-            image: RGB image as numpy array
+            image: Image as numpy array
             detections: List of signature detections
-            
+
         Returns:
             Image with signatures redacted
         """
         if not detections:
             return image
-        
+
         result = image.copy()
-        
+
         for det in detections:
             # Black fill
             result[det.y:det.y2, det.x:det.x2] = 0
-        
+
         return result
 
 
 class SignatureProtector:
     """
     Combined signature detection and redaction.
-    
+
     Convenience class that wraps SignatureDetector and SignatureRedactor.
     """
-    
+
     def __init__(
         self,
-        models_dir: Path,
+        models_dir: Path = None,
         confidence_threshold: float = None,
+        **kwargs
     ):
+        """
+        Initialize signature protector.
+
+        Args:
+            models_dir: Ignored (kept for API compatibility)
+            confidence_threshold: Minimum score for signature detection
+            **kwargs: Additional parameters passed to SignatureDetector
+        """
         self.detector = SignatureDetector(
             models_dir=models_dir,
             confidence_threshold=confidence_threshold,
+            **kwargs
         )
         self.redactor = SignatureRedactor()
-    
+
     @property
     def is_available(self) -> bool:
         return self.detector.is_available
-    
+
     @property
     def is_initialized(self) -> bool:
         return self.detector.is_initialized
-    
+
     @property
     def is_loading(self) -> bool:
         return self.detector.is_loading
-    
+
     def start_loading(self) -> None:
         self.detector.start_loading()
-    
+
     def await_ready(self, timeout: float = 60.0) -> bool:
         return self.detector.await_ready(timeout)
-    
+
     def process(
         self,
         image: np.ndarray,
     ) -> Tuple[SignatureRedactionResult, np.ndarray]:
         """
         Detect and redact signatures from image.
-        
+
         Args:
-            image: RGB image as numpy array
-            
+            image: Image as numpy array
+
         Returns:
             (SignatureRedactionResult, redacted_image)
         """
         start_time = time.perf_counter()
-        
+
         # Hash original for audit
         original_hash = hashlib.sha256(image.tobytes()).hexdigest()[:16]
-        
+
         # Detect
         detections = self.detector.detect(image)
-        
+
         # Redact
         if detections:
             redacted = self.redactor.redact(image, detections)
@@ -598,9 +546,9 @@ class SignatureProtector:
         else:
             redacted = image
             redaction_applied = False
-        
+
         elapsed_ms = (time.perf_counter() - start_time) * 1000
-        
+
         result = SignatureRedactionResult(
             original_hash=original_hash,
             signatures_detected=len(detections),
@@ -608,5 +556,5 @@ class SignatureProtector:
             processing_time_ms=elapsed_ms,
             redaction_applied=redaction_applied,
         )
-        
+
         return result, redacted
