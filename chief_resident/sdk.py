@@ -192,6 +192,7 @@ class Entity:
         )
     
     def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
         return {
             "text": self.text,
             "type": self.type,
@@ -201,8 +202,7 @@ class Entity:
             "end": self.end,
             "detector": self.detector,
         }
-    
-    # Alias for backward compatibility
+
     @property
     def entity_type(self) -> str:
         """Alias for type (backward compatibility)."""
@@ -234,8 +234,9 @@ class ReviewItem:
     reason: str
     context: str
     suggested_action: str
-    
+
     def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
         return {
             "id": self.id,
             "token": self.token,
@@ -496,13 +497,16 @@ class ScanResult:
     
     @property
     def error(self) -> Optional[str]:
+        """Error message if processing failed."""
         return self._error
-    
+
     @property
     def warning(self) -> Optional[str]:
+        """Warning message (non-fatal issues)."""
         return self._warning
-    
+
     def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for JSON serialization."""
         return {
             "has_phi": self.has_phi,
             "entities": [e.to_dict() for e in self._entities],
@@ -512,8 +516,9 @@ class ScanResult:
             "error": self._error,
             "warning": self._warning,
         }
-    
+
     def to_json(self) -> str:
+        """Convert to JSON string."""
         return json.dumps(self.to_dict())
     
     def __repr__(self) -> str:

@@ -8,15 +8,18 @@ from ...constants import MAX_TEXT_LENGTH
 
 # --- AUTH ---
 class UnlockRequest(BaseModel):
+    """Request to unlock the vault with PIN."""
     pin: str = Field(..., min_length=4, max_length=128)
 
 
 class UnlockResponse(BaseModel):
+    """Response after unlock attempt."""
     success: bool
     error: Optional[str] = None
 
 
 class StatusResponse(BaseModel):
+    """Current system status."""
     initialized: bool
     unlocked: bool
     timeout_remaining: Optional[int]
@@ -31,6 +34,7 @@ class StatusResponse(BaseModel):
 
 # --- CORE (REDACT / RESTORE / CHAT) ---
 class RedactRequest(BaseModel):
+    """Request to redact PHI from text."""
     text: str = Field(..., max_length=MAX_TEXT_LENGTH)
 
 
@@ -57,6 +61,7 @@ class ReviewInfo(BaseModel):
 
 
 class RedactResponse(BaseModel):
+    """Response containing redacted text and detection details."""
     redacted_text: str
     normalized_input: str
     spans: List[SpanInfo]
@@ -66,17 +71,20 @@ class RedactResponse(BaseModel):
 
 
 class RestoreRequest(BaseModel):
+    """Request to restore original values from tokens."""
     text: str = Field(..., max_length=MAX_TEXT_LENGTH)
     mode: str = Field("research", pattern="^(redacted|safe_harbor|research)$")
 
 
 class RestoreResponse(BaseModel):
+    """Response with restored text."""
     restored_text: str
     tokens_restored: List[str]
     unknown_tokens: List[str]
 
 
 class ChatRequest(BaseModel):
+    """Request to chat with LLM using PHI-safe pipeline."""
     text: str = Field(..., max_length=MAX_TEXT_LENGTH)
     model: str = Field(default="claude-3.5-sonnet")
     provider: Optional[str] = Field(default=None)
@@ -85,6 +93,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    """Response from LLM chat with redaction metadata."""
     user_redacted: str
     user_normalized: str
     assistant_redacted: str
@@ -139,6 +148,7 @@ class UploadResultResponse(BaseModel):
 
 # --- REVIEWS & AUDITS ---
 class ReviewItem(BaseModel):
+    """Item requiring human review (low confidence detection)."""
     id: str
     token: str
     type: str
@@ -149,6 +159,7 @@ class ReviewItem(BaseModel):
 
 
 class AuditEntry(BaseModel):
+    """Audit log entry with tamper-evident chain."""
     sequence: int
     event: str
     timestamp: str
@@ -156,16 +167,19 @@ class AuditEntry(BaseModel):
 
 
 class AuditVerifyResponse(BaseModel):
+    """Response from audit chain verification."""
     valid: bool
     error: Optional[str] = None
 
 
 # --- CONVERSATIONS ---
 class ConversationCreate(BaseModel):
+    """Request to create a new conversation."""
     title: Optional[str] = None
 
 
 class ConversationUpdate(BaseModel):
+    """Request to update conversation metadata."""
     title: str
 
 

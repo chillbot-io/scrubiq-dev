@@ -185,6 +185,7 @@ class AnthropicClient:
         model: str = "claude-3.5-sonnet",
         system: Optional[str] = None,
     ) -> LLMResponse:
+        """Send chat messages to Anthropic API and return response."""
         start = time.time()
         
         # Ensure client is initialized (will be instant if already done)
@@ -382,9 +383,11 @@ class OpenAIClient:
             return False
     
     def is_available(self) -> bool:
+        """Check if API key is configured."""
         return bool(self.api_key)
-    
+
     def is_ready(self) -> bool:
+        """Check if client is initialized and ready."""
         return self._client is not None
     
     def list_models(self) -> List[str]:
@@ -403,8 +406,9 @@ class OpenAIClient:
         model: str = "gpt-4o",
         system: Optional[str] = None,
     ) -> LLMResponse:
+        """Send chat messages to OpenAI API and return response."""
         start = time.time()
-        
+
         if not self._ensure_client():
             return LLMResponse(
                 success=False,
