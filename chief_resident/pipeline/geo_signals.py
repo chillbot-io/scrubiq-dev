@@ -229,7 +229,7 @@ def should_redact_facility(
         facility_start, facility_end, address_spans, proximity_chars
     ):
         logger.debug(
-            f"Facility '{facility_text}' near address span - marking for redaction"
+            f"Facility near address span - marking for redaction"
         )
         return True
     

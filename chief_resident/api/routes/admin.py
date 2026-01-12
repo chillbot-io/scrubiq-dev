@@ -1,5 +1,6 @@
 """Admin routes: health checks, greeting."""
 
+import os
 import sys
 import platform
 import random
@@ -7,6 +8,7 @@ import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import PlainTextResponse
 
 from ...core import ChiefResident
 from ..dependencies import get_chief_resident, require_unlocked
@@ -15,6 +17,9 @@ from .schemas import GreetingResponse
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["admin"])
 
+# Check if production mode (don't expose version info)
+_IS_PRODUCTION = os.environ.get("PROD", "").lower() in ("1", "true", "yes")
+
 # Cache for daily greeting
 _greeting_cache: dict = {"date": None, "greeting": None}
 
@@ -22,8 +27,31 @@ _greeting_cache: dict = {"date": None, "greeting": None}
 @router.get("/health")
 def health():
     """Basic health check endpoint for load balancers."""
+    # In production, don't expose version to reduce attack surface
+    if _IS_PRODUCTION:
+        return {"status": "ok"}
     from ... import __version__
     return {"status": "ok", "version": __version__}
+
+
+@router.get("/.well-known/security.txt", response_class=PlainTextResponse)
+def security_txt():
+    """
+    Security.txt for responsible disclosure per RFC 9116.
+
+    See: https://securitytxt.org/
+    """
+    return """# Chief Resident Security Policy
+# Per RFC 9116 (https://www.rfc-editor.org/rfc/rfc9116)
+
+Contact: https://github.com/chillbot-io/chief-resident/security/advisories/new
+Preferred-Languages: en
+Canonical: /.well-known/security.txt
+Policy: https://github.com/chillbot-io/chief-resident/security/policy
+
+# For security issues, please report via GitHub Security Advisories.
+# We aim to respond within 48 hours and provide updates within 7 days.
+"""
 
 
 @router.get("/health/detailed")
@@ -135,5 +163,36 @@ Respond with ONLY the greeting, no quotes or explanation."""
     greeting = random.choice(default_greetings)
     _greeting_cache["date"] = today
     _greeting_cache["greeting"] = greeting
-    
+
     return GreetingResponse(greeting=greeting, cached=False)
+
+
+@router.get("/audit/status")
+def audit_status(cr: ChiefResident = Depends(require_unlocked)):
+    """
+    Get audit log status for monitoring and retention planning.
+
+    Returns information about audit log size, entry count, and retention status.
+    Use this to monitor growth and plan archival/rotation.
+
+    HIPAA requires 6 years (2190 days) retention by default.
+    """
+    if not cr._audit:
+        return {
+            "status": "not_initialized",
+            "message": "Audit log not available",
+        }
+
+    retention_info = cr._audit.get_retention_status()
+    chain_valid, chain_error = cr._audit.verify_chain()
+
+    return {
+        "status": "ok",
+        "total_entries": retention_info["total_entries"],
+        "oldest_entry": retention_info["oldest_entry"],
+        "entries_past_retention": retention_info["entries_past_retention"],
+        "retention_days": retention_info["retention_days"],
+        "estimated_size_mb": retention_info["estimated_size_mb"],
+        "chain_integrity": "valid" if chain_valid else "broken",
+        "chain_error": chain_error,
+    }
