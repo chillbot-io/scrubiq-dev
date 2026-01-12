@@ -126,11 +126,30 @@ def __getattr__(name):
     
     # Image protection (backwards compatibility)
     if name in ("MetadataStripper", "MetadataStrippingResult", "FileType"):
-        from .image_protection.metadata_stripper import MetadataStripper, MetadataStrippingResult, FileType
-        return {"MetadataStripper": MetadataStripper, "MetadataStrippingResult": MetadataStrippingResult, "FileType": FileType}[name]
-    
-    if name in ("FaceDetector", "FaceDetection", "FaceDetectionResult", "redact_faces", "detect_faces", "get_detector"):
-        from .image_protection.face_detection import FaceDetector, FaceDetection, FaceDetectionResult, redact_faces, detect_faces, get_detector
-        return {"FaceDetector": FaceDetector, "FaceDetection": FaceDetection, "FaceDetectionResult": FaceDetectionResult, "redact_faces": redact_faces, "detect_faces": detect_faces, "get_detector": get_detector}[name]
-    
+        from .image_protection.metadata_stripper import (
+            MetadataStripper, MetadataStrippingResult, FileType
+        )
+        _exports = {
+            "MetadataStripper": MetadataStripper,
+            "MetadataStrippingResult": MetadataStrippingResult,
+            "FileType": FileType,
+        }
+        return _exports[name]
+
+    if name in ("FaceDetector", "FaceDetection", "FaceDetectionResult",
+                "redact_faces", "detect_faces", "get_detector"):
+        from .image_protection.face_detection import (
+            FaceDetector, FaceDetection, FaceDetectionResult,
+            redact_faces, detect_faces, get_detector
+        )
+        _exports = {
+            "FaceDetector": FaceDetector,
+            "FaceDetection": FaceDetection,
+            "FaceDetectionResult": FaceDetectionResult,
+            "redact_faces": redact_faces,
+            "detect_faces": detect_faces,
+            "get_detector": get_detector,
+        }
+        return _exports[name]
+
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
