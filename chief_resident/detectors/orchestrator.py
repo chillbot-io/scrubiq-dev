@@ -147,74 +147,66 @@ class DetectorOrchestrator:
         # Log detector summary
         logger.info(f"DetectorOrchestrator initialized with {len(self._detectors)} detectors")
 
+    def _try_load_bert(
+        self,
+        name: str,
+        onnx_class,
+        pytorch_class,
+        onnx_files: List[str],
+        pytorch_path,
+    ) -> bool:
+        """Try loading a BERT detector, preferring ONNX over PyTorch.
+
+        Returns True if detector was added successfully.
+        """
+        models_dir = self.config.models_dir
+
+        # Try ONNX first (faster inference)
+        onnx_exists = any((models_dir / f).exists() for f in onnx_files)
+        if onnx_exists:
+            detector = onnx_class(models_dir)
+            if detector.load() and detector.is_available():
+                self._detectors.append(detector)
+                logger.info(f"{name}: Using ONNX model (fast)")
+                return True
+            logger.warning(f"{name} ONNX model exists but failed to load")
+
+        # Fall back to PyTorch
+        if pytorch_path.exists():
+            detector = pytorch_class(
+                pytorch_path,
+                device=self.config.device,
+                cuda_device_id=self.config.cuda_device_id,
+            )
+            if detector.load() and detector.is_available():
+                self._detectors.append(detector)
+                logger.info(f"{name}: Using PyTorch model on {detector.get_device_used()}")
+                return True
+            logger.warning(f"{name} PyTorch model exists but failed to load")
+
+        return False
+
     def _add_ml_detectors(self):
         """Add ML detectors, preferring ONNX over PyTorch."""
         disabled = self.config.disabled_detectors if self.config else set()
-        models_dir = self.config.models_dir
-        device = self.config.device
-        cuda_device_id = self.config.cuda_device_id
-        
-        # PHI-BERT: Try ONNX first, then PyTorch
+
         if "phi_bert" not in disabled:
-            phi_bert_added = False
-            # Check for either regular or INT8 quantized ONNX model
-            phi_onnx_exists = (
-                (models_dir / "phi_bert.onnx").exists() or
-                (models_dir / "phi_bert_int8.onnx").exists()
+            self._try_load_bert(
+                "PHI-BERT",
+                PHIBertONNXDetector,
+                PHIBertDetector,
+                ["phi_bert.onnx", "phi_bert_int8.onnx"],
+                self.config.phi_bert_path,
             )
-            if phi_onnx_exists:
-                detector = PHIBertONNXDetector(models_dir)
-                # Must call load() before is_available() - load() sets _loaded=True
-                if detector.load() and detector.is_available():
-                    self._detectors.append(detector)
-                    phi_bert_added = True
-                    logger.info("PHI-BERT: Using ONNX model (fast)")
-                else:
-                    logger.warning("PHI-BERT ONNX model exists but failed to load")
 
-            if not phi_bert_added and self.config.phi_bert_path.exists():
-                detector = PHIBertDetector(
-                    self.config.phi_bert_path,
-                    device=device,
-                    cuda_device_id=cuda_device_id,
-                )
-                # Must call load() before is_available()
-                if detector.load() and detector.is_available():
-                    self._detectors.append(detector)
-                    logger.info(f"PHI-BERT: Using PyTorch model on {detector.get_device_used()}")
-                else:
-                    logger.warning("PHI-BERT PyTorch model exists but failed to load")
-
-        # PII-BERT: Try ONNX first, then PyTorch
         if "pii_bert" not in disabled:
-            pii_bert_added = False
-            # Check for either regular or INT8 quantized ONNX model
-            pii_onnx_exists = (
-                (models_dir / "pii_bert.onnx").exists() or
-                (models_dir / "pii_bert_int8.onnx").exists()
+            self._try_load_bert(
+                "PII-BERT",
+                PIIBertONNXDetector,
+                PIIBertDetector,
+                ["pii_bert.onnx", "pii_bert_int8.onnx"],
+                self.config.pii_bert_path,
             )
-            if pii_onnx_exists:
-                detector = PIIBertONNXDetector(models_dir)
-                # Must call load() before is_available() - load() sets _loaded=True
-                if detector.load() and detector.is_available():
-                    self._detectors.append(detector)
-                    pii_bert_added = True
-                    logger.info("PII-BERT: Using ONNX model (fast)")
-                else:
-                    logger.warning("PII-BERT ONNX model exists but failed to load")
-
-            if not pii_bert_added and self.config.pii_bert_path.exists():
-                detector = PIIBertDetector(
-                    self.config.pii_bert_path,
-                    device=device,
-                    cuda_device_id=cuda_device_id,
-                )
-                # Must call load() before is_available()
-                if detector.load() and detector.is_available():
-                    self._detectors.append(detector)
-                    logger.info(f"PII-BERT: Using PyTorch model on {detector.get_device_used()}")
-                else:
-                    logger.warning("PII-BERT PyTorch model exists but failed to load")
 
     def detect(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> List[Span]:
         """
