@@ -41,7 +41,7 @@ from .extractor import (
 from .validators import infer_content_type
 from .jobs import FileJob, JobStatus, JobManager
 from .temp_storage import SecureTempDir
-from ..constants import MAX_DOCUMENT_PAGES, MAX_PAGE_WORKERS, MODEL_LOAD_TIMEOUT
+from ..constants import MAX_DOCUMENT_PAGES, MODEL_LOAD_TIMEOUT
 
 if TYPE_CHECKING:
     from ..core import ChiefResident

@@ -10,7 +10,6 @@ from typing import List, Optional, Tuple, Set
 from dataclasses import dataclass, field
 
 from ..types import Span
-from ..config import Config
 
 logger = logging.getLogger(__name__)
 

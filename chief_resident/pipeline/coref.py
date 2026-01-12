@@ -17,7 +17,6 @@ Constraints:
 - New span confidence = anchor.confidence × 0.90
 """
 
-import json
 import logging
 import re
 from pathlib import Path

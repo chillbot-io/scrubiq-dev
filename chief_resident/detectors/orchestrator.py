@@ -26,7 +26,7 @@ from .additional_patterns import AdditionalPatternDetector  # NEW
 from .ml import PHIBertDetector, PIIBertDetector
 from .ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
 from .dictionaries import DictionaryDetector
-from .structured import extract_structured_phi, StructuredExtractionResult, post_process_ocr, map_span_to_original
+from .structured import extract_structured_phi, post_process_ocr, map_span_to_original
 
 # New domain-specific detectors
 from .secrets import SecretsDetector
