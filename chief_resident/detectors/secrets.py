@@ -33,6 +33,8 @@ Entity Types:
 - GENERIC_SECRET: Generic secret patterns (password=, api_key=, etc.)
 """
 
+import base64
+import binascii
 import re
 from typing import List, Tuple
 
@@ -418,9 +420,8 @@ class SecretsDetector(BaseDetector):
         parts = token.split('.')
         if len(parts) != 3:
             return False
-        
+
         # Each part should be base64url
-        import base64
         for part in parts[:2]:  # Header and payload
             try:
                 # Add padding if needed
@@ -428,7 +429,7 @@ class SecretsDetector(BaseDetector):
                 # Replace URL-safe chars
                 padded = padded.replace('-', '+').replace('_', '/')
                 base64.b64decode(padded)
-            except Exception:
+            except (ValueError, binascii.Error):
                 return False
-        
+
         return True

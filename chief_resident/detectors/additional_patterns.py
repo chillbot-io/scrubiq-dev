@@ -258,9 +258,9 @@ class AdditionalPatternDetector(BaseDetector):
                         detector=self.name,
                         tier=self.tier,
                     ))
-                    
-                except Exception:
-                    # Skip problematic matches
+
+                except (IndexError, AttributeError, ValueError):
+                    # Skip problematic matches (bad regex group, None match, etc.)
                     continue
         
         return spans

@@ -214,7 +214,7 @@ def is_binary(data: bytes, sample_size: int = 8192) -> bool:
             non_printable = sum(1 for c in text if not c.isprintable() and c not in '\n\r\t')
             if non_printable / len(text) > 0.3:
                 return True
-    except Exception:
+    except (UnicodeDecodeError, TypeError):
         return True
 
     return False

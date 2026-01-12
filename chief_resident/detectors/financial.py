@@ -282,19 +282,19 @@ def _validate_bitcoin_base58(address: str) -> bool:
         n = 0
         for c in address:
             n = n * 58 + base58_chars.index(c)
-        
+
         # Convert to bytes (25 bytes for Bitcoin addresses)
         data = n.to_bytes(25, 'big')
-        
+
         # Last 4 bytes are checksum
         payload, checksum = data[:-4], data[-4:]
-        
+
         # Verify checksum (double SHA-256)
         hash1 = hashlib.sha256(payload).digest()
         hash2 = hashlib.sha256(hash1).digest()
-        
+
         return hash2[:4] == checksum
-    except Exception:
+    except (OverflowError, ValueError):
         return False
 
 
