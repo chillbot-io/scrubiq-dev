@@ -14,6 +14,8 @@ import re
 from pathlib import Path
 from typing import Optional, Union
 
+from ..constants import MAX_FILE_SIZE_BYTES
+
 logger = logging.getLogger(__name__)
 
 
@@ -503,7 +505,7 @@ def validate_file(
                 for m in possible_mimes
             )
         else:
-            max_bytes = 50 * 1024 * 1024  # Default 50MB
+            max_bytes = MAX_FILE_SIZE_BYTES
     
     # 3. Check size
     if size_bytes > max_bytes:

@@ -13,27 +13,11 @@ from pathlib import Path
 from typing import List, Optional, Dict, Tuple
 
 from ..types import Span, Tier
+from ..constants import NON_NAME_WORDS, NAME_CONNECTORS, BERT_MAX_LENGTH
 from .base import BaseDetector
 from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 
 logger = logging.getLogger(__name__)
-
-
-# NAME span boundary validation - common words that should never end a name
-_NON_NAME_WORDS = frozenset({
-    'appears', 'is', 'was', 'were', 'has', 'have', 'had', 'does', 'did',
-    'said', 'says', 'went', 'came', 'will', 'would', 'could', 'should',
-    'being', 'been', 'are', 'am', 'the', 'a', 'an', 'this', 'that',
-    'these', 'those', 'to', 'of', 'in', 'on', 'at', 'for', 'with',
-    'by', 'from', 'about', 'he', 'she', 'it', 'they', 'we', 'you',
-    'his', 'her', 'their', 'its', 'and', 'or', 'but', 'if', 'then', 'because',
-})
-
-# Name connectors (van, von, de, etc.) that ARE valid in names
-_NAME_CONNECTORS = frozenset({
-    'van', 'von', 'de', 'del', 'della', 'la', 'le', 'du', 'dos', 'das',
-    'ben', 'ibn', 'bin', 'al', 'el', 'y', 'di', 'da', 'der', 'den', 'ter',
-})
 
 
 class ONNXDetector(BaseDetector):
@@ -68,7 +52,7 @@ class ONNXDetector(BaseDetector):
         self._use_fast_tokenizer = False  # True if using tokenizers lib directly
         self._id2label: Dict[int, str] = {}
         self._loaded = False
-        self._max_length = 512  # Max length for truncation only
+        self._max_length = BERT_MAX_LENGTH  # Max length for truncation only
 
     def is_available(self) -> bool:
         return self._loaded
@@ -636,7 +620,7 @@ class ONNXDetector(BaseDetector):
         "appears", "is", "to", etc. This trims those off.
 
         A word is trimmed if:
-        1. It's in _NON_NAME_WORDS (case-insensitive), OR
+        1. It's in NON_NAME_WORDS (case-insensitive), OR
         2. It's lowercase, not a name connector, and > 5 chars
 
         Returns new end position.
@@ -656,11 +640,11 @@ class ONNXDetector(BaseDetector):
             should_trim = False
 
             # Rule 1: Explicit non-name words
-            if last_lower in _NON_NAME_WORDS:
+            if last_lower in NON_NAME_WORDS:
                 should_trim = True
             # Rule 2: Lowercase, not a connector, and > 5 chars
             elif (last_word.islower() and
-                  last_lower not in _NAME_CONNECTORS and
+                  last_lower not in NAME_CONNECTORS and
                   len(last_word) > 5):
                 should_trim = True
 

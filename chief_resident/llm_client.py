@@ -10,6 +10,8 @@ import logging
 from dataclasses import dataclass
 from typing import Optional, List, Dict
 
+from .constants import LLM_MAX_OUTPUT_TOKENS
+
 logger = logging.getLogger(__name__)
 
 
@@ -215,7 +217,7 @@ class AnthropicClient:
             # Build request kwargs
             request_kwargs = {
                 "model": api_model,
-                "max_tokens": 4096,
+                "max_tokens": LLM_MAX_OUTPUT_TOKENS,
                 "messages": chat_messages,
             }
             if system_content:
@@ -288,7 +290,7 @@ class AnthropicClient:
             # Build request kwargs
             request_kwargs = {
                 "model": api_model,
-                "max_tokens": 4096,
+                "max_tokens": LLM_MAX_OUTPUT_TOKENS,
                 "messages": chat_messages,
             }
             if system_content:
@@ -430,7 +432,7 @@ class OpenAIClient:
             response = self._client.chat.completions.create(
                 model=api_model,
                 messages=chat_messages,
-                max_tokens=4096,
+                max_tokens=LLM_MAX_OUTPUT_TOKENS,
             )
             
             latency = (time.time() - start) * 1000
@@ -497,7 +499,7 @@ class OpenAIClient:
             stream = self._client.chat.completions.create(
                 model=api_model,
                 messages=chat_messages,
-                max_tokens=4096,
+                max_tokens=LLM_MAX_OUTPUT_TOKENS,
                 stream=True,
             )
             

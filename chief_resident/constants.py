@@ -30,6 +30,7 @@ __all__ = [
     "MAX_CONTEXT_TOKENS",
     "CHARS_PER_TOKEN",
     "RESPONSE_TOKEN_RESERVE",
+    "LLM_MAX_OUTPUT_TOKENS",
     # Security
     "MAX_LOCKOUT_MINUTES",
     "MIN_RESPONSE_TIME_MS",
@@ -37,10 +38,14 @@ __all__ = [
     "MAX_DOCUMENT_PAGES",
     "MAX_PAGE_WORKERS",
     "MIN_NATIVE_TEXT_LENGTH",
+    "MAX_FILE_SIZE_BYTES",
     # Detection
     "MAX_DETECTOR_WORKERS",
     "MIN_NAME_LENGTH",
     "MAX_STRUCTURED_VALUE_LENGTH",
+    "BERT_MAX_LENGTH",
+    "NON_NAME_WORDS",
+    "NAME_CONNECTORS",
     # Pagination
     "DEFAULT_CONVERSATION_LIMIT",
     "DEFAULT_AUDIT_LIMIT",
@@ -89,6 +94,7 @@ MAX_TOKEN_COUNT = 999_999  # Per type per conversation
 MAX_CONTEXT_TOKENS = 100_000  # Reserve room from 200k limit
 CHARS_PER_TOKEN = 4  # Rough estimate
 RESPONSE_TOKEN_RESERVE = 4000
+LLM_MAX_OUTPUT_TOKENS = 4096  # Max tokens for LLM response generation
 
 # =============================================================================
 # SECURITY
@@ -102,6 +108,7 @@ MIN_RESPONSE_TIME_MS = 500  # Timing attack mitigation
 MAX_DOCUMENT_PAGES = 50
 MAX_PAGE_WORKERS = 4
 MIN_NATIVE_TEXT_LENGTH = 20  # Below this, assume scanned/image
+MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50MB file upload limit
 
 # =============================================================================
 # DETECTION
@@ -109,6 +116,23 @@ MIN_NATIVE_TEXT_LENGTH = 20  # Below this, assume scanned/image
 MAX_DETECTOR_WORKERS = 8
 MIN_NAME_LENGTH = 3  # "Al" valid, "K." not
 MAX_STRUCTURED_VALUE_LENGTH = 80
+BERT_MAX_LENGTH = 512  # BERT tokenizer sequence length limit
+
+# NAME span boundary validation - common words that should never end a name
+NON_NAME_WORDS = frozenset({
+    'appears', 'is', 'was', 'were', 'has', 'have', 'had', 'does', 'did',
+    'said', 'says', 'went', 'came', 'will', 'would', 'could', 'should',
+    'being', 'been', 'are', 'am', 'the', 'a', 'an', 'this', 'that',
+    'these', 'those', 'to', 'of', 'in', 'on', 'at', 'for', 'with',
+    'by', 'from', 'about', 'he', 'she', 'it', 'they', 'we', 'you',
+    'his', 'her', 'their', 'its', 'and', 'or', 'but', 'if', 'then', 'because',
+})
+
+# Name connectors (van, von, de, etc.) that ARE valid in names
+NAME_CONNECTORS = frozenset({
+    'van', 'von', 'de', 'del', 'della', 'la', 'le', 'du', 'dos', 'das',
+    'ben', 'ibn', 'bin', 'al', 'el', 'y', 'di', 'da', 'der', 'den', 'ter',
+})
 
 # =============================================================================
 # PAGINATION DEFAULTS
