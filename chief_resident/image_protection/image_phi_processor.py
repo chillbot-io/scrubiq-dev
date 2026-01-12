@@ -277,7 +277,7 @@ class ImagePHIProcessor:
                 # Convert BGR to RGB for signature detector
                 rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
                 detections = self.signature_detector.detect(rgb_image)
-                detectors_run.append("signature_yolox")
+                detectors_run.append("signature_opencv")
                 signatures_detected = len(detections)
 
                 for det in detections:
@@ -288,7 +288,7 @@ class ImagePHIProcessor:
                         height=det.height,
                         phi_type="signature",
                         confidence=det.confidence,
-                        detector="yolox",
+                        detector="opencv",
                         metadata={"class": det.class_name},
                     ))
             except Exception as e:

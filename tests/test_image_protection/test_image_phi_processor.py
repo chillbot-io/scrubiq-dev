@@ -9,8 +9,8 @@ HARDCORE TESTING PHILOSOPHY:
 The ImagePHIProcessor is the orchestrator that runs ALL PHI detectors:
 - Face detection (YuNet)
 - Barcode detection (pyzbar)
-- Handwriting detection (YOLOX - TODO)
-- Signature detection (YOLOX - TODO)
+- Handwriting detection (TODO)
+- Signature detection (OpenCV contour analysis)
 
 Test strategy:
 - Test dataclass properties and methods
@@ -66,7 +66,7 @@ def sample_regions() -> List[PHIRegion]:
                   confidence=1.0, detector="pyzbar",
                   metadata={"barcode_type": "QRCODE", "data_length": 42}),
         PHIRegion(x=50, y=300, width=150, height=30, phi_type="signature",
-                  confidence=0.85, detector="yolox"),
+                  confidence=0.85, detector="opencv"),
     ]
 
 
@@ -1007,8 +1007,7 @@ class TestPerformance:
 # FULL INTEGRATION TESTS (with real detectors)
 # =============================================================================
 
-# Check model availability - these are assertions, not skip conditions
-YOLOX_SIG_MODEL = MODELS_DIR / "yolox_signature.onnx"
+# Note: Signature detection now uses pure OpenCV (no model file required)
 
 
 class TestFullIntegration:
@@ -1025,7 +1024,7 @@ class TestFullIntegration:
             enable_face=True,
             enable_barcode=True,
             enable_handwriting=False,  # Not implemented
-            enable_signature=YOLOX_SIG_MODEL.exists(),
+            enable_signature=True,  # Always available (pure OpenCV)
             models_dir=MODELS_DIR,
         )
 
@@ -1036,13 +1035,11 @@ class TestFullIntegration:
         # Verify detectors actually ran (not just skipped silently)
         assert "face_yunet" in result.detectors_run, "Face detector didn't run"
         assert "barcode_pyzbar" in result.detectors_run, "Barcode detector didn't run"
-
-        if YOLOX_SIG_MODEL.exists():
-            assert "signature_yolox" in result.detectors_run, "Signature detector didn't run"
+        assert "signature_opencv" in result.detectors_run, "Signature detector didn't run"
 
     def test_signature_detector_wired_correctly(self):
         """Signature detector should be properly wired into processor."""
-        assert YOLOX_SIG_MODEL.exists(), f"YOLOX signature model not found: {YOLOX_SIG_MODEL}"
+        # No model file check needed - pure OpenCV implementation
 
         processor = ImagePHIProcessor(
             enable_face=False,
@@ -1059,11 +1056,11 @@ class TestFullIntegration:
         image = np.ones((300, 400, 3), dtype=np.uint8) * 128
         result = processor.process(image)
 
-        assert "signature_yolox" in result.detectors_run
+        assert "signature_opencv" in result.detectors_run
 
     def test_signature_detection_on_real_signature(self):
         """Signature detector should find signatures in signature images."""
-        assert YOLOX_SIG_MODEL.exists(), f"YOLOX signature model not found: {YOLOX_SIG_MODEL}"
+        # No model file check needed - pure OpenCV implementation
 
         sig_dir = FIXTURES_DIR / "images" / "signatures"
         assert sig_dir.exists(), f"Signatures fixture dir not found: {sig_dir}"
@@ -1088,13 +1085,13 @@ class TestFullIntegration:
         result = processor.process(image)
 
         # HARDCORE: Detector must run AND detect signatures
-        assert "signature_yolox" in result.detectors_run
+        assert "signature_opencv" in result.detectors_run
         assert result.signatures_detected >= 1, "Signature should be detected in signature image"
 
     def test_all_detectors_with_mixed_content(self):
         """Test processor with image containing multiple PHI types."""
         assert YUNET_MODEL.exists(), f"YuNet model not found: {YUNET_MODEL}"
-        assert YOLOX_SIG_MODEL.exists(), f"YOLOX signature model not found: {YOLOX_SIG_MODEL}"
+        # Signature detection uses pure OpenCV - no model file needed
 
         # Load barcode image (at minimum should detect barcode)
         barcode_path = BARCODES_DIR / "qr_large.png"
@@ -1114,7 +1111,7 @@ class TestFullIntegration:
         # All enabled detectors should have run
         assert "face_yunet" in result.detectors_run
         assert "barcode_pyzbar" in result.detectors_run
-        assert "signature_yolox" in result.detectors_run
+        assert "signature_opencv" in result.detectors_run
 
         # Should detect at least the barcode
         assert result.barcodes_detected >= 1
