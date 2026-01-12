@@ -1070,7 +1070,7 @@ class TestFullIntegration:
 
         sig_images = [f for f in sig_dir.glob("*.*")
                       if "PLACEHOLDER" not in f.name and "README" not in f.name
-                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
+                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp')]
 
         assert len(sig_images) > 0, "No real signature images found in fixtures"
 
