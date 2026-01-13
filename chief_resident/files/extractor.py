@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Dict, Any, TYPE_CHECKING
 
-from ..constants import MIN_NATIVE_TEXT_LENGTH
+from ..constants import MIN_NATIVE_TEXT_LENGTH, MAX_DOCUMENT_PAGES, MAX_SPREADSHEET_ROWS
 
 if TYPE_CHECKING:
     from .ocr import OCREngine, OCRResult
@@ -202,6 +202,12 @@ class PDFExtractor(BaseExtractor):
         
         try:
             for i, page in enumerate(doc):
+                # Early exit if page limit exceeded (prevents DoS via large PDFs)
+                if i >= MAX_DOCUMENT_PAGES:
+                    logger.warning(f"PDF exceeds {MAX_DOCUMENT_PAGES} page limit, truncating")
+                    warnings.append(f"Document truncated at {MAX_DOCUMENT_PAGES} pages")
+                    break
+
                 # Try to extract text layer
                 native_text = page.get_text().strip()
                 
@@ -496,27 +502,36 @@ class XLSXExtractor(BaseExtractor):
         wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
         
         all_text = []
+        warnings = []
         for sheet_name in wb.sheetnames:
             sheet = wb[sheet_name]
             sheet_rows = []
-            
+            row_count = 0
+
             for row in sheet.iter_rows(values_only=True):
+                # Limit rows per sheet to prevent DoS
+                if row_count >= MAX_SPREADSHEET_ROWS:
+                    warnings.append(f"Sheet '{sheet_name}' truncated at {MAX_SPREADSHEET_ROWS} rows")
+                    break
+                row_count += 1
+
                 cells = [str(cell).strip() for cell in row if cell is not None]
                 if cells:
                     sheet_rows.append(" | ".join(cells))
-            
+
             if sheet_rows:
                 all_text.append(f"[Sheet: {sheet_name}]")
                 all_text.extend(sheet_rows)
                 all_text.append("")
-        
+
         wb.close()
-        
+
         return ExtractionResult(
             text="\n".join(all_text),
             pages=len(wb.sheetnames),
+            warnings=warnings,
         )
-    
+
     def _extract_xls(self, content: bytes, filename: str) -> ExtractionResult:
         """Extract from legacy XLS."""
         try:
@@ -525,26 +540,33 @@ class XLSXExtractor(BaseExtractor):
             raise ImportError("xlrd not installed. Run: pip install xlrd")
         
         wb = xlrd.open_workbook(file_contents=content)
-        
+
         all_text = []
+        warnings = []
         for sheet_idx in range(wb.nsheets):
             sheet = wb.sheet_by_index(sheet_idx)
             sheet_rows = []
-            
-            for row_idx in range(sheet.nrows):
+
+            # Limit rows per sheet to prevent DoS
+            max_rows = min(sheet.nrows, MAX_SPREADSHEET_ROWS)
+            if sheet.nrows > MAX_SPREADSHEET_ROWS:
+                warnings.append(f"Sheet '{sheet.name}' truncated at {MAX_SPREADSHEET_ROWS} rows")
+
+            for row_idx in range(max_rows):
                 row = sheet.row_values(row_idx)
                 cells = [str(cell).strip() for cell in row if cell]
                 if cells:
                     sheet_rows.append(" | ".join(cells))
-            
+
             if sheet_rows:
                 all_text.append(f"[Sheet: {sheet.name}]")
                 all_text.extend(sheet_rows)
                 all_text.append("")
-        
+
         return ExtractionResult(
             text="\n".join(all_text),
             pages=wb.nsheets,
+            warnings=warnings,
         )
 
 
@@ -760,8 +782,13 @@ class ImageExtractor(BaseExtractor):
         try:
             page_num = 0
             while True:
+                # Early exit if page limit exceeded (prevents DoS via large TIFFs)
+                if page_num >= MAX_DOCUMENT_PAGES:
+                    logger.warning(f"TIFF exceeds {MAX_DOCUMENT_PAGES} page limit, truncating")
+                    break
+
                 img.seek(page_num)
-                
+
                 # Convert to RGB
                 frame = img.convert("RGB")
                 frame_array = np.array(frame)

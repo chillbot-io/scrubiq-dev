@@ -2,18 +2,22 @@
 
 import json
 import logging
+import os
 import re
 import time
 from typing import List
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ...core import ChiefResident
 from ...prompts import SYSTEM_PROMPT
 from ...types import PrivacyMode
-from ...constants import MAX_CONTEXT_TOKENS, CHARS_PER_TOKEN, RESPONSE_TOKEN_RESERVE
+from ...constants import (
+    MAX_CONTEXT_TOKENS, CHARS_PER_TOKEN, RESPONSE_TOKEN_RESERVE,
+    REDACT_RATE_LIMIT, CHAT_RATE_LIMIT, API_RATE_WINDOW_SECONDS,
+)
 from ..dependencies import require_unlocked
 from .schemas import (
     RedactRequest, RedactResponse, SpanInfo, ReviewInfo,
@@ -21,6 +25,91 @@ from .schemas import (
     ChatRequest, ChatResponse,
     TokenInfo,
 )
+
+# Rate limit trackers (per IP)
+_redact_attempts: dict = {}
+_chat_attempts: dict = {}
+_last_cleanup = time.time()
+
+# Limits to prevent memory exhaustion
+_MAX_TRACKED_IPS = 10000
+_CLEANUP_INTERVAL = 300  # 5 minutes
+
+# Environment variable to trust proxy headers (shared with auth.py)
+_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
+_TRUSTED_PROXIES = set(
+    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
+)
+
+
+def _get_client_ip(request: Request) -> str:
+    """Get client IP address securely (with proxy support)."""
+    direct_ip = request.client.host if request.client else "unknown"
+
+    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            client_ip = forwarded.split(",")[0].strip()
+            if client_ip:
+                return client_ip
+
+    return direct_ip
+
+
+def _cleanup_expired_entries(tracker: dict, window: int) -> None:
+    """Remove expired entries from rate limit tracker."""
+    global _last_cleanup
+    current_time = time.time()
+
+    if current_time - _last_cleanup < _CLEANUP_INTERVAL:
+        return
+
+    _last_cleanup = current_time
+    expired = [
+        ip for ip, (_, first_time) in tracker.items()
+        if current_time - first_time > window
+    ]
+    for ip in expired:
+        del tracker[ip]
+
+
+def _check_rate_limit(
+    request: Request,
+    tracker: dict,
+    limit: int,
+    window: int,
+    endpoint_name: str
+) -> None:
+    """Check rate limit for an endpoint."""
+    _cleanup_expired_entries(tracker, window)
+
+    client_ip = _get_client_ip(request)  # SECURITY: Use proxy-aware IP extraction
+    current_time = time.time()
+
+    # Prevent memory exhaustion
+    if len(tracker) >= _MAX_TRACKED_IPS and client_ip not in tracker:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporarily unavailable due to high load"
+        )
+
+    if client_ip in tracker:
+        count, first_time = tracker[client_ip]
+
+        if current_time - first_time > window:
+            tracker[client_ip] = (1, current_time)
+        else:
+            if count >= limit:
+                remaining = int(window - (current_time - first_time))
+                logger.warning(f"Rate limit exceeded for {endpoint_name} from {client_ip}")
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Too many {endpoint_name} requests. Try again in {remaining} seconds.",
+                    headers={"Retry-After": str(remaining)}
+                )
+            tracker[client_ip] = (count + 1, first_time)
+    else:
+        tracker[client_ip] = (1, current_time)
 
 # SSE stream safety limits
 SSE_MAX_RESPONSE_CHARS = 500_000  # 500KB max response size
@@ -31,8 +120,13 @@ router = APIRouter(tags=["core"])
 
 
 @router.post("/redact", response_model=RedactResponse)
-def redact(req: RedactRequest, cr: ChiefResident = Depends(require_unlocked)):
+def redact(
+    req: RedactRequest,
+    request: Request,
+    cr: ChiefResident = Depends(require_unlocked)
+):
     """Detect and redact PHI/PII from text."""
+    _check_rate_limit(request, _redact_attempts, REDACT_RATE_LIMIT, API_RATE_WINDOW_SECONDS, "redact")
     result = cr.redact(req.text)
 
     return RedactResponse(
@@ -72,10 +166,15 @@ def restore(req: RestoreRequest, cr: ChiefResident = Depends(require_unlocked)):
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
+def chat(
+    req: ChatRequest,
+    request: Request,
+    cr: ChiefResident = Depends(require_unlocked)
+):
     """Full chat flow: redact user message → LLM → restore response."""
+    _check_rate_limit(request, _chat_attempts, CHAT_RATE_LIMIT, API_RATE_WINDOW_SECONDS, "chat")
     message = req.text
-    
+
     if req.file_ids:
         file_contents = []
         for job_id in req.file_ids:
@@ -119,9 +218,14 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
 
 
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
+def chat_stream(
+    req: ChatRequest,
+    request: Request,
+    cr: ChiefResident = Depends(require_unlocked)
+):
     """Streaming chat flow with SSE."""
-    
+    _check_rate_limit(request, _chat_attempts, CHAT_RATE_LIMIT, API_RATE_WINDOW_SECONDS, "chat")
+
     def estimate_tokens(text: str) -> int:
         return len(text) // CHARS_PER_TOKEN
     
@@ -201,13 +305,14 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked))
                 for s in redaction.spans
             ]
             
+            # SECURITY: Don't expose original PHI in SSE stream
             redaction_event = {
                 "type": "redaction",
-                "user_original": message,
                 "user_redacted": redaction.redacted,
                 "user_normalized": redaction.normalized_input,
                 "spans": all_spans,
                 "conversation_id": cr._current_conversation_id,
+                "has_phi": len(all_spans) > 0,
             }
             yield f"data: {json.dumps(redaction_event)}\n\n"
             
@@ -290,6 +395,7 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked))
             yield f"data: {json.dumps(done_event)}\n\n"
             
         except Exception as e:
+            # SECURITY: Log full error server-side, return generic message to client
             logger.error(f"Stream error: {type(e).__name__}: {e}")
             # Map known errors to user-friendly messages, hide internal details
             error_msg = str(e)

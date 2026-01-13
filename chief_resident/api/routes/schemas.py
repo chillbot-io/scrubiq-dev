@@ -86,10 +86,12 @@ class RestoreResponse(BaseModel):
 class ChatRequest(BaseModel):
     """Request to chat with LLM using PHI-safe pipeline."""
     text: str = Field(..., max_length=MAX_TEXT_LENGTH)
-    model: str = Field(default="claude-3.5-sonnet")
-    provider: Optional[str] = Field(default=None)
-    conversation_id: Optional[str] = Field(default=None)
-    file_ids: Optional[List[str]] = Field(default=None)
+    # SECURITY: Validate model/provider to prevent injection
+    model: str = Field(default="claude-3.5-sonnet", pattern=r"^[a-z0-9._-]{1,64}$")
+    provider: Optional[str] = Field(default=None, pattern=r"^[a-z0-9_-]{1,32}$")
+    conversation_id: Optional[str] = Field(default=None, max_length=64)
+    # SECURITY: Limit number of file IDs to prevent abuse
+    file_ids: Optional[List[str]] = Field(default=None, max_length=20)
 
 
 class ChatResponse(BaseModel):
@@ -180,7 +182,7 @@ class ConversationCreate(BaseModel):
 
 class ConversationUpdate(BaseModel):
     """Request to update conversation metadata."""
-    title: str
+    title: str = Field(..., min_length=1, max_length=500)
 
 
 class ConversationResponse(BaseModel):

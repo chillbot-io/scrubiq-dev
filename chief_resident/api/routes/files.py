@@ -1,5 +1,8 @@
 """File upload routes."""
 
+import logging
+import os
+import time
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request
 from fastapi.responses import Response
@@ -12,6 +15,7 @@ from .schemas import (
     UploadResponse, UploadStatusResponse, UploadResultResponse, SpanInfo,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["files"])
 
 # File upload rate limiting: 20 uploads per minute per IP
@@ -36,7 +40,20 @@ async def upload_file(
     )
 
     from ...files.validators import validate_file, FileValidationError, sanitize_filename
-    
+
+    # SECURITY: Check Content-Length header BEFORE reading file to prevent OOM
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            size = int(content_length)
+            if size > MAX_FILE_SIZE_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File too large. Maximum size is {MAX_FILE_SIZE_BYTES // (1024*1024)}MB"
+                )
+        except ValueError:
+            pass  # Invalid Content-Length, will be caught by validate_file
+
     content = await file.read()
     safe_filename = sanitize_filename(file.filename or "unknown")
     
