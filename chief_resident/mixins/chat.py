@@ -55,35 +55,42 @@ class ChatMixin:
 
     def _get_cross_conversation_context(self, exclude_conv_id: Optional[str] = None) -> List[Dict[str, str]]:
         """Get last N messages from previous conversations for context."""
-        # Use memory store if available for better retrieval
-        if hasattr(self, '_memory') and self._memory:
-            return self._memory.get_recent_context(
-                exclude_conversation_id=exclude_conv_id,
-                limit=CROSS_CONVERSATION_CONTEXT_COUNT,
-            )
-        
-        # Fallback to direct conversation query
-        if not self._conversations:
+        try:
+            # Use memory store if available for better retrieval
+            memory = getattr(self, '_memory', None)
+            if memory is not None:
+                return memory.get_recent_context(
+                    exclude_conversation_id=exclude_conv_id,
+                    limit=CROSS_CONVERSATION_CONTEXT_COUNT,
+                )
+
+            # Fallback to direct conversation query
+            conversations = getattr(self, '_conversations', None)
+            if conversations is None:
+                return []
+
+            messages = []
+            convs = conversations.list(limit=10)
+
+            for conv in convs:
+                if exclude_conv_id and conv.id == exclude_conv_id:
+                    continue
+
+                conv_messages = conversations.get_messages(conv.id)
+                for msg in conv_messages:
+                    # SECURITY: Ensure redacted_content exists and is non-empty
+                    if msg.redacted_content and msg.role in ('user', 'assistant'):
+                        messages.append({
+                            "role": msg.role,
+                            "content": msg.redacted_content,
+                        })
+                        if len(messages) >= CROSS_CONVERSATION_CONTEXT_COUNT:
+                            return messages
+
+            return messages
+        except Exception as e:
+            logger.warning(f"Failed to get cross-conversation context: {e}")
             return []
-        
-        messages = []
-        convs = self._conversations.list(limit=10)
-        
-        for conv in convs:
-            if exclude_conv_id and conv.id == exclude_conv_id:
-                continue
-            
-            conv_messages = self._conversations.get_messages(conv.id)
-            for msg in conv_messages:
-                if msg.redacted_content and msg.role in ('user', 'assistant'):
-                    messages.append({
-                        "role": msg.role,
-                        "content": msg.redacted_content,
-                    })
-                    if len(messages) >= CROSS_CONVERSATION_CONTEXT_COUNT:
-                        return messages
-        
-        return messages
 
     def _build_llm_messages(
         self,

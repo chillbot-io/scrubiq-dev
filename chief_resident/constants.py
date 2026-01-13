@@ -9,6 +9,10 @@ __all__ = [
     # Rate limiting
     "UNLOCK_RATE_LIMIT",
     "UNLOCK_RATE_WINDOW_SECONDS",
+    "REDACT_RATE_LIMIT",
+    "UPLOAD_RATE_LIMIT",
+    "CHAT_RATE_LIMIT",
+    "API_RATE_WINDOW_SECONDS",
     # Timeouts
     "DATABASE_LOCK_TIMEOUT",
     "MODEL_LOAD_TIMEOUT",
@@ -39,6 +43,7 @@ __all__ = [
     "MAX_PAGE_WORKERS",
     "MIN_NATIVE_TEXT_LENGTH",
     "MAX_FILE_SIZE_BYTES",
+    "MAX_SPREADSHEET_ROWS",
     # Detection
     "MAX_DETECTOR_WORKERS",
     "MIN_NAME_LENGTH",
@@ -59,6 +64,12 @@ __all__ = [
 # --- RATE LIMITING ---
 UNLOCK_RATE_LIMIT = 5  # Max attempts per window
 UNLOCK_RATE_WINDOW_SECONDS = 60
+
+# Rate limits for resource-intensive endpoints (per IP)
+REDACT_RATE_LIMIT = 30  # Max redact requests per window
+UPLOAD_RATE_LIMIT = 10  # Max file uploads per window
+CHAT_RATE_LIMIT = 20    # Max chat requests per window
+API_RATE_WINDOW_SECONDS = 60  # Window for API rate limits
 
 # --- TIMEOUTS (seconds) ---
 DATABASE_LOCK_TIMEOUT = 30.0
@@ -95,6 +106,7 @@ MAX_DOCUMENT_PAGES = 50
 MAX_PAGE_WORKERS = 4
 MIN_NATIVE_TEXT_LENGTH = 20  # Below this, assume scanned/image
 MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50MB file upload limit
+MAX_SPREADSHEET_ROWS = 10000  # Per-sheet row limit (prevents DoS via large spreadsheets)
 
 # --- DETECTION ---
 MAX_DETECTOR_WORKERS = 8

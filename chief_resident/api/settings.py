@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from ..types import KNOWN_ENTITY_TYPES
 from ..llm_client import AnthropicClient, OpenAIClient
-from .dependencies import get_chief_resident
+from .dependencies import get_chief_resident, require_unlocked
 
 logger = logging.getLogger(__name__)
 
@@ -313,7 +313,7 @@ async def update_settings(
 
 
 @router.get("/entity-types", response_model=EntityTypesResponse)
-async def get_entity_types() -> EntityTypesResponse:
+async def get_entity_types(_=Depends(require_unlocked)) -> EntityTypesResponse:
     """
     Get available entity types for PHI/PII detection.
     
@@ -353,7 +353,7 @@ async def get_entity_types() -> EntityTypesResponse:
 
 
 @router.get("/providers", response_model=ProvidersResponse)
-async def get_providers() -> ProvidersResponse:
+async def get_providers(_=Depends(require_unlocked)) -> ProvidersResponse:
     """
     Get available LLM providers and their models.
     

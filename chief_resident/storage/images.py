@@ -187,7 +187,14 @@ class ImageStore:
         )
         
         # Construct full path and read encrypted file
-        file_path = self._images_dir.parent / info.encrypted_path
+        file_path = (self._images_dir.parent / info.encrypted_path).resolve()
+
+        # Security: Validate path is within images directory (prevent path traversal)
+        images_dir_resolved = self._images_dir.resolve()
+        if not str(file_path).startswith(str(images_dir_resolved)):
+            logger.error(f"Path traversal attempt detected: {file_path}")
+            return None
+
         if not file_path.exists():
             logger.error(f"Image file not found: {file_path}")
             return None
