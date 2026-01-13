@@ -7,7 +7,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 
 from ...core import ChiefResident
-from ...constants import MAX_PAGINATION_LIMIT
+from ...constants import API_RATE_WINDOW_SECONDS, MAX_PAGINATION_LIMIT
 from ..dependencies import require_unlocked
 from .schemas import ReviewItem, AuditEntry, AuditVerifyResponse
 
@@ -104,6 +104,7 @@ def reject_review(
 
 @router.get("/audits", response_model=List[AuditEntry])
 def list_audits(
+    request: Request,
     limit: int = Query(default=100, ge=1, le=MAX_PAGINATION_LIMIT),
     cr: ChiefResident = Depends(require_unlocked),
 ):
