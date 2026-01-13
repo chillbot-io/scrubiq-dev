@@ -17,6 +17,7 @@ Constraints:
 - New span confidence = anchor.confidence × 0.90
 """
 
+import heapq
 import logging
 import re
 from pathlib import Path

@@ -548,6 +548,11 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             logger.warning(f"FileProcessor init failed: {e}")
             self._file_processor = None
 
+    # --- GEO SIGNALS ---
+    def _get_geo_signals(self):
+        """Load geographic signals for facility redaction decisions."""
+        return load_geo_signals(self.config.dictionaries_dir)
+
     # --- ENTITY GRAPH MANAGEMENT ---
     def _ensure_entity_graph(self):
         """Ensure entity graph is initialized for current conversation."""

@@ -208,26 +208,25 @@ class SignatureDetector:
 
         Uses adaptive thresholding which handles varying lighting.
         """
-        with self._lock:
-            if self._initialized or self._loading:
-                return
-            self._loading = True
-        
-        thread = threading.Thread(target=self._background_load, daemon=True)
-        thread.start()
-    
-    def _background_load(self) -> None:
-        """Background thread for model loading."""
-        try:
-            self._load_model()
-            self.warm_up()
-        except Exception as e:
-            self._load_error = e
-            logger.error(f"Background signature detection loading failed: {e}")
-        finally:
-            self._ready_event.set()
-    
-    def await_ready(self, timeout: float = MODEL_LOAD_TIMEOUT) -> bool:
+        # Convert to grayscale if needed
+        if len(image.shape) == 3:
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        else:
+            gray = image
+
+        # Adaptive threshold - handles varying lighting
+        binary = cv2.adaptiveThreshold(
+            gray,
+            255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY_INV,
+            self.ADAPTIVE_BLOCK_SIZE,
+            self.ADAPTIVE_C
+        )
+
+        return binary
+
+    def _find_contours(self, binary: np.ndarray) -> List[Tuple[np.ndarray, dict]]:
         """
         Find connected ink regions and compute their properties.
 
