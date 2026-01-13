@@ -199,6 +199,42 @@ class GatewayClient:
         
         return None  # Valid
 
+    def _validate_messages(self, messages: List[Dict[str, str]]) -> None:
+        """
+        Validate messages parameter to prevent DoS and injection attacks.
+
+        Raises:
+            ValueError: If messages are invalid
+        """
+        if not isinstance(messages, list):
+            raise ValueError("Messages must be a list")
+        if len(messages) == 0:
+            raise ValueError("At least one message is required")
+        if len(messages) > 100:
+            raise ValueError("Maximum 100 messages per request")
+
+        total_content_size = 0
+        max_content_size = 10 * 1024 * 1024  # 10MB total content limit
+
+        for i, msg in enumerate(messages):
+            if not isinstance(msg, dict):
+                raise ValueError(f"Message {i} must be a dict")
+            if "role" not in msg:
+                raise ValueError(f"Message {i} missing 'role' field")
+            if "content" not in msg:
+                raise ValueError(f"Message {i} missing 'content' field")
+            if msg["role"] not in ("user", "assistant", "system"):
+                raise ValueError(f"Invalid role in message {i}")
+            content = msg.get("content", "")
+            if not isinstance(content, str):
+                raise ValueError(f"Message {i} content must be a string")
+            if len(content) > 1_000_000:  # 1MB per message
+                raise ValueError(f"Message {i} content too long (max 1MB)")
+            total_content_size += len(content)
+
+        if total_content_size > max_content_size:
+            raise ValueError(f"Total message content too large (max 10MB)")
+
     def chat(
         self,
         messages: List[Dict[str, str]],
@@ -206,20 +242,23 @@ class GatewayClient:
     ) -> GatewayResponse:
         """
         Send chat request to gateway with retry logic.
-        
+
         Args:
             messages: List of {"role": "user"|"assistant", "content": "..."}
             model: Model to use (must be in ALLOWED_MODELS)
-        
+
         Returns:
             GatewayResponse
-        
+
         Raises:
             GatewayStubError: If httpx not installed
             GatewayAuthError: If authentication fails
-            ValueError: If model not in allowed list
+            ValueError: If model not in allowed list or invalid messages
         """
         start = time.time()
+
+        # SECURITY: Validate messages to prevent DoS/injection
+        self._validate_messages(messages)
 
         # Use instance's allowed_models - SECURITY: Don't expose allowed list in error
         if not validate_model(model, self.allowed_models):
