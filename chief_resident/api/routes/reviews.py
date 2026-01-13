@@ -4,7 +4,7 @@ import os
 import time
 import logging
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from ...core import ChiefResident
 from ...constants import MAX_PAGINATION_LIMIT
