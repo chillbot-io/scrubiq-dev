@@ -1,4 +1,8 @@
-"""Extended tests for detectors/ml_onnx.py - covering untested functions."""
+"""Extended tests for detectors/ml_onnx.py - covering untested functions.
+
+Requires: numpy
+If tests fail with ImportError, install: pip install numpy
+"""
 
 import pytest
 import tempfile
@@ -6,8 +10,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-# Numpy is required for ML tests - skip module if not available
-np = pytest.importorskip("numpy")
+import numpy as np
 
 from chief_resident.types import Span, Tier
 from chief_resident.detectors.ml_onnx import (

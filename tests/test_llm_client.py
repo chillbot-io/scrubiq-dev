@@ -18,8 +18,8 @@ API Reference:
 import pytest
 import os
 import threading
-from unittest.mock import patch, MagicMock
-from typing import Optional, List, Dict
+from unittest.mock import MagicMock
+from typing import List, Dict
 
 from chief_resident.llm_client import (
     LLMResponse,
@@ -198,107 +198,96 @@ class TestAnthropicClient:
         # Model is passed to chat(), not stored on client
         assert hasattr(client, 'chat')
     
-    @patch('anthropic.Anthropic')
-    def test_chat_returns_llm_response(self, mock_anthropic_class, 
-                                        anthropic_client, mock_anthropic_response):
+    def test_chat_returns_llm_response(self, anthropic_client, mock_anthropic_response):
         """chat() must return LLMResponse object."""
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_anthropic_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("Hello, Claude!"))
-        
+
         assert isinstance(result, LLMResponse), (
             f"Expected LLMResponse, got {type(result).__name__}"
         )
     
-    @patch('anthropic.Anthropic')
-    def test_chat_response_text(self, mock_anthropic_class,
-                                   anthropic_client, mock_anthropic_response):
+    def test_chat_response_text(self, anthropic_client, mock_anthropic_response):
         """chat() response must have text from API."""
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_anthropic_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("Hello!"))
-        
+
         assert result.text == "Hello! How can I help you?"
     
-    @patch('anthropic.Anthropic')
-    def test_chat_response_token_counts(self, mock_anthropic_class,
-                                        anthropic_client, mock_anthropic_response):
+    def test_chat_response_token_counts(self, anthropic_client, mock_anthropic_response):
         """chat() response must have token counts in usage dict."""
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_anthropic_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("Hello!"))
-        
+
         assert result.usage is not None
         assert result.usage["input_tokens"] == 15
         assert result.usage["output_tokens"] == 8
         assert result.tokens_used == 23
     
-    @patch('anthropic.Anthropic')
-    def test_chat_api_error_returns_error_response(self, mock_anthropic_class, anthropic_client):
+    def test_chat_api_error_returns_error_response(self, anthropic_client):
         """API errors should return LLMResponse with success=False."""
         mock_client = MagicMock()
         mock_client.messages.create.side_effect = Exception("API Error: Rate limit")
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("Hello!"))
-        
+
         assert isinstance(result, LLMResponse)
         assert result.success is False
         assert result.error is not None
     
-    @patch('anthropic.Anthropic')
-    def test_chat_timeout_returns_error_response(self, mock_anthropic_class, anthropic_client):
+    def test_chat_timeout_returns_error_response(self, anthropic_client):
         """Timeout should return LLMResponse with success=False."""
         mock_client = MagicMock()
         mock_client.messages.create.side_effect = TimeoutError("Request timeout")
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("Hello!"))
-        
+
         assert isinstance(result, LLMResponse)
         assert result.success is False
     
-    @patch('anthropic.Anthropic')
-    def test_chat_with_system_prompt(self, mock_anthropic_class,
-                                     anthropic_client, mock_anthropic_response):
+    def test_chat_with_system_prompt(self, anthropic_client, mock_anthropic_response):
         """chat() should support system prompt."""
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_anthropic_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(
             make_messages("Hello!"),
             system="You are a helpful assistant."
         )
-        
+
         # Should have called API with system prompt
         call_args = mock_client.messages.create.call_args
         if call_args:
             # Verify system was passed
             assert 'system' in call_args.kwargs
     
-    @patch('anthropic.Anthropic')
-    def test_chat_connection_error_returns_error_response(self, mock_anthropic_class, anthropic_client):
+    def test_chat_connection_error_returns_error_response(self, anthropic_client):
         """Connection errors should return LLMResponse with success=False."""
         mock_client = MagicMock()
         mock_client.messages.create.side_effect = ConnectionError("Network unreachable")
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("Hello!"))
-        
+
         assert isinstance(result, LLMResponse)
         assert result.success is False
 
@@ -335,85 +324,76 @@ class TestOpenAIClient:
         assert len(models) > 0
         assert any("gpt" in m.lower() or "o1" in m.lower() for m in models)
     
-    @patch('openai.OpenAI')
-    def test_chat_returns_llm_response(self, mock_openai_class,
-                                       openai_client, mock_openai_response):
+    def test_chat_returns_llm_response(self, openai_client, mock_openai_response):
         """chat() must return LLMResponse object."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = mock_openai_response
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         result = openai_client.chat(make_messages("Hello, GPT!"))
-        
+
         assert isinstance(result, LLMResponse), (
             f"Expected LLMResponse, got {type(result).__name__}"
         )
-    
-    @patch('openai.OpenAI')
-    def test_chat_response_text(self, mock_openai_class,
-                                   openai_client, mock_openai_response):
+
+    def test_chat_response_text(self, openai_client, mock_openai_response):
         """chat() response must have text from API."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = mock_openai_response
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         result = openai_client.chat(make_messages("Hello!"))
-        
+
         assert result.text == "Hello! How can I help you?"
-    
-    @patch('openai.OpenAI')
-    def test_chat_response_token_counts(self, mock_openai_class,
-                                        openai_client, mock_openai_response):
+
+    def test_chat_response_token_counts(self, openai_client, mock_openai_response):
         """chat() response must have token counts."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.return_value = mock_openai_response
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         result = openai_client.chat(make_messages("Hello!"))
-        
+
         assert result.usage is not None
         assert result.usage["input_tokens"] == 15
         assert result.usage["output_tokens"] == 8
-    
-    @patch('openai.OpenAI')
-    def test_chat_api_error_returns_error_response(self, mock_openai_class, openai_client):
+
+    def test_chat_api_error_returns_error_response(self, openai_client):
         """API errors should return LLMResponse with success=False."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = Exception("API Error")
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         result = openai_client.chat(make_messages("Hello!"))
-        
+
         assert isinstance(result, LLMResponse)
         assert result.success is False
-    
-    @patch('openai.OpenAI')
-    def test_chat_timeout_returns_error_response(self, mock_openai_class, openai_client):
+
+    def test_chat_timeout_returns_error_response(self, openai_client):
         """Timeout should return LLMResponse with success=False."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = TimeoutError("Timeout")
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         result = openai_client.chat(make_messages("Hello!"))
-        
+
         assert isinstance(result, LLMResponse)
         assert result.success is False
-    
-    @patch('openai.OpenAI')
-    def test_chat_connection_error_returns_error_response(self, mock_openai_class, openai_client):
+
+    def test_chat_connection_error_returns_error_response(self, openai_client):
         """Connection errors should return LLMResponse with success=False."""
         mock_client = MagicMock()
         mock_client.chat.completions.create.side_effect = ConnectionError("Connection refused")
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         result = openai_client.chat(make_messages("Hello!"))
-        
+
         assert isinstance(result, LLMResponse)
         assert result.success is False
 
@@ -480,9 +460,8 @@ class TestLLMResponse:
 
 class TestLLMEdgeCases:
     """Test edge cases for LLM clients."""
-    
-    @patch('anthropic.Anthropic')
-    def test_long_message_handling(self, mock_class, anthropic_client):
+
+    def test_long_message_handling(self, anthropic_client):
         """Very long messages should be handled."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -491,14 +470,13 @@ class TestLLMEdgeCases:
         mock_client.messages.create.return_value = mock_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         long_message = "word " * 50000  # ~250KB of text
         result = anthropic_client.chat(make_messages(long_message))
-        
+
         assert isinstance(result, LLMResponse)
-    
-    @patch('anthropic.Anthropic')
-    def test_unicode_message_handling(self, mock_class, anthropic_client):
+
+    def test_unicode_message_handling(self, anthropic_client):
         """Unicode messages should be handled correctly."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -507,15 +485,14 @@ class TestLLMEdgeCases:
         mock_client.messages.create.return_value = mock_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("日本語テスト 🏥"))
-        
+
         assert isinstance(result, LLMResponse)
         # Response text should preserve unicode
         assert "你好" in result.text or "🎉" in result.text
-    
-    @patch('anthropic.Anthropic')
-    def test_special_characters_in_message(self, mock_class, anthropic_client):
+
+    def test_special_characters_in_message(self, anthropic_client):
         """Special characters should be handled."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -524,14 +501,13 @@ class TestLLMEdgeCases:
         mock_client.messages.create.return_value = mock_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         special_message = "<script>alert('xss')</script> & \"quotes\" 'apostrophe'"
         result = anthropic_client.chat(make_messages(special_message))
-        
+
         assert isinstance(result, LLMResponse)
-    
-    @patch('anthropic.Anthropic')
-    def test_newlines_in_message(self, mock_class, anthropic_client):
+
+    def test_newlines_in_message(self, anthropic_client):
         """Messages with newlines should be handled."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -540,14 +516,13 @@ class TestLLMEdgeCases:
         mock_client.messages.create.return_value = mock_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         multiline = "Line 1\nLine 2\n\nLine 4\r\nLine 5"
         result = anthropic_client.chat(make_messages(multiline))
-        
+
         assert isinstance(result, LLMResponse)
-    
-    @patch('anthropic.Anthropic')
-    def test_whitespace_only_message(self, mock_class, anthropic_client):
+
+    def test_whitespace_only_message(self, anthropic_client):
         """Whitespace-only messages should be handled."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -556,9 +531,9 @@ class TestLLMEdgeCases:
         mock_client.messages.create.return_value = mock_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         result = anthropic_client.chat(make_messages("   \t\n   "))
-        
+
         assert isinstance(result, LLMResponse)
 
 
@@ -568,9 +543,8 @@ class TestLLMEdgeCases:
 
 class TestLLMConcurrency:
     """Test concurrent client usage."""
-    
-    @patch('anthropic.Anthropic')
-    def test_concurrent_anthropic_calls(self, mock_class, anthropic_client):
+
+    def test_concurrent_anthropic_calls(self, anthropic_client):
         """Multiple concurrent calls should be handled safely."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -579,28 +553,27 @@ class TestLLMConcurrency:
         mock_client.messages.create.return_value = mock_response
         anthropic_client._client = mock_client
         anthropic_client._initialized = True
-        
+
         results = []
         errors = []
-        
+
         def make_call(i):
             try:
                 result = anthropic_client.chat(make_messages(f"Message {i}"))
                 results.append(result)
             except Exception as e:
                 errors.append(e)
-        
+
         threads = [threading.Thread(target=make_call, args=(i,)) for i in range(10)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
-        
+
         assert len(errors) == 0, f"Concurrent errors: {errors}"
         assert len(results) == 10
-    
-    @patch('openai.OpenAI')
-    def test_concurrent_openai_calls(self, mock_class, openai_client):
+
+    def test_concurrent_openai_calls(self, openai_client):
         """Multiple concurrent OpenAI calls should be handled safely."""
         mock_client = MagicMock()
         mock_response = MagicMock()
@@ -612,23 +585,23 @@ class TestLLMConcurrency:
         mock_client.chat.completions.create.return_value = mock_response
         openai_client._client = mock_client
         openai_client._initialized = True
-        
+
         results = []
         errors = []
-        
+
         def make_call(i):
             try:
                 result = openai_client.chat(make_messages(f"Message {i}"))
                 results.append(result)
             except Exception as e:
                 errors.append(e)
-        
+
         threads = [threading.Thread(target=make_call, args=(i,)) for i in range(10)]
         for t in threads:
             t.start()
         for t in threads:
             t.join()
-        
+
         assert len(errors) == 0, f"Concurrent errors: {errors}"
         assert len(results) == 10
 
