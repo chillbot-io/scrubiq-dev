@@ -15,6 +15,11 @@ router = APIRouter(tags=["auth"])
 
 # In-memory rate limit tracker for unlock attempts
 _unlock_attempts: dict = {}
+_last_cleanup = time.time()
+
+# Limits to prevent memory exhaustion
+_MAX_TRACKED_IPS = 10000
+_CLEANUP_INTERVAL = 300  # 5 minutes
 
 # Environment variable to trust proxy headers
 _TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
@@ -26,25 +31,57 @@ _TRUSTED_PROXIES = set(
 def _get_client_ip(request: Request) -> str:
     """Get client IP address securely."""
     direct_ip = request.client.host if request.client else "unknown"
-    
+
     if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
         forwarded = request.headers.get("x-forwarded-for")
         if forwarded:
             client_ip = forwarded.split(",")[0].strip()
             if client_ip:
                 return client_ip
-    
+
     return direct_ip
+
+
+def _cleanup_expired_entries(tracker: dict, window: int) -> None:
+    """Remove expired entries from rate limit tracker."""
+    global _last_cleanup
+    current_time = time.time()
+
+    # Only cleanup periodically to avoid overhead
+    if current_time - _last_cleanup < _CLEANUP_INTERVAL:
+        return
+
+    _last_cleanup = current_time
+    expired = [
+        ip for ip, (_, first_time) in tracker.items()
+        if current_time - first_time > window
+    ]
+    for ip in expired:
+        del tracker[ip]
+
+    if expired:
+        logger.debug(f"Cleaned up {len(expired)} expired rate limit entries")
 
 
 def _check_unlock_rate_limit(request: Request) -> None:
     """Check rate limit for unlock endpoint."""
+    # Periodic cleanup to prevent memory growth
+    _cleanup_expired_entries(_unlock_attempts, UNLOCK_RATE_WINDOW_SECONDS)
+
     client_ip = _get_client_ip(request)
     current_time = time.time()
-    
+
+    # Prevent memory exhaustion from too many tracked IPs
+    if len(_unlock_attempts) >= _MAX_TRACKED_IPS and client_ip not in _unlock_attempts:
+        logger.warning(f"Rate limit tracker full ({_MAX_TRACKED_IPS} IPs), rejecting new IP")
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporarily unavailable due to high load"
+        )
+
     if client_ip in _unlock_attempts:
         count, first_time = _unlock_attempts[client_ip]
-        
+
         if current_time - first_time > UNLOCK_RATE_WINDOW_SECONDS:
             _unlock_attempts[client_ip] = (1, current_time)
         else:

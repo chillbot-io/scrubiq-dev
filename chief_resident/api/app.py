@@ -166,7 +166,8 @@ except ImportError:
 
 # SECURITY MIDDLEWARE
 
-# Maximum request body size (10MB default, file uploads have separate limits)
+# Maximum request body size for non-file endpoints (10MB default)
+# File uploads bypass this limit and use MAX_FILE_SIZE_BYTES from constants.py (50MB)
 MAX_REQUEST_BODY_SIZE = int(os.environ.get("MAX_REQUEST_SIZE_MB", "10")) * 1024 * 1024
 
 
@@ -295,8 +296,8 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
             # Use client-provided ID (validated)
             pass
         else:
-            # Generate new ID
-            request_id = uuid.uuid4().hex[:8]
+            # Generate new ID (16 hex chars = 64 bits for better uniqueness)
+            request_id = uuid.uuid4().hex[:16]
         
         request.state.request_id = request_id
         

@@ -28,6 +28,28 @@ from .schemas import (
 # Rate limit trackers (per IP)
 _redact_attempts: dict = {}
 _chat_attempts: dict = {}
+_last_cleanup = time.time()
+
+# Limits to prevent memory exhaustion
+_MAX_TRACKED_IPS = 10000
+_CLEANUP_INTERVAL = 300  # 5 minutes
+
+
+def _cleanup_expired_entries(tracker: dict, window: int) -> None:
+    """Remove expired entries from rate limit tracker."""
+    global _last_cleanup
+    current_time = time.time()
+
+    if current_time - _last_cleanup < _CLEANUP_INTERVAL:
+        return
+
+    _last_cleanup = current_time
+    expired = [
+        ip for ip, (_, first_time) in tracker.items()
+        if current_time - first_time > window
+    ]
+    for ip in expired:
+        del tracker[ip]
 
 
 def _check_rate_limit(
@@ -38,14 +60,22 @@ def _check_rate_limit(
     endpoint_name: str
 ) -> None:
     """Check rate limit for an endpoint."""
+    _cleanup_expired_entries(tracker, window)
+
     client_ip = request.client.host if request.client else "unknown"
     current_time = time.time()
+
+    # Prevent memory exhaustion
+    if len(tracker) >= _MAX_TRACKED_IPS and client_ip not in tracker:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporarily unavailable due to high load"
+        )
 
     if client_ip in tracker:
         count, first_time = tracker[client_ip]
 
         if current_time - first_time > window:
-            # Window expired, reset
             tracker[client_ip] = (1, current_time)
         else:
             if count >= limit:

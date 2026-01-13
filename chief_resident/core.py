@@ -411,8 +411,13 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
             self._models_loading = True
             self._llm_loading = True
-            self._background_threads = []
-            
+
+            # Clean up any completed threads from previous unlock cycles
+            if hasattr(self, '_background_threads'):
+                self._background_threads = [t for t in self._background_threads if t.is_alive()]
+            else:
+                self._background_threads = []
+
             for name, target in [
                 ("llm-loader", self._load_llm_background),
                 ("detector-loader", self._load_detectors_background),

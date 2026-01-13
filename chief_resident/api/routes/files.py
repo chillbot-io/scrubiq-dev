@@ -18,12 +18,43 @@ router = APIRouter(tags=["files"])
 
 # Rate limit tracker for uploads (per IP)
 _upload_attempts: dict = {}
+_last_cleanup = time.time()
+
+# Limits to prevent memory exhaustion
+_MAX_TRACKED_IPS = 10000
+_CLEANUP_INTERVAL = 300  # 5 minutes
+
+
+def _cleanup_expired_entries() -> None:
+    """Remove expired entries from rate limit tracker."""
+    global _last_cleanup
+    current_time = time.time()
+
+    if current_time - _last_cleanup < _CLEANUP_INTERVAL:
+        return
+
+    _last_cleanup = current_time
+    expired = [
+        ip for ip, (_, first_time) in _upload_attempts.items()
+        if current_time - first_time > API_RATE_WINDOW_SECONDS
+    ]
+    for ip in expired:
+        del _upload_attempts[ip]
 
 
 def _check_upload_rate_limit(request: Request) -> None:
     """Check rate limit for upload endpoint."""
+    _cleanup_expired_entries()
+
     client_ip = request.client.host if request.client else "unknown"
     current_time = time.time()
+
+    # Prevent memory exhaustion
+    if len(_upload_attempts) >= _MAX_TRACKED_IPS and client_ip not in _upload_attempts:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporarily unavailable due to high load"
+        )
 
     if client_ip in _upload_attempts:
         count, first_time = _upload_attempts[client_ip]
