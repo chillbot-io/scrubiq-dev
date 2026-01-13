@@ -39,6 +39,7 @@ __all__ = [
     "MAX_PAGE_WORKERS",
     "MIN_NATIVE_TEXT_LENGTH",
     "MAX_FILE_SIZE_BYTES",
+    "MAX_SPREADSHEET_ROWS",
     # Detection
     "MAX_DETECTOR_WORKERS",
     "MIN_NAME_LENGTH",
@@ -95,6 +96,7 @@ MAX_DOCUMENT_PAGES = 50
 MAX_PAGE_WORKERS = 4
 MIN_NATIVE_TEXT_LENGTH = 20  # Below this, assume scanned/image
 MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50MB file upload limit
+MAX_SPREADSHEET_ROWS = 10000  # Per-sheet row limit (prevents DoS via large spreadsheets)
 
 # --- DETECTION ---
 MAX_DETECTOR_WORKERS = 8

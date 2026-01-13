@@ -94,18 +94,21 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     """
     
     # Class-level preloading state
+    _preload_lock = threading.Lock()  # Protects _preload_started flag
     _preload_started = False
     _preload_complete = threading.Event()
     _preloaded_detectors: Optional["DetectorOrchestrator"] = None
     _preloaded_ocr: Optional["OCREngine"] = None
     _preload_error: Optional[str] = None
-    
+
     @classmethod
     def preload_models_async(cls, config: Optional[Config] = None):
         """Start loading ML models in background during app startup."""
-        if cls._preload_started:
-            return
-        cls._preload_started = True
+        # Use lock to prevent race condition on _preload_started check
+        with cls._preload_lock:
+            if cls._preload_started:
+                return
+            cls._preload_started = True
         
         def _preload():
             try:
@@ -360,7 +363,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
                         scrypt_n=scrypt_n,
                     )
                     self._keys.load_dek(encrypted_dek)
-                except Exception:
+                except (ValueError, RuntimeError) as e:
+                    # Log decryption failure for debugging (don't expose details to user)
+                    logger.debug(f"Key decryption failed: {e}")
                     self._pin_manager.record_failure()
                     _add_timing_jitter()
                     return False
@@ -421,8 +426,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             if _prev_conv_id is not None:
                 try:
                     self.set_current_conversation(_prev_conv_id)
-                except Exception:
-                    pass  # Conversation may have been deleted
+                except (KeyError, ValueError) as e:
+                    # Conversation may have been deleted - log and continue
+                    logger.debug(f"Could not restore conversation {_prev_conv_id}: {e}")
 
             _add_timing_jitter()
             return True

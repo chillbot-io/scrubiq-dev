@@ -1400,9 +1400,11 @@ class Redactor:
         """
         if mapping:
             # Use provided mapping directly
+            # Sort by token length (longest first) to avoid substring collisions
+            # e.g., [NAME_10] must be replaced before [NAME_1]
             result = text
-            for token, value in mapping.items():
-                result = result.replace(token, value)
+            for token in sorted(mapping.keys(), key=len, reverse=True):
+                result = result.replace(token, mapping[token])
             return result
         
         from chief_resident.types import PrivacyMode

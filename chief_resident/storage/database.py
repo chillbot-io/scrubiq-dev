@@ -30,6 +30,15 @@ try:
     _SQLCIPHER_AVAILABLE = True
     logger.info("SQLCipher available - database encryption enabled")
 except ImportError:
+    # Check if we're in production mode - SQLCipher is REQUIRED in production
+    from ..logging_utils import is_production_mode
+    if is_production_mode():
+        raise RuntimeError(
+            "SECURITY ERROR: SQLCipher is required in production mode!\n"
+            "Database encryption protects session IDs, token patterns, and audit logs.\n"
+            "Install with: pip install sqlcipher3-binary\n"
+            "Or set CHIEF_RESIDENT_ENV=development to run without encryption (NOT recommended)."
+        )
     # SECURITY WARNING: Database at rest is NOT encrypted without SQLCipher
     # This means token patterns, session metadata, and audit logs are stored in plaintext
     logger.warning(
