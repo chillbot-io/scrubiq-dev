@@ -291,10 +291,22 @@ def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked))
             
         except Exception as e:
             logger.error(f"Stream error: {type(e).__name__}: {e}")
+            # Map known errors to user-friendly messages, hide internal details
+            error_msg = str(e)
+            if "MODELS_LOADING" in error_msg:
+                user_error = "Models are still loading. Please wait a moment."
+            elif "not initialized" in error_msg.lower():
+                user_error = "Service not ready. Please try again."
+            elif "not available" in error_msg.lower():
+                user_error = error_msg  # Provider availability is safe to show
+            elif "API key" in error_msg.lower():
+                user_error = "API key not configured or invalid."
+            else:
+                user_error = "An error occurred processing your request."
+
             error_event = {
                 "type": "error",
-                "error": str(e),
-                "error_type": type(e).__name__,
+                "error": user_error,
             }
             yield f"data: {json.dumps(error_event)}\n\n"
     

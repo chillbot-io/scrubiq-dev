@@ -1,10 +1,12 @@
 """File upload routes."""
 
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request
 from fastapi.responses import Response
 
 from ...core import ChiefResident
+from ...constants import MAX_PAGINATION_LIMIT
+from ...rate_limiter import check_rate_limit
 from ..dependencies import require_unlocked
 from .schemas import (
     UploadResponse, UploadStatusResponse, UploadResultResponse, SpanInfo,
@@ -12,14 +14,27 @@ from .schemas import (
 
 router = APIRouter(tags=["files"])
 
+# File upload rate limiting: 20 uploads per minute per IP
+UPLOAD_RATE_LIMIT = 20
+UPLOAD_RATE_WINDOW_SECONDS = 60
+
 
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
     conversation_id: Optional[str] = None,
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """Upload a file for processing."""
+    # Rate limit file uploads to prevent abuse
+    check_rate_limit(
+        request,
+        action="upload",
+        limit=UPLOAD_RATE_LIMIT,
+        window_seconds=UPLOAD_RATE_WINDOW_SECONDS,
+    )
+
     from ...files.validators import validate_file, FileValidationError, sanitize_filename
     
     content = await file.read()
@@ -140,7 +155,7 @@ def download_redacted_pdf(job_id: str, cr: ChiefResident = Depends(require_unloc
 @router.get("/uploads")
 def list_uploads(
     conversation_id: Optional[str] = None,
-    limit: int = 50,
+    limit: int = Query(default=50, ge=1, le=MAX_PAGINATION_LIMIT),
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """List upload jobs."""

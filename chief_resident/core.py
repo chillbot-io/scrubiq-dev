@@ -360,7 +360,9 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
                         scrypt_n=scrypt_n,
                     )
                     self._keys.load_dek(encrypted_dek)
-                except Exception:
+                except (ValueError, KeyError, TypeError) as e:
+                    # Key derivation or DEK decryption failed (wrong PIN or corrupted data)
+                    logger.debug(f"Key load failed: {type(e).__name__}")
                     self._pin_manager.record_failure()
                     _add_timing_jitter()
                     return False

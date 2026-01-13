@@ -49,11 +49,22 @@ __all__ = [
     # Pagination
     "DEFAULT_CONVERSATION_LIMIT",
     "DEFAULT_AUDIT_LIMIT",
+    "MAX_PAGINATION_LIMIT",
+    "MAX_PAGINATION_OFFSET",
     # Memory system
     "CROSS_CONVERSATION_CONTEXT_COUNT",
     "MEMORY_CONTEXT_LIMIT",
     "MEMORY_MIN_CONFIDENCE",
     "MEMORY_EXTRACTION_ENABLED",
+    # Chat / LLM context
+    "MAX_TITLE_LENGTH",
+    "CONTEXT_PREVIEW_LENGTH",
+    "TITLE_CONTEXT_USER_LENGTH",
+    "TITLE_CONTEXT_ASSISTANT_LENGTH",
+    "TITLE_CONTEXT_SOLO_LENGTH",
+    "CONTEXT_CONVERSATIONS_LIMIT",
+    # File validation
+    "MAX_FILENAME_LENGTH",
 ]
 
 # --- RATE LIMITING ---
@@ -121,6 +132,8 @@ NAME_CONNECTORS = frozenset({
 # --- PAGINATION DEFAULTS ---
 DEFAULT_CONVERSATION_LIMIT = 50
 DEFAULT_AUDIT_LIMIT = 100
+MAX_PAGINATION_LIMIT = 500  # Maximum items per page to prevent DoS
+MAX_PAGINATION_OFFSET = 100_000  # Maximum offset to prevent resource exhaustion
 
 # --- MEMORY SYSTEM (Claude-like recall) ---
 # Number of recent messages from other conversations to include in context
@@ -135,3 +148,22 @@ MEMORY_MIN_CONFIDENCE = 0.8
 # Enable automatic memory extraction after conversations
 # Set to False to disable LLM-based memory extraction (saves tokens)
 MEMORY_EXTRACTION_ENABLED = True
+
+# --- CHAT / LLM CONTEXT ---
+# Maximum length for conversation title generation
+MAX_TITLE_LENGTH = 50
+
+# Preview length for context messages (truncation point)
+CONTEXT_PREVIEW_LENGTH = 200
+
+# Max characters for title generation context
+TITLE_CONTEXT_USER_LENGTH = 300
+TITLE_CONTEXT_ASSISTANT_LENGTH = 300
+TITLE_CONTEXT_SOLO_LENGTH = 500
+
+# Conversations to scan for cross-conversation context
+CONTEXT_CONVERSATIONS_LIMIT = 10
+
+# --- FILE VALIDATION ---
+# Maximum filename length (filesystem safe)
+MAX_FILENAME_LENGTH = 200

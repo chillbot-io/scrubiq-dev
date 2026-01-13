@@ -439,10 +439,12 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     async def global_exception_handler(request: Request, exc: Exception):
         """Catch-all exception handler that returns proper JSON."""
         request_id = getattr(request.state, 'request_id', 'unknown')
+        # Log full details internally for debugging
         logger.error(f"[{request_id}] Unhandled exception: {type(exc).__name__}: {exc}")
+        # Return generic error to client - don't expose exception details
         return JSONResponse(
             status_code=500,
-            content={"detail": f"Internal server error: {type(exc).__name__}"},
+            content={"detail": "Internal server error", "request_id": request_id},
             headers={"X-Request-ID": request_id},
         )
     # ROUTES

@@ -8,8 +8,35 @@ import RedactionPanel from './components/RedactionPanel';
 import Header from './components/Header';
 import SettingsPage from './components/SettingsPage';
 import { Message, SpanInfo } from './api';
+import { AlertCircle, X } from 'lucide-react';
 
 const DEFAULT_GREETING = "Welcome! How can I help you today?";
+
+// Toast notification component for errors
+function Toast({ message, onClose }: { message: string; onClose: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 5000);
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="fixed bottom-4 right-4 z-50 flex items-center gap-3 bg-red-900/90 text-red-100 px-4 py-3 rounded-lg shadow-lg border border-red-700 max-w-md animate-in slide-in-from-bottom-2"
+    >
+      <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+      <span className="text-sm">{message}</span>
+      <button
+        onClick={onClose}
+        className="shrink-0 p-1 hover:bg-red-800 rounded transition-colors"
+        aria-label="Dismiss notification"
+      >
+        <X className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
 
 function getTodayString(): string {
   return new Date().toISOString().split('T')[0];
@@ -47,6 +74,17 @@ function AppContent() {
 
   // Greeting state
   const [greeting, setGreeting] = useState(DEFAULT_GREETING);
+
+  // Error notification state
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const showError = useCallback((message: string) => {
+    setErrorMessage(message);
+  }, []);
+
+  const clearError = useCallback(() => {
+    setErrorMessage(null);
+  }, []);
 
   // Check status on mount
   useEffect(() => {
@@ -157,6 +195,7 @@ function AppContent() {
       setProviders(response.providers);
     } catch (err) {
       console.error('Failed to fetch providers:', err);
+      showError('Failed to load LLM providers. Some features may be unavailable.');
     }
   }
 
@@ -280,6 +319,7 @@ function AppContent() {
       setCurrentSpans(allSpans);
     } catch (err) {
       console.error('Failed to load conversation:', err);
+      showError('Failed to load conversation. Please try again.');
     } finally {
       setIsLoadingConversation(false);
     }
@@ -318,6 +358,9 @@ function AppContent() {
   // Main app (unlocked)
   return (
     <div className="h-screen w-screen bg-zinc-950 text-zinc-100 flex flex-col overflow-hidden">
+      {/* Error toast notification */}
+      {errorMessage && <Toast message={errorMessage} onClose={clearError} />}
+
       {/* Header */}
       <Header
         providers={providers}

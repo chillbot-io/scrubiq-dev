@@ -1,80 +1,43 @@
 """Authentication routes."""
 
-import os
-import time
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
 from ...core import ChiefResident
 from ...constants import UNLOCK_RATE_LIMIT, UNLOCK_RATE_WINDOW_SECONDS
+from ...rate_limiter import check_rate_limit, reset_rate_limit
 from ..dependencies import get_chief_resident, require_unlocked
 from .schemas import UnlockRequest, UnlockResponse, StatusResponse
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
 
-# In-memory rate limit tracker for unlock attempts
-_unlock_attempts: dict = {}
-
-# Environment variable to trust proxy headers
-_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
-_TRUSTED_PROXIES = set(
-    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
-)
-
-
-def _get_client_ip(request: Request) -> str:
-    """Get client IP address securely."""
-    direct_ip = request.client.host if request.client else "unknown"
-    
-    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            client_ip = forwarded.split(",")[0].strip()
-            if client_ip:
-                return client_ip
-    
-    return direct_ip
-
-
-def _check_unlock_rate_limit(request: Request) -> None:
-    """Check rate limit for unlock endpoint."""
-    client_ip = _get_client_ip(request)
-    current_time = time.time()
-    
-    if client_ip in _unlock_attempts:
-        count, first_time = _unlock_attempts[client_ip]
-        
-        if current_time - first_time > UNLOCK_RATE_WINDOW_SECONDS:
-            _unlock_attempts[client_ip] = (1, current_time)
-        else:
-            if count >= UNLOCK_RATE_LIMIT:
-                remaining = int(UNLOCK_RATE_WINDOW_SECONDS - (current_time - first_time))
-                logger.warning(f"Rate limit exceeded for unlock from {client_ip}")
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Too many unlock attempts. Try again in {remaining} seconds.",
-                    headers={"Retry-After": str(remaining)}
-                )
-            _unlock_attempts[client_ip] = (count + 1, first_time)
-    else:
-        _unlock_attempts[client_ip] = (1, current_time)
-
 
 @router.post("/unlock", response_model=UnlockResponse)
 def unlock(
-    req: UnlockRequest, 
+    req: UnlockRequest,
     request: Request,
     cr: ChiefResident = Depends(get_chief_resident)
 ):
     """Unlock session with PIN."""
-    _check_unlock_rate_limit(request)
-    
+    # Use persistent rate limiter (survives server restarts)
+    check_rate_limit(
+        request,
+        action="unlock",
+        limit=UNLOCK_RATE_LIMIT,
+        window_seconds=UNLOCK_RATE_WINDOW_SECONDS,
+    )
+
     try:
         success = cr.unlock(req.pin)
+        if success:
+            # Reset rate limit on successful unlock
+            reset_rate_limit(request, action="unlock")
         return UnlockResponse(success=success)
     except Exception as e:
-        return UnlockResponse(success=False, error=str(e))
+        # Log full error internally but don't expose details to client
+        logger.error(f"Unlock failed: {type(e).__name__}: {e}")
+        return UnlockResponse(success=False, error="Authentication failed")
 
 
 @router.post("/lock")

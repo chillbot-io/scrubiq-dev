@@ -1,9 +1,10 @@
 """Conversation routes."""
 
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ...core import ChiefResident
+from ...constants import MAX_PAGINATION_LIMIT, MAX_PAGINATION_OFFSET
 from ..dependencies import require_unlocked
 from .schemas import (
     ConversationCreate, ConversationUpdate, ConversationResponse,
@@ -33,8 +34,8 @@ def _convert_spans(spans_list):
 
 @router.get("/conversations", response_model=List[ConversationResponse])
 def list_conversations(
-    limit: int = 50,
-    offset: int = 0,
+    limit: int = Query(default=50, ge=1, le=MAX_PAGINATION_LIMIT),
+    offset: int = Query(default=0, ge=0, le=MAX_PAGINATION_OFFSET),
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """List conversations, most recent first."""

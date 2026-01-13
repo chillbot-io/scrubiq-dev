@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple, Union, TYPE_CHECKING
 import numpy as np
+from intervaltree import IntervalTree
 
 from ..constants import MODEL_LOAD_TIMEOUT
 

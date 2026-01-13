@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Save, Trash2, Key, Shield, Brain, Sparkles, ChevronDown, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Save, Trash2, Key, Shield, Brain, Sparkles, ChevronDown, ChevronRight, AlertCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -26,6 +26,36 @@ import {
 } from '@/api';
 import { cn } from '@/lib/utils';
 
+// Inline toast component for settings page
+function SettingsToast({ message, type, onClose }: { message: string; type: 'error' | 'success'; onClose: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 5000);
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  const bgColor = type === 'error' ? 'bg-red-900/90 border-red-700' : 'bg-emerald-900/90 border-emerald-700';
+  const textColor = type === 'error' ? 'text-red-100' : 'text-emerald-100';
+  const hoverColor = type === 'error' ? 'hover:bg-red-800' : 'hover:bg-emerald-800';
+
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 ${bgColor} ${textColor} px-4 py-3 rounded-lg shadow-lg border max-w-md`}
+    >
+      <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+      <span className="text-sm">{message}</span>
+      <button
+        onClick={onClose}
+        className={`shrink-0 p-1 ${hoverColor} rounded transition-colors`}
+        aria-label="Dismiss notification"
+      >
+        <X className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [entityTypes, setEntityTypes] = useState<EntityTypesResponse | null>(null);
@@ -48,6 +78,17 @@ export default function SettingsPage() {
   const [memoriesExpanded, setMemoriesExpanded] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
+  // Toast notification state
+  const [toast, setToast] = useState<{ message: string; type: 'error' | 'success' } | null>(null);
+
+  const showToast = useCallback((message: string, type: 'error' | 'success' = 'error') => {
+    setToast({ message, type });
+  }, []);
+
+  const clearToast = useCallback(() => {
+    setToast(null);
+  }, []);
+
   useEffect(() => {
     loadSettings();
     loadTokens();
@@ -65,6 +106,7 @@ export default function SettingsPage() {
       setMemoryStats(stats);
     } catch (err) {
       console.error('Failed to load memories:', err);
+      showToast('Failed to load memories');
     } finally {
       setMemoriesLoading(false);
     }
@@ -81,6 +123,7 @@ export default function SettingsPage() {
       }
     } catch (err) {
       console.error('Failed to delete memory:', err);
+      showToast('Failed to delete memory');
     } finally {
       setDeletingMemory(null);
     }
@@ -93,6 +136,7 @@ export default function SettingsPage() {
       setTokens(tokenList);
     } catch (err) {
       console.error('Failed to load tokens:', err);
+      showToast('Failed to load tokens');
     } finally {
       setTokensLoading(false);
     }
@@ -105,6 +149,7 @@ export default function SettingsPage() {
       setTokens(prev => prev.filter(t => t.token !== token));
     } catch (err) {
       console.error('Failed to delete token:', err);
+      showToast('Failed to delete token');
     } finally {
       setDeletingToken(null);
     }
@@ -122,6 +167,7 @@ export default function SettingsPage() {
       setAllowlist(allowlistData);
     } catch (err) {
       console.error('Failed to load settings:', err);
+      showToast('Failed to load settings. Please try refreshing the page.');
     } finally {
       setLoading(false);
     }
@@ -133,8 +179,10 @@ export default function SettingsPage() {
     try {
       await updateSettings(settings);
       setDirty(false);
+      showToast('Settings saved successfully', 'success');
     } catch (err) {
       console.error('Failed to save settings:', err);
+      showToast('Failed to save settings. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -148,6 +196,7 @@ export default function SettingsPage() {
       setNewAllowlistItem('');
     } catch (err) {
       console.error('Failed to add to allowlist:', err);
+      showToast('Failed to add term to allowlist');
     }
   }
 
@@ -157,6 +206,7 @@ export default function SettingsPage() {
       setAllowlist(result.allowlist);
     } catch (err) {
       console.error('Failed to remove from allowlist:', err);
+      showToast('Failed to remove term from allowlist');
     }
   }
 
@@ -191,6 +241,9 @@ export default function SettingsPage() {
 
   return (
     <div className="flex-1 flex flex-col bg-zinc-950">
+      {/* Toast notification */}
+      {toast && <SettingsToast message={toast.message} type={toast.type} onClose={clearToast} />}
+
       {/* Header */}
       <div className="px-8 py-6 border-b border-zinc-800 flex items-center justify-between">
         <div>
