@@ -94,10 +94,9 @@ function AppContent() {
   // Listen for session expiry
   useEffect(() => {
     function handleSessionExpired() {
-      console.log('Session expired - locking');
       handleLock();
     }
-    
+
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
   }, []);
