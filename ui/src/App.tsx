@@ -358,6 +358,14 @@ function AppContent() {
   // Main app (unlocked)
   return (
     <div className="h-screen w-screen bg-zinc-950 text-zinc-100 flex flex-col overflow-hidden">
+      {/* Skip link for accessibility - allows keyboard users to skip navigation */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-zinc-800 focus:text-zinc-100 focus:px-4 focus:py-2 focus:rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500"
+      >
+        Skip to main content
+      </a>
+
       {/* Error toast notification */}
       {errorMessage && <Toast message={errorMessage} onClose={clearError} />}
 
@@ -372,7 +380,7 @@ function AppContent() {
       />
 
       {/* Main content */}
-      <div className="flex-1 flex overflow-hidden">
+      <div id="main-content" className="flex-1 flex overflow-hidden" tabIndex={-1}>
         {/* Sidebar */}
         <Sidebar
           collapsed={sidebarCollapsed}

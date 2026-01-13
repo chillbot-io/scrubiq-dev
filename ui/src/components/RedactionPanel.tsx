@@ -1,3 +1,4 @@
+import { useState, useRef, useCallback, useEffect, KeyboardEvent } from 'react';
 import { ChevronRight, ChevronLeft, Shield, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -53,6 +54,11 @@ export default function RedactionPanel({
   spans,
   privacyMode,
 }: RedactionPanelProps) {
+  // Keyboard navigation state
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+  const listRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   // Group spans by token to avoid duplicates
   const uniqueSpans = spans.reduce((acc, span) => {
     const key = span.token || `${span.entity_type}-${span.start}`;
@@ -63,6 +69,51 @@ export default function RedactionPanel({
   }, new Map<string, SpanInfo>());
 
   const spanList = Array.from(uniqueSpans.values());
+
+  // Reset item refs when span list changes
+  useEffect(() => {
+    itemRefs.current = itemRefs.current.slice(0, spanList.length);
+  }, [spanList.length]);
+
+  // Scroll focused item into view
+  useEffect(() => {
+    if (focusedIndex >= 0 && itemRefs.current[focusedIndex]) {
+      itemRefs.current[focusedIndex]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }
+  }, [focusedIndex]);
+
+  const handleKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
+    if (spanList.length === 0) return;
+
+    switch (e.key) {
+      case 'ArrowDown':
+      case 'j': // vim-style navigation
+        e.preventDefault();
+        setFocusedIndex(prev => Math.min(prev + 1, spanList.length - 1));
+        break;
+      case 'ArrowUp':
+      case 'k': // vim-style navigation
+        e.preventDefault();
+        setFocusedIndex(prev => Math.max(prev - 1, 0));
+        break;
+      case 'Home':
+        e.preventDefault();
+        setFocusedIndex(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        setFocusedIndex(spanList.length - 1);
+        break;
+      case 'Escape':
+        e.preventDefault();
+        setFocusedIndex(-1);
+        listRef.current?.blur();
+        break;
+    }
+  }, [spanList.length]);
 
   if (collapsed) {
     return (
@@ -106,9 +157,21 @@ export default function RedactionPanel({
         </Button>
       </div>
 
-      {/* Redaction list */}
+      {/* Redaction list with keyboard navigation */}
       <ScrollArea className="flex-1 min-h-0">
-        <div className="p-3 space-y-2">
+        <div
+          ref={listRef}
+          className="p-3 space-y-2"
+          role="listbox"
+          aria-label="Detected PHI items"
+          tabIndex={spanList.length > 0 ? 0 : -1}
+          onKeyDown={handleKeyDown}
+          onFocus={() => {
+            if (focusedIndex === -1 && spanList.length > 0) {
+              setFocusedIndex(0);
+            }
+          }}
+        >
           {spanList.length === 0 ? (
             <div className="text-center py-8">
               <Shield className="w-8 h-8 text-zinc-700 mx-auto mb-3" strokeWidth={1.5} />
@@ -118,7 +181,17 @@ export default function RedactionPanel({
             spanList.map((span, idx) => (
               <div
                 key={span.token || idx}
-                className="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700/50 overflow-hidden"
+                ref={(el) => { itemRefs.current[idx] = el; }}
+                role="option"
+                aria-selected={focusedIndex === idx}
+                tabIndex={-1}
+                onClick={() => setFocusedIndex(idx)}
+                className={cn(
+                  "bg-zinc-800/50 rounded-lg p-3 border overflow-hidden cursor-pointer transition-all",
+                  focusedIndex === idx
+                    ? "border-emerald-500 ring-1 ring-emerald-500/50"
+                    : "border-zinc-700/50 hover:border-zinc-600"
+                )}
               >
                 {/* Token and Type row */}
                 <div className="flex items-center gap-2 mb-2 min-w-0">
@@ -144,7 +217,14 @@ export default function RedactionPanel({
 
                 {/* Confidence bar */}
                 <div className="flex items-center gap-2">
-                  <div className="h-1.5 bg-zinc-700 rounded-full overflow-hidden flex-1">
+                  <div
+                    className="h-1.5 bg-zinc-700 rounded-full overflow-hidden flex-1"
+                    role="progressbar"
+                    aria-valuenow={Math.round(span.confidence * 100)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${Math.round(span.confidence * 100)}% confidence`}
+                  >
                     <div
                       className={cn('h-full rounded-full transition-all', getConfidenceColor(span.confidence))}
                       style={{ width: `${span.confidence * 100}%` }}
