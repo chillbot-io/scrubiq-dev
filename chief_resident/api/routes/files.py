@@ -41,10 +41,14 @@ async def upload_file(
     safe_filename = sanitize_filename(file.filename or "unknown")
     
     try:
+        # SECURITY FIX: Pass file_content to enable magic byte validation
+        # This prevents attackers from uploading malicious files by
+        # spoofing Content-Type headers
         validate_file(
             filename=safe_filename,
             content_type=file.content_type,
             size_bytes=len(content),
+            file_content=content,  # Enable magic byte validation
         )
     except FileValidationError as e:
         raise HTTPException(400, str(e))

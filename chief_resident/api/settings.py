@@ -67,10 +67,20 @@ class ProvidersResponse(BaseModel):
     providers: Dict[str, Dict[str, Any]]
 
 
+# Allowlist limits to prevent DoS
+MAX_ALLOWLIST_ENTRIES = 1000  # Max total entries
+MAX_ALLOWLIST_VALUE_LENGTH = 200  # Max characters per entry
+MAX_ALLOWLIST_BATCH_SIZE = 100  # Max entries per request
+
+
 class AllowlistUpdateRequest(BaseModel):
     """Update allowlist entries."""
     action: str = Field(..., pattern="^(add|remove|set)$")
-    values: List[str]
+    values: List[str] = Field(
+        ...,
+        max_length=MAX_ALLOWLIST_BATCH_SIZE,
+        description=f"Max {MAX_ALLOWLIST_BATCH_SIZE} entries per request"
+    )
 
 
 # --- ENTITY TYPE CATEGORIZATION ---
@@ -405,31 +415,56 @@ async def update_allowlist(
 ) -> Dict[str, Any]:
     """
     Update allowlist entries.
-    
+
     Actions:
     - add: Add values to existing allowlist
     - remove: Remove values from allowlist
     - set: Replace entire allowlist with provided values
+
+    Limits:
+    - Max {MAX_ALLOWLIST_ENTRIES} total entries
+    - Max {MAX_ALLOWLIST_VALUE_LENGTH} chars per entry
+    - Max {MAX_ALLOWLIST_BATCH_SIZE} entries per request
     """
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
-    
+
+    # Validate entry lengths (DoS prevention)
+    for value in request.values:
+        if len(value) > MAX_ALLOWLIST_VALUE_LENGTH:
+            raise HTTPException(
+                400,
+                f"Allowlist entry exceeds max length of {MAX_ALLOWLIST_VALUE_LENGTH} characters"
+            )
+
     current = set(getattr(cr.config, 'allowlist', []))
-    
+
     if request.action == "add":
+        # Check total size limit before adding
+        new_size = len(current | set(request.values))
+        if new_size > MAX_ALLOWLIST_ENTRIES:
+            raise HTTPException(
+                400,
+                f"Allowlist would exceed max size of {MAX_ALLOWLIST_ENTRIES} entries"
+            )
         current.update(request.values)
         message = f"Added {len(request.values)} entries"
     elif request.action == "remove":
         current -= set(request.values)
         message = f"Removed {len(request.values)} entries"
     elif request.action == "set":
+        if len(request.values) > MAX_ALLOWLIST_ENTRIES:
+            raise HTTPException(
+                400,
+                f"Allowlist exceeds max size of {MAX_ALLOWLIST_ENTRIES} entries"
+            )
         current = set(request.values)
         message = f"Set {len(request.values)} entries"
-    
+
     cr.config.allowlist = current
-    
+
     logger.info(f"Allowlist updated: {request.action} {len(request.values)} values")
-    
+
     return {
         "success": True,
         "message": message,
