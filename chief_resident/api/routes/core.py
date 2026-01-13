@@ -7,13 +7,16 @@ import time
 from typing import List
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ...core import ChiefResident
 from ...prompts import SYSTEM_PROMPT
 from ...types import PrivacyMode
-from ...constants import MAX_CONTEXT_TOKENS, CHARS_PER_TOKEN, RESPONSE_TOKEN_RESERVE
+from ...constants import (
+    MAX_CONTEXT_TOKENS, CHARS_PER_TOKEN, RESPONSE_TOKEN_RESERVE,
+    REDACT_RATE_LIMIT, CHAT_RATE_LIMIT, API_RATE_WINDOW_SECONDS,
+)
 from ..dependencies import require_unlocked
 from .schemas import (
     RedactRequest, RedactResponse, SpanInfo, ReviewInfo,
@@ -21,6 +24,41 @@ from .schemas import (
     ChatRequest, ChatResponse,
     TokenInfo,
 )
+
+# Rate limit trackers (per IP)
+_redact_attempts: dict = {}
+_chat_attempts: dict = {}
+
+
+def _check_rate_limit(
+    request: Request,
+    tracker: dict,
+    limit: int,
+    window: int,
+    endpoint_name: str
+) -> None:
+    """Check rate limit for an endpoint."""
+    client_ip = request.client.host if request.client else "unknown"
+    current_time = time.time()
+
+    if client_ip in tracker:
+        count, first_time = tracker[client_ip]
+
+        if current_time - first_time > window:
+            # Window expired, reset
+            tracker[client_ip] = (1, current_time)
+        else:
+            if count >= limit:
+                remaining = int(window - (current_time - first_time))
+                logger.warning(f"Rate limit exceeded for {endpoint_name} from {client_ip}")
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Too many {endpoint_name} requests. Try again in {remaining} seconds.",
+                    headers={"Retry-After": str(remaining)}
+                )
+            tracker[client_ip] = (count + 1, first_time)
+    else:
+        tracker[client_ip] = (1, current_time)
 
 # SSE stream safety limits
 SSE_MAX_RESPONSE_CHARS = 500_000  # 500KB max response size
@@ -31,8 +69,13 @@ router = APIRouter(tags=["core"])
 
 
 @router.post("/redact", response_model=RedactResponse)
-def redact(req: RedactRequest, cr: ChiefResident = Depends(require_unlocked)):
+def redact(
+    req: RedactRequest,
+    request: Request,
+    cr: ChiefResident = Depends(require_unlocked)
+):
     """Detect and redact PHI/PII from text."""
+    _check_rate_limit(request, _redact_attempts, REDACT_RATE_LIMIT, API_RATE_WINDOW_SECONDS, "redact")
     result = cr.redact(req.text)
 
     return RedactResponse(
@@ -72,10 +115,15 @@ def restore(req: RestoreRequest, cr: ChiefResident = Depends(require_unlocked)):
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
+def chat(
+    req: ChatRequest,
+    request: Request,
+    cr: ChiefResident = Depends(require_unlocked)
+):
     """Full chat flow: redact user message → LLM → restore response."""
+    _check_rate_limit(request, _chat_attempts, CHAT_RATE_LIMIT, API_RATE_WINDOW_SECONDS, "chat")
     message = req.text
-    
+
     if req.file_ids:
         file_contents = []
         for job_id in req.file_ids:
@@ -119,9 +167,14 @@ def chat(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
 
 
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest, cr: ChiefResident = Depends(require_unlocked)):
+def chat_stream(
+    req: ChatRequest,
+    request: Request,
+    cr: ChiefResident = Depends(require_unlocked)
+):
     """Streaming chat flow with SSE."""
-    
+    _check_rate_limit(request, _chat_attempts, CHAT_RATE_LIMIT, API_RATE_WINDOW_SECONDS, "chat")
+
     def estimate_tokens(text: str) -> int:
         return len(text) // CHARS_PER_TOKEN
     

@@ -295,7 +295,16 @@ class MetadataStripper:
             )
             stripped = data
         else:
-            warnings.append(f"Unknown file type, metadata not stripped")
+            # SECURITY: Unknown file types may contain metadata with PHI
+            # Log at WARNING level and include in warnings for visibility
+            logger.warning(
+                f"Unknown file type detected, metadata NOT stripped. "
+                f"File may contain PHI in metadata. Original hash: {original_hash}"
+            )
+            warnings.append(
+                "SECURITY WARNING: Unknown file type, metadata not stripped. "
+                "File may contain embedded PHI (GPS, device IDs, author info, etc.)"
+            )
             stripped = data
         
         processing_time = (time.perf_counter() - start_time) * 1000

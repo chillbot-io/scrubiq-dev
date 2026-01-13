@@ -1,25 +1,58 @@
 """File upload routes."""
 
+import logging
+import time
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Query
 from fastapi.responses import Response
 
 from ...core import ChiefResident
+from ...constants import UPLOAD_RATE_LIMIT, API_RATE_WINDOW_SECONDS
 from ..dependencies import require_unlocked
 from .schemas import (
     UploadResponse, UploadStatusResponse, UploadResultResponse, SpanInfo,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["files"])
+
+# Rate limit tracker for uploads (per IP)
+_upload_attempts: dict = {}
+
+
+def _check_upload_rate_limit(request: Request) -> None:
+    """Check rate limit for upload endpoint."""
+    client_ip = request.client.host if request.client else "unknown"
+    current_time = time.time()
+
+    if client_ip in _upload_attempts:
+        count, first_time = _upload_attempts[client_ip]
+
+        if current_time - first_time > API_RATE_WINDOW_SECONDS:
+            _upload_attempts[client_ip] = (1, current_time)
+        else:
+            if count >= UPLOAD_RATE_LIMIT:
+                remaining = int(API_RATE_WINDOW_SECONDS - (current_time - first_time))
+                logger.warning(f"Rate limit exceeded for upload from {client_ip}")
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Too many upload requests. Try again in {remaining} seconds.",
+                    headers={"Retry-After": str(remaining)}
+                )
+            _upload_attempts[client_ip] = (count + 1, first_time)
+    else:
+        _upload_attempts[client_ip] = (1, current_time)
 
 
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
     conversation_id: Optional[str] = None,
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """Upload a file for processing."""
+    _check_upload_rate_limit(request)
     from ...files.validators import validate_file, FileValidationError, sanitize_filename
     
     content = await file.read()
@@ -140,7 +173,7 @@ def download_redacted_pdf(job_id: str, cr: ChiefResident = Depends(require_unloc
 @router.get("/uploads")
 def list_uploads(
     conversation_id: Optional[str] = None,
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=500, description="Maximum number of results"),
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """List upload jobs."""

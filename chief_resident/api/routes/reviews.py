@@ -1,7 +1,7 @@
 """Review and audit routes."""
 
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ...core import ChiefResident
 from ..dependencies import require_unlocked
@@ -36,7 +36,7 @@ def reject_review(item_id: str, cr: ChiefResident = Depends(require_unlocked)):
 
 @router.get("/audits", response_model=List[AuditEntry])
 def list_audits(
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=1000, description="Maximum number of entries"),
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """List recent audit entries."""

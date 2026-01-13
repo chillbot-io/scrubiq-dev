@@ -9,6 +9,10 @@ __all__ = [
     # Rate limiting
     "UNLOCK_RATE_LIMIT",
     "UNLOCK_RATE_WINDOW_SECONDS",
+    "REDACT_RATE_LIMIT",
+    "UPLOAD_RATE_LIMIT",
+    "CHAT_RATE_LIMIT",
+    "API_RATE_WINDOW_SECONDS",
     # Timeouts
     "DATABASE_LOCK_TIMEOUT",
     "MODEL_LOAD_TIMEOUT",
@@ -60,6 +64,12 @@ __all__ = [
 # --- RATE LIMITING ---
 UNLOCK_RATE_LIMIT = 5  # Max attempts per window
 UNLOCK_RATE_WINDOW_SECONDS = 60
+
+# Rate limits for resource-intensive endpoints (per IP)
+REDACT_RATE_LIMIT = 30  # Max redact requests per window
+UPLOAD_RATE_LIMIT = 10  # Max file uploads per window
+CHAT_RATE_LIMIT = 20    # Max chat requests per window
+API_RATE_WINDOW_SECONDS = 60  # Window for API rate limits
 
 # --- TIMEOUTS (seconds) ---
 DATABASE_LOCK_TIMEOUT = 30.0
