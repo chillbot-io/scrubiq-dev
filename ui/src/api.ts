@@ -103,18 +103,43 @@ export class ApiError extends Error {
 // Session expired event - listen for this in App.tsx
 export const SESSION_EXPIRED_EVENT = 'chief-resident-session-expired';
 
+// Get CSRF token from cookie for double-submit protection
+function getCsrfToken(): string | null {
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+// Store CSRF token from unlock response (also set as cookie by server)
+let _csrfToken: string | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  _csrfToken = token;
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
-  
+
+  // Build headers with CSRF token for state-changing requests
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+
+  // Add CSRF token for state-changing methods (POST, PUT, DELETE, PATCH)
+  const method = options.method?.toUpperCase() || 'GET';
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+    const csrfToken = _csrfToken || getCsrfToken();
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+  }
+
   const response = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
     ...options,
+    headers,
   });
 
   // Handle session timeout
@@ -136,15 +161,27 @@ export async function getStatus(): Promise<StatusResponse> {
   return request('/status');
 }
 
-export async function unlock(pin: string): Promise<{ success: boolean; error?: string }> {
-  return request('/unlock', {
+export async function unlock(pin: string): Promise<{ success: boolean; error?: string; csrf_token?: string }> {
+  const response = await request<{ success: boolean; error?: string; csrf_token?: string }>('/unlock', {
     method: 'POST',
     body: JSON.stringify({ pin }),
   });
+
+  // Store CSRF token on successful unlock
+  if (response.success && response.csrf_token) {
+    setCsrfToken(response.csrf_token);
+  }
+
+  return response;
 }
 
 export async function lock(): Promise<{ success: boolean }> {
-  return request('/lock', { method: 'POST' });
+  const response = await request<{ success: boolean }>('/lock', { method: 'POST' });
+
+  // Clear CSRF token on lock
+  setCsrfToken(null);
+
+  return response;
 }
 
 // Core

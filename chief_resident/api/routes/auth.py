@@ -1,7 +1,9 @@
 """Authentication routes."""
 
 import logging
+import secrets
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 
 from ...core import ChiefResident
 from ...constants import UNLOCK_RATE_LIMIT, UNLOCK_RATE_WINDOW_SECONDS
@@ -12,8 +14,11 @@ from .schemas import UnlockRequest, UnlockResponse, StatusResponse
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
 
+# CSRF token settings
+CSRF_TOKEN_BYTES = 32  # 256 bits of entropy
 
-@router.post("/unlock", response_model=UnlockResponse)
+
+@router.post("/unlock")
 def unlock(
     req: UnlockRequest,
     request: Request,
@@ -33,7 +38,21 @@ def unlock(
         if success:
             # Reset rate limit on successful unlock
             reset_rate_limit(request, action="unlock")
-        return UnlockResponse(success=success)
+
+            # Generate and set CSRF token cookie for double-submit protection
+            csrf_token = secrets.token_urlsafe(CSRF_TOKEN_BYTES)
+            response = JSONResponse(content={"success": True, "csrf_token": csrf_token})
+            response.set_cookie(
+                key="csrf_token",
+                value=csrf_token,
+                httponly=False,  # Must be readable by JavaScript
+                samesite="strict",  # Prevent cross-site requests
+                secure=False,  # Set True in production with HTTPS
+                max_age=86400,  # 24 hours
+            )
+            return response
+
+        return UnlockResponse(success=False)
     except Exception as e:
         # Log full error internally but don't expose details to client
         logger.error(f"Unlock failed: {type(e).__name__}: {e}")

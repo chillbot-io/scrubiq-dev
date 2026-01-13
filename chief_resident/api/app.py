@@ -3,6 +3,7 @@
 import os
 import re
 import uuid
+import secrets
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -211,18 +212,31 @@ STATE_CHANGING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 class CSRFProtectionMiddleware(BaseHTTPMiddleware):
     """
-    CSRF protection via Origin header validation.
-    
+    CSRF protection via Origin header validation + double-submit cookie.
+
+    Defense in depth approach:
+    1. Origin header validation (primary check for browser requests)
+    2. Double-submit cookie pattern (secondary check with X-CSRF-Token header)
+
     Rejects state-changing requests (POST/PUT/PATCH/DELETE) from
     unknown origins to prevent cross-site request forgery.
     """
-    
+
+    # Paths exempt from CSRF token validation (before token is set)
+    CSRF_EXEMPT_PATHS = {"/api/unlock", "/api/status", "/api/health", "/api/lock"}
+
     async def dispatch(self, request: Request, call_next):
         # Only check state-changing methods
         if request.method not in STATE_CHANGING_METHODS:
             return await call_next(request)
-        
-        # Allow requests without Origin (same-origin, non-browser clients)
+
+        path = request.url.path
+
+        # Skip CSRF for exempt paths (pre-auth endpoints)
+        if path in self.CSRF_EXEMPT_PATHS:
+            return await call_next(request)
+
+        # Layer 1: Origin header validation
         origin = request.headers.get("origin")
         if origin is None:
             # Check Referer as fallback (some browsers don't send Origin)
@@ -232,24 +246,45 @@ class CSRFProtectionMiddleware(BaseHTTPMiddleware):
                 from urllib.parse import urlparse
                 parsed = urlparse(referer)
                 origin = f"{parsed.scheme}://{parsed.netloc}"
-        
+
         # If we have an origin, validate it
         if origin:
             # Check against allowed origins
             allowed = ALLOWED_ORIGINS.copy()
-            
+
             # Add any custom CORS origins from environment
             env_origins = os.environ.get("CORS_ORIGINS", "")
             if env_origins:
                 allowed.update(o.strip() for o in env_origins.split(",") if o.strip())
-            
+
             if origin not in allowed:
                 logger.warning(f"CSRF: Rejected request from origin {origin}")
                 return JSONResponse(
                     status_code=403,
                     content={"detail": "Cross-origin request blocked"}
                 )
-        
+
+        # Layer 2: Double-submit cookie validation (for API requests)
+        if path.startswith("/api/"):
+            csrf_header = request.headers.get("X-CSRF-Token")
+            csrf_cookie = request.cookies.get("csrf_token")
+
+            # If cookie exists, header must match (defense in depth)
+            if csrf_cookie:
+                if not csrf_header:
+                    logger.warning(f"CSRF: Missing X-CSRF-Token header for {path}")
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "CSRF token required"}
+                    )
+                # Constant-time comparison to prevent timing attacks
+                if not secrets.compare_digest(csrf_header, csrf_cookie):
+                    logger.warning(f"CSRF: Token mismatch for {path}")
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "CSRF token invalid"}
+                    )
+
         return await call_next(request)
 
 
@@ -473,15 +508,29 @@ def create_app(config: "Config | None" = None) -> FastAPI:
             """Serve SPA - return index.html for all non-API, non-asset routes."""
             if path.startswith("api/"):
                 raise HTTPException(404, "Not found")
-            
-            file_path = ui_dist / path
+
+            # SECURITY FIX: Prevent path traversal attacks
+            # Resolve the path and verify it stays within ui_dist
+            try:
+                file_path = (ui_dist / path).resolve()
+                ui_dist_resolved = ui_dist.resolve()
+
+                # Check that resolved path is within ui_dist (prevent ../ traversal)
+                if not file_path.is_relative_to(ui_dist_resolved):
+                    logger.warning(f"Path traversal attempt blocked: {path}")
+                    raise HTTPException(403, "Access denied")
+
+            except (ValueError, OSError):
+                # Invalid path (e.g., null bytes, invalid characters)
+                raise HTTPException(400, "Invalid path")
+
             if file_path.exists() and file_path.is_file():
                 return FileResponse(file_path)
-            
+
             index_path = ui_dist / "index.html"
             if index_path.exists():
                 return FileResponse(index_path)
-            
+
             raise HTTPException(404, "Not found")
     else:
         logger.info(f"No ui/dist found at {ui_dist} - static serving disabled")
