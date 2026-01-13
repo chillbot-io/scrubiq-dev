@@ -5,7 +5,15 @@ from typing import List, Dict, Optional, TYPE_CHECKING
 
 from ..types import ChatResult, PrivacyMode
 from ..prompts import SYSTEM_PROMPT
-from ..constants import CROSS_CONVERSATION_CONTEXT_COUNT
+from ..constants import (
+    CROSS_CONVERSATION_CONTEXT_COUNT,
+    CONTEXT_PREVIEW_LENGTH,
+    CONTEXT_CONVERSATIONS_LIMIT,
+    MAX_TITLE_LENGTH,
+    TITLE_CONTEXT_USER_LENGTH,
+    TITLE_CONTEXT_ASSISTANT_LENGTH,
+    TITLE_CONTEXT_SOLO_LENGTH,
+)
 from ..llm_client import LLMResponse
 
 if TYPE_CHECKING:
@@ -92,6 +100,25 @@ class ChatMixin:
             logger.warning(f"Failed to get cross-conversation context: {e}")
             return []
 
+        messages = []
+        convs = self._conversations.list(limit=CONTEXT_CONVERSATIONS_LIMIT)
+        
+        for conv in convs:
+            if exclude_conv_id and conv.id == exclude_conv_id:
+                continue
+            
+            conv_messages = self._conversations.get_messages(conv.id)
+            for msg in conv_messages:
+                if msg.redacted_content and msg.role in ('user', 'assistant'):
+                    messages.append({
+                        "role": msg.role,
+                        "content": msg.redacted_content,
+                    })
+                    if len(messages) >= CROSS_CONVERSATION_CONTEXT_COUNT:
+                        return messages
+        
+        return messages
+
     def _build_llm_messages(
         self,
         conv_id: Optional[str],
@@ -115,8 +142,8 @@ class ChatMixin:
                 system_content += "\n\nRecent context from previous conversations:\n"
                 for ctx_msg in cross_context:
                     role_label = "User" if ctx_msg["role"] == "user" else "Assistant"
-                    content_preview = ctx_msg['content'][:200]
-                    if len(ctx_msg['content']) > 200:
+                    content_preview = ctx_msg['content'][:CONTEXT_PREVIEW_LENGTH]
+                    if len(ctx_msg['content']) > CONTEXT_PREVIEW_LENGTH:
                         content_preview += '...'
                     system_content += f"- {role_label}: {content_preview}\n"
         
@@ -138,10 +165,10 @@ class ChatMixin:
         return messages
 
     def generate_title(
-        self, 
-        user_message: str, 
+        self,
+        user_message: str,
         assistant_response: Optional[str] = None,
-        max_length: int = 50
+        max_length: int = MAX_TITLE_LENGTH
     ) -> str:
         """
         Generate a conversation title using LLM.
@@ -168,9 +195,9 @@ class ChatMixin:
         
         # Build context for title generation
         if assistant_response:
-            context = f"User: {user_message[:300]}\n\nAssistant: {assistant_response[:300]}"
+            context = f"User: {user_message[:TITLE_CONTEXT_USER_LENGTH]}\n\nAssistant: {assistant_response[:TITLE_CONTEXT_ASSISTANT_LENGTH]}"
         else:
-            context = user_message[:500]
+            context = user_message[:TITLE_CONTEXT_SOLO_LENGTH]
         
         try:
             response = self._llm_client.chat(

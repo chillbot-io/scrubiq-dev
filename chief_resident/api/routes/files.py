@@ -4,11 +4,12 @@ import logging
 import os
 import time
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request
 from fastapi.responses import Response
 
 from ...core import ChiefResident
-from ...constants import UPLOAD_RATE_LIMIT, API_RATE_WINDOW_SECONDS, MAX_FILE_SIZE_BYTES
+from ...constants import MAX_PAGINATION_LIMIT
+from ...rate_limiter import check_rate_limit
 from ..dependencies import require_unlocked
 from .schemas import (
     UploadResponse, UploadStatusResponse, UploadResultResponse, SpanInfo,
@@ -17,83 +18,9 @@ from .schemas import (
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["files"])
 
-# Rate limit tracker for uploads (per IP)
-_upload_attempts: dict = {}
-_last_cleanup = time.time()
-
-# Limits to prevent memory exhaustion
-_MAX_TRACKED_IPS = 10000
-_CLEANUP_INTERVAL = 300  # 5 minutes
-
-# Environment variable to trust proxy headers (shared with auth.py)
-_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
-_TRUSTED_PROXIES = set(
-    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
-)
-
-
-def _get_client_ip(request: Request) -> str:
-    """Get client IP address securely (with proxy support)."""
-    direct_ip = request.client.host if request.client else "unknown"
-
-    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            client_ip = forwarded.split(",")[0].strip()
-            if client_ip:
-                return client_ip
-
-    return direct_ip
-
-
-def _cleanup_expired_entries() -> None:
-    """Remove expired entries from rate limit tracker."""
-    global _last_cleanup
-    current_time = time.time()
-
-    if current_time - _last_cleanup < _CLEANUP_INTERVAL:
-        return
-
-    _last_cleanup = current_time
-    expired = [
-        ip for ip, (_, first_time) in _upload_attempts.items()
-        if current_time - first_time > API_RATE_WINDOW_SECONDS
-    ]
-    for ip in expired:
-        del _upload_attempts[ip]
-
-
-def _check_upload_rate_limit(request: Request) -> None:
-    """Check rate limit for upload endpoint."""
-    _cleanup_expired_entries()
-
-    client_ip = _get_client_ip(request)  # SECURITY: Use proxy-aware IP extraction
-    current_time = time.time()
-
-    # Prevent memory exhaustion
-    if len(_upload_attempts) >= _MAX_TRACKED_IPS and client_ip not in _upload_attempts:
-        raise HTTPException(
-            status_code=503,
-            detail="Service temporarily unavailable due to high load"
-        )
-
-    if client_ip in _upload_attempts:
-        count, first_time = _upload_attempts[client_ip]
-
-        if current_time - first_time > API_RATE_WINDOW_SECONDS:
-            _upload_attempts[client_ip] = (1, current_time)
-        else:
-            if count >= UPLOAD_RATE_LIMIT:
-                remaining = int(API_RATE_WINDOW_SECONDS - (current_time - first_time))
-                logger.warning(f"Rate limit exceeded for upload from {client_ip}")
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Too many upload requests. Try again in {remaining} seconds.",
-                    headers={"Retry-After": str(remaining)}
-                )
-            _upload_attempts[client_ip] = (count + 1, first_time)
-    else:
-        _upload_attempts[client_ip] = (1, current_time)
+# File upload rate limiting: 20 uploads per minute per IP
+UPLOAD_RATE_LIMIT = 20
+UPLOAD_RATE_WINDOW_SECONDS = 60
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -104,7 +31,14 @@ async def upload_file(
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """Upload a file for processing."""
-    _check_upload_rate_limit(request)
+    # Rate limit file uploads to prevent abuse
+    check_rate_limit(
+        request,
+        action="upload",
+        limit=UPLOAD_RATE_LIMIT,
+        window_seconds=UPLOAD_RATE_WINDOW_SECONDS,
+    )
+
     from ...files.validators import validate_file, FileValidationError, sanitize_filename
 
     # SECURITY: Check Content-Length header BEFORE reading file to prevent OOM
@@ -124,10 +58,14 @@ async def upload_file(
     safe_filename = sanitize_filename(file.filename or "unknown")
     
     try:
+        # SECURITY FIX: Pass file_content to enable magic byte validation
+        # This prevents attackers from uploading malicious files by
+        # spoofing Content-Type headers
         validate_file(
             filename=safe_filename,
             content_type=file.content_type,
             size_bytes=len(content),
+            file_content=content,  # Enable magic byte validation
         )
     except FileValidationError as e:
         raise HTTPException(400, str(e))
@@ -146,7 +84,11 @@ async def upload_file(
         elif "not initialized" in error_msg:
             raise HTTPException(503, "File processor not available. Please restart the application.")
         else:
-            raise HTTPException(500, f"File processing error: {error_msg}")
+            # SECURITY FIX: Don't leak internal error details to client
+            # Log the full error internally for debugging
+            import logging
+            logging.getLogger(__name__).error(f"File processing error: {error_msg}")
+            raise HTTPException(500, "File processing failed. Please try again or contact support.")
     
     return UploadResponse(job_id=job_id, filename=safe_filename, status="queued")
 
@@ -238,7 +180,7 @@ def download_redacted_pdf(job_id: str, cr: ChiefResident = Depends(require_unloc
 @router.get("/uploads")
 def list_uploads(
     conversation_id: Optional[str] = None,
-    limit: int = Query(50, ge=1, le=500, description="Maximum number of results"),
+    limit: int = Query(default=50, ge=1, le=MAX_PAGINATION_LIMIT),
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """List upload jobs."""

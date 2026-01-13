@@ -4,10 +4,10 @@ import os
 import time
 import logging
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Path
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ...core import ChiefResident
-from ...constants import API_RATE_WINDOW_SECONDS
+from ...constants import MAX_PAGINATION_LIMIT
 from ..dependencies import require_unlocked
 from .schemas import ReviewItem, AuditEntry, AuditVerifyResponse
 
@@ -104,8 +104,7 @@ def reject_review(
 
 @router.get("/audits", response_model=List[AuditEntry])
 def list_audits(
-    request: Request,
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of entries"),
+    limit: int = Query(default=100, ge=1, le=MAX_PAGINATION_LIMIT),
     cr: ChiefResident = Depends(require_unlocked),
 ):
     """List recent audit entries."""

@@ -397,18 +397,22 @@ def chat_stream(
         except Exception as e:
             # SECURITY: Log full error server-side, return generic message to client
             logger.error(f"Stream error: {type(e).__name__}: {e}")
-            # Determine safe error message based on known error types
-            if "MODELS_LOADING" in str(e):
-                safe_error = "Service is initializing, please wait"
-            elif "not initialized" in str(e).lower():
-                safe_error = "Service temporarily unavailable"
-            elif "not available" in str(e).lower():
-                safe_error = "Requested service not available"
+            # Map known errors to user-friendly messages, hide internal details
+            error_msg = str(e)
+            if "MODELS_LOADING" in error_msg:
+                user_error = "Models are still loading. Please wait a moment."
+            elif "not initialized" in error_msg.lower():
+                user_error = "Service not ready. Please try again."
+            elif "not available" in error_msg.lower():
+                user_error = error_msg  # Provider availability is safe to show
+            elif "API key" in error_msg.lower():
+                user_error = "API key not configured or invalid."
             else:
-                safe_error = "An error occurred processing your request"
+                user_error = "An error occurred processing your request."
+
             error_event = {
                 "type": "error",
-                "error": safe_error,
+                "error": user_error,
             }
             yield f"data: {json.dumps(error_event)}\n\n"
     

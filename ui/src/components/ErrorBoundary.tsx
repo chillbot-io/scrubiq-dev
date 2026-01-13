@@ -38,16 +38,20 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       return (
-        <div className="h-screen w-screen bg-zinc-950 flex items-center justify-center p-8">
+        <div
+          className="h-screen w-screen bg-zinc-950 flex items-center justify-center p-8"
+          role="alert"
+          aria-live="assertive"
+        >
           <div className="max-w-md text-center">
             <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-6">
-              <AlertTriangle className="w-8 h-8 text-red-400" />
+              <AlertTriangle className="w-8 h-8 text-red-400" aria-hidden="true" />
             </div>
-            
+
             <h1 className="text-xl font-semibold text-white mb-2">
               Something went wrong
             </h1>
-            
+
             <p className="text-sm text-zinc-400 mb-6">
               An unexpected error occurred. Your data is safe - try reloading the page.
             </p>

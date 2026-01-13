@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Optional, Union
 
-from ..constants import MAX_FILE_SIZE_BYTES
+from ..constants import MAX_FILE_SIZE_BYTES, MAX_FILENAME_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +57,11 @@ def sanitize_filename(filename: str) -> str:
     # Remove leading/trailing underscores and dots
     filename = filename.strip('_. ')
     
-    # Limit length (255 is common filesystem limit, use 200 for safety)
-    if len(filename) > 200:
+    # Limit length (255 is common filesystem limit, use MAX_FILENAME_LENGTH for safety)
+    if len(filename) > MAX_FILENAME_LENGTH:
         # Preserve extension
         name, ext = os.path.splitext(filename)
-        max_name_len = 200 - len(ext)
+        max_name_len = MAX_FILENAME_LENGTH - len(ext)
         filename = name[:max_name_len] + ext
     
     return filename or "unknown"
@@ -266,7 +266,7 @@ def _validate_text_content(content: bytes, sample_size: int = 8192) -> bool:
                 logger.warning("High non-printable ratio in text content")
                 return False
             return True
-        except Exception:
+        except (UnicodeDecodeError, LookupError):
             return False
 
 
@@ -313,7 +313,7 @@ def _validate_text_file(file_path: Path, sample_size: int = 8192) -> bool:
                     logger.warning(f"High non-printable ratio in text file: {file_path.name}")
                     return False
                 return True
-            except Exception:
+            except (UnicodeDecodeError, LookupError):
                 return False
                 
     except IOError as e:

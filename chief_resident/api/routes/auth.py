@@ -1,117 +1,62 @@
 """Authentication routes."""
 
-import os
-import time
 import logging
-from fastapi import APIRouter, Depends, HTTPException, Request
+import secrets
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 
 from ...core import ChiefResident
 from ...constants import UNLOCK_RATE_LIMIT, UNLOCK_RATE_WINDOW_SECONDS
+from ...rate_limiter import check_rate_limit, reset_rate_limit
 from ..dependencies import get_chief_resident, require_unlocked
 from .schemas import UnlockRequest, UnlockResponse, StatusResponse
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
 
-# In-memory rate limit tracker for unlock attempts
-_unlock_attempts: dict = {}
-_last_cleanup = time.time()
-
-# Limits to prevent memory exhaustion
-_MAX_TRACKED_IPS = 10000
-_CLEANUP_INTERVAL = 300  # 5 minutes
-
-# Environment variable to trust proxy headers
-_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
-_TRUSTED_PROXIES = set(
-    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
-)
+# CSRF token settings
+CSRF_TOKEN_BYTES = 32  # 256 bits of entropy
 
 
-def _get_client_ip(request: Request) -> str:
-    """Get client IP address securely."""
-    direct_ip = request.client.host if request.client else "unknown"
-
-    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            client_ip = forwarded.split(",")[0].strip()
-            if client_ip:
-                return client_ip
-
-    return direct_ip
-
-
-def _cleanup_expired_entries(tracker: dict, window: int) -> None:
-    """Remove expired entries from rate limit tracker."""
-    global _last_cleanup
-    current_time = time.time()
-
-    # Only cleanup periodically to avoid overhead
-    if current_time - _last_cleanup < _CLEANUP_INTERVAL:
-        return
-
-    _last_cleanup = current_time
-    expired = [
-        ip for ip, (_, first_time) in tracker.items()
-        if current_time - first_time > window
-    ]
-    for ip in expired:
-        del tracker[ip]
-
-    if expired:
-        logger.debug(f"Cleaned up {len(expired)} expired rate limit entries")
-
-
-def _check_unlock_rate_limit(request: Request) -> None:
-    """Check rate limit for unlock endpoint."""
-    # Periodic cleanup to prevent memory growth
-    _cleanup_expired_entries(_unlock_attempts, UNLOCK_RATE_WINDOW_SECONDS)
-
-    client_ip = _get_client_ip(request)
-    current_time = time.time()
-
-    # Prevent memory exhaustion from too many tracked IPs
-    if len(_unlock_attempts) >= _MAX_TRACKED_IPS and client_ip not in _unlock_attempts:
-        logger.warning(f"Rate limit tracker full ({_MAX_TRACKED_IPS} IPs), rejecting new IP")
-        raise HTTPException(
-            status_code=503,
-            detail="Service temporarily unavailable due to high load"
-        )
-
-    if client_ip in _unlock_attempts:
-        count, first_time = _unlock_attempts[client_ip]
-
-        if current_time - first_time > UNLOCK_RATE_WINDOW_SECONDS:
-            _unlock_attempts[client_ip] = (1, current_time)
-        else:
-            if count >= UNLOCK_RATE_LIMIT:
-                remaining = int(UNLOCK_RATE_WINDOW_SECONDS - (current_time - first_time))
-                logger.warning(f"Rate limit exceeded for unlock from {client_ip}")
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Too many unlock attempts. Try again in {remaining} seconds.",
-                    headers={"Retry-After": str(remaining)}
-                )
-            _unlock_attempts[client_ip] = (count + 1, first_time)
-    else:
-        _unlock_attempts[client_ip] = (1, current_time)
-
-
-@router.post("/unlock", response_model=UnlockResponse)
+@router.post("/unlock")
 def unlock(
-    req: UnlockRequest, 
+    req: UnlockRequest,
     request: Request,
     cr: ChiefResident = Depends(get_chief_resident)
 ):
     """Unlock session with PIN."""
-    _check_unlock_rate_limit(request)
-    
+    # Use persistent rate limiter (survives server restarts)
+    check_rate_limit(
+        request,
+        action="unlock",
+        limit=UNLOCK_RATE_LIMIT,
+        window_seconds=UNLOCK_RATE_WINDOW_SECONDS,
+    )
+
     try:
         success = cr.unlock(req.pin)
-        return UnlockResponse(success=success)
+        if success:
+            # Reset rate limit on successful unlock
+            reset_rate_limit(request, action="unlock")
+
+            # Generate and set CSRF token cookie for double-submit protection
+            csrf_token = secrets.token_urlsafe(CSRF_TOKEN_BYTES)
+            response = JSONResponse(content={"success": True, "csrf_token": csrf_token})
+            response.set_cookie(
+                key="csrf_token",
+                value=csrf_token,
+                httponly=False,  # Must be readable by JavaScript
+                samesite="strict",  # Prevent cross-site requests
+                secure=False,  # Set True in production with HTTPS
+                max_age=86400,  # 24 hours
+            )
+            return response
+
+        return UnlockResponse(success=False)
     except Exception as e:
-        return UnlockResponse(success=False, error=str(e))
+        # Log full error internally but don't expose details to client
+        logger.error(f"Unlock failed: {type(e).__name__}: {e}")
+        return UnlockResponse(success=False, error="Authentication failed")
 
 
 @router.post("/lock")
