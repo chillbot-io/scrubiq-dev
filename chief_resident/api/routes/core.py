@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import re
 import time
 from typing import List
@@ -34,6 +35,26 @@ _last_cleanup = time.time()
 _MAX_TRACKED_IPS = 10000
 _CLEANUP_INTERVAL = 300  # 5 minutes
 
+# Environment variable to trust proxy headers (shared with auth.py)
+_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
+_TRUSTED_PROXIES = set(
+    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
+)
+
+
+def _get_client_ip(request: Request) -> str:
+    """Get client IP address securely (with proxy support)."""
+    direct_ip = request.client.host if request.client else "unknown"
+
+    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            client_ip = forwarded.split(",")[0].strip()
+            if client_ip:
+                return client_ip
+
+    return direct_ip
+
 
 def _cleanup_expired_entries(tracker: dict, window: int) -> None:
     """Remove expired entries from rate limit tracker."""
@@ -62,7 +83,7 @@ def _check_rate_limit(
     """Check rate limit for an endpoint."""
     _cleanup_expired_entries(tracker, window)
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _get_client_ip(request)  # SECURITY: Use proxy-aware IP extraction
     current_time = time.time()
 
     # Prevent memory exhaustion
@@ -284,13 +305,14 @@ def chat_stream(
                 for s in redaction.spans
             ]
             
+            # SECURITY: Don't expose original PHI in SSE stream
             redaction_event = {
                 "type": "redaction",
-                "user_original": message,
                 "user_redacted": redaction.redacted,
                 "user_normalized": redaction.normalized_input,
                 "spans": all_spans,
                 "conversation_id": cr._current_conversation_id,
+                "has_phi": len(all_spans) > 0,
             }
             yield f"data: {json.dumps(redaction_event)}\n\n"
             
@@ -373,11 +395,20 @@ def chat_stream(
             yield f"data: {json.dumps(done_event)}\n\n"
             
         except Exception as e:
+            # SECURITY: Log full error server-side, return generic message to client
             logger.error(f"Stream error: {type(e).__name__}: {e}")
+            # Determine safe error message based on known error types
+            if "MODELS_LOADING" in str(e):
+                safe_error = "Service is initializing, please wait"
+            elif "not initialized" in str(e).lower():
+                safe_error = "Service temporarily unavailable"
+            elif "not available" in str(e).lower():
+                safe_error = "Requested service not available"
+            else:
+                safe_error = "An error occurred processing your request"
             error_event = {
                 "type": "error",
-                "error": str(e),
-                "error_type": type(e).__name__,
+                "error": safe_error,
             }
             yield f"data: {json.dumps(error_event)}\n\n"
     

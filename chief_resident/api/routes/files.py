@@ -1,13 +1,14 @@
 """File upload routes."""
 
 import logging
+import os
 import time
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request, Query
 from fastapi.responses import Response
 
 from ...core import ChiefResident
-from ...constants import UPLOAD_RATE_LIMIT, API_RATE_WINDOW_SECONDS
+from ...constants import UPLOAD_RATE_LIMIT, API_RATE_WINDOW_SECONDS, MAX_FILE_SIZE_BYTES
 from ..dependencies import require_unlocked
 from .schemas import (
     UploadResponse, UploadStatusResponse, UploadResultResponse, SpanInfo,
@@ -23,6 +24,26 @@ _last_cleanup = time.time()
 # Limits to prevent memory exhaustion
 _MAX_TRACKED_IPS = 10000
 _CLEANUP_INTERVAL = 300  # 5 minutes
+
+# Environment variable to trust proxy headers (shared with auth.py)
+_TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
+_TRUSTED_PROXIES = set(
+    p.strip() for p in os.environ.get("TRUSTED_PROXY_IPS", "").split(",") if p.strip()
+)
+
+
+def _get_client_ip(request: Request) -> str:
+    """Get client IP address securely (with proxy support)."""
+    direct_ip = request.client.host if request.client else "unknown"
+
+    if _TRUST_PROXY and direct_ip in _TRUSTED_PROXIES:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            client_ip = forwarded.split(",")[0].strip()
+            if client_ip:
+                return client_ip
+
+    return direct_ip
 
 
 def _cleanup_expired_entries() -> None:
@@ -46,7 +67,7 @@ def _check_upload_rate_limit(request: Request) -> None:
     """Check rate limit for upload endpoint."""
     _cleanup_expired_entries()
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _get_client_ip(request)  # SECURITY: Use proxy-aware IP extraction
     current_time = time.time()
 
     # Prevent memory exhaustion
@@ -85,7 +106,20 @@ async def upload_file(
     """Upload a file for processing."""
     _check_upload_rate_limit(request)
     from ...files.validators import validate_file, FileValidationError, sanitize_filename
-    
+
+    # SECURITY: Check Content-Length header BEFORE reading file to prevent OOM
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            size = int(content_length)
+            if size > MAX_FILE_SIZE_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File too large. Maximum size is {MAX_FILE_SIZE_BYTES // (1024*1024)}MB"
+                )
+        except ValueError:
+            pass  # Invalid Content-Length, will be caught by validate_file
+
     content = await file.read()
     safe_filename = sanitize_filename(file.filename or "unknown")
     

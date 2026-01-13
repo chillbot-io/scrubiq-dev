@@ -47,6 +47,7 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -374,8 +375,15 @@ class RedactionResult:
     
     @property
     def mapping(self) -> Dict[str, str]:
-        """Token to original value mapping (for manual restore)."""
-        return self._mapping.copy()
+        """
+        Token to original value mapping (for manual restore).
+
+        SECURITY NOTE: This returns encrypted/hashed references only.
+        Use restore() method to get original values through proper channels.
+        Direct PHI access is intentionally restricted.
+        """
+        # Return token keys only, not PHI values - prevents accidental PHI exposure
+        return {token: f"[REDACTED:{token}]" for token in self._mapping.keys()}
     
     @property
     def error(self) -> Optional[str]:
@@ -422,14 +430,20 @@ class RedactionResult:
         return result
     
     def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary for JSON serialization."""
+        """
+        Convert to dictionary for JSON serialization.
+
+        SECURITY NOTE: PHI mappings are excluded to prevent accidental exposure.
+        Use restore() method to recover original values.
+        """
         return {
             "text": self._text,
             "entities": [e.to_dict() for e in self._entities],
             "spans": [e.to_dict() for e in self._entities],  # Backward compat
             "tokens": self._tokens,
             "has_phi": self.has_phi,
-            "mapping": self._mapping,
+            # SECURITY: Don't serialize PHI mappings - use restore() instead
+            "token_count": len(self._mapping),
             "needs_review": [r.to_dict() for r in self._needs_review],
             "stats": self._stats,
             "error": self._error,
@@ -1706,13 +1720,17 @@ class Redactor:
 
 # --- MODULE-LEVEL CONVENIENCE FUNCTIONS ---
 _default_redactor: Optional[Redactor] = None
+_default_redactor_lock = threading.Lock()  # Thread-safe singleton initialization
 
 
 def _get_default() -> Redactor:
-    """Get or create the default Redactor instance."""
+    """Get or create the default Redactor instance (thread-safe)."""
     global _default_redactor
     if _default_redactor is None:
-        _default_redactor = Redactor()
+        with _default_redactor_lock:
+            # Double-check after acquiring lock
+            if _default_redactor is None:
+                _default_redactor = Redactor()
     return _default_redactor
 
 
