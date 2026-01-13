@@ -67,7 +67,11 @@ async def upload_file(
         elif "not initialized" in error_msg:
             raise HTTPException(503, "File processor not available. Please restart the application.")
         else:
-            raise HTTPException(500, f"File processing error: {error_msg}")
+            # SECURITY FIX: Don't leak internal error details to client
+            # Log the full error internally for debugging
+            import logging
+            logging.getLogger(__name__).error(f"File processing error: {error_msg}")
+            raise HTTPException(500, "File processing failed. Please try again or contact support.")
     
     return UploadResponse(job_id=job_id, filename=safe_filename, status="queued")
 
