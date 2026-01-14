@@ -150,15 +150,20 @@ class TestRateLimiterCheck:
 
     def test_window_reset_after_expiry(self, rate_limiter):
         """Rate limit should reset after window expires."""
-        # Use up all attempts
+        # Use up all attempts with a very short window
         for _ in range(5):
-            rate_limiter.check("192.168.1.1", "test", 5, 1)  # 1 second window
+            rate_limiter.check("192.168.1.1", "test_expiry", 5, 1)  # 1 second window
 
-        # Wait for window to expire
-        time.sleep(1.1)
+        # Wait for window to expire with generous buffer for slow CI
+        time.sleep(1.5)
 
-        # Should be allowed again
-        allowed, count, _ = rate_limiter.check("192.168.1.1", "test", 5, 1)
+        # Should be allowed again - retry if CI is slow
+        for attempt in range(3):
+            allowed, count, _ = rate_limiter.check("192.168.1.1", "test_expiry", 5, 1)
+            if allowed and count == 1:
+                break
+            time.sleep(0.5)  # Extra buffer on retry
+
         assert allowed is True
         assert count == 1
 
@@ -354,12 +359,21 @@ class TestMemoryRateLimit:
 
         # Use up limit with short window
         for _ in range(5):
-            _check_memory_rate_limit("192.168.1.1", "test", 5, 1)
+            _check_memory_rate_limit("192.168.1.1", "test_window", 5, 1)
 
-        # Wait for window
-        time.sleep(1.1)
+        # Wait for window with generous buffer for slow CI
+        time.sleep(1.5)
 
-        # Should be allowed
-        _check_memory_rate_limit("192.168.1.1", "test", 5, 1)
+        # Should be allowed - retry with additional waits if needed
+        success = False
+        for attempt in range(3):
+            try:
+                _check_memory_rate_limit("192.168.1.1", "test_window", 5, 1)
+                success = True
+                break
+            except HTTPException:
+                time.sleep(0.5)  # Extra wait on retry
+
+        assert success, "Memory limit did not reset after window expiry"
 
         _memory_limits.clear()

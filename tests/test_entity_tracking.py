@@ -7,6 +7,13 @@ Tests:
 3. Integration of both components
 
 Run: pytest tests/test_entity_tracking.py -v
+
+TODO: This test file uses INLINE implementations of TokenStore and EntityGraph
+      rather than importing from chief_resident.storage.tokens and
+      chief_resident.pipeline.entity_graph. This means tests could pass here
+      but fail with the real implementations if they diverge.
+      Consider refactoring to import real classes and mock only external
+      dependencies (Database, KeyManager).
 """
 
 import pytest

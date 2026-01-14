@@ -606,8 +606,6 @@ class TestRecovery:
 # =============================================================================
 # PERFORMANCE TESTS
 # =============================================================================
-# NOTE: Partial corruption, misconfiguration, and regression prevention tests
-# are in test_hardening_v2.py (consolidated to avoid duplication)
 
 @pytest.mark.performance
 class TestLatency:
@@ -703,6 +701,213 @@ class TestMemory:
         print(f"\nMemory growth: {growth:.1f}MB")
         
         assert growth <= PERF_THRESHOLDS["memory_leak_threshold_mb"]
+
+
+# =============================================================================
+# PARTIAL CORRUPTION / FALSE NEGATIVE TESTS (from v2)
+# =============================================================================
+
+@pytest.mark.security_hardening
+class TestPartialCorruptionDetection:
+    """Test detection under partial data corruption scenarios."""
+
+    def test_truncated_ssn_patterns(self, chief_resident):
+        """Truncated SSNs should still trigger detection or be flagged."""
+        truncated_ssns = [
+            "123-45-678",   # Missing last digit
+            "123-45-67",    # Missing last 2 digits
+            "23-45-6789",   # Missing first digit
+            "123-4-6789",   # Short middle section
+            "123-45",       # Only first 2 parts
+        ]
+
+        detected_count = 0
+        undetected = []
+        for ssn in truncated_ssns:
+            result = chief_resident.redact(f"SSN: {ssn}")
+
+            if ssn not in result.redacted:
+                detected_count += 1
+            elif any("SSN" in s.entity_type.upper() or "PARTIAL" in s.entity_type.upper()
+                    for s in result.spans):
+                detected_count += 1
+            else:
+                undetected.append(ssn)
+
+        # Should detect at least 3/5 (60%)
+        min_required = 3
+        assert detected_count >= min_required, (
+            f"Only detected {detected_count}/{len(truncated_ssns)} truncated SSNs. "
+            f"Undetected: {undetected}"
+        )
+
+    def test_ocr_corrupted_text(self, chief_resident):
+        """Common OCR errors should not prevent detection."""
+        ocr_corrupted = [
+            ("l23-45-6789", "SSN"),     # 1 -> l
+            ("I23-45-6789", "SSN"),     # 1 -> I
+            ("123-4S-6789", "SSN"),     # 5 -> S
+            ("12B-45-6789", "SSN"),     # 3 -> B
+        ]
+
+        detected_count = 0
+        for corrupted, expected_type in ocr_corrupted:
+            result = chief_resident.redact(f"Data: {corrupted}")
+
+            assert result is not None
+            assert isinstance(result.redacted, str)
+
+            if corrupted not in result.redacted or len(result.spans) > 0:
+                detected_count += 1
+
+        # Should detect at least 2/4 - OCR normalization is critical
+        assert detected_count >= 2
+
+
+# =============================================================================
+# MISCONFIGURATION TESTS (from v2)
+# =============================================================================
+
+@pytest.mark.security_hardening
+class TestMisconfigurationHandling:
+    """Test behavior under various misconfigurations."""
+
+    def test_corrupted_database_file(self, temp_data_dir):
+        """Corrupted database should be detected and handled."""
+        from chief_resident.storage.database import Database
+
+        db_path = temp_data_dir / "corrupted.db"
+
+        # Write garbage to file
+        with open(db_path, 'wb') as f:
+            f.write(b"This is not a valid SQLite database file!")
+            f.write(os.urandom(1000))
+
+        # Try to open
+        try:
+            db = Database(db_path)
+            db.connect()
+            pytest.fail("Should reject corrupted database")
+        except Exception as e:
+            error_msg = str(e).lower()
+            assert any(word in error_msg for word in ["database", "corrupt", "file", "sqlite", "invalid"])
+
+
+# =============================================================================
+# ERROR PATH TESTS (from v2)
+# =============================================================================
+
+@pytest.mark.chaos
+class TestErrorPaths:
+    """Test failure modes and error handling."""
+
+    def test_redact_with_none_input(self, chief_resident):
+        """None input should raise clear error."""
+        with pytest.raises((TypeError, ValueError)):
+            chief_resident.redact(None)
+
+    def test_restore_with_invalid_text_type(self, chief_resident):
+        """Invalid text type should be handled gracefully."""
+        invalid_texts = [None, 123, [], {}]
+
+        rejection_count = 0
+        for invalid in invalid_texts:
+            try:
+                chief_resident.restore(invalid)
+            except (TypeError, ValueError, AttributeError):
+                rejection_count += 1
+
+        assert rejection_count >= 3
+
+
+# =============================================================================
+# BOUNDARY CONDITION TESTS (from v2)
+# =============================================================================
+
+@pytest.mark.chaos
+class TestBoundaryConditions:
+    """Test boundary conditions and edge cases."""
+
+    def test_exact_boundary_lengths(self, chief_resident):
+        """Test PHI at exact boundary lengths."""
+        ssn_tests = [
+            ("123456789", True),      # 9 digits, no dashes
+            ("12345678", False),      # 8 digits - too short
+            ("1234567890", False),    # 10 digits - too long
+            ("123-45-6789", True),    # Standard format
+        ]
+
+        for ssn, should_detect in ssn_tests:
+            result = chief_resident.redact(f"SSN: {ssn}")
+            was_detected = ssn not in result.redacted
+            if should_detect:
+                assert was_detected, f"Should detect valid SSN: {ssn}"
+
+    def test_minimum_input_length(self, chief_resident):
+        """Minimum length inputs should be handled."""
+        min_inputs = ["", "a", "ab", "123"]
+
+        for inp in min_inputs:
+            result = chief_resident.redact(inp)
+            assert result is not None
+            assert result.redacted is not None
+
+    def test_repeated_pattern_limits(self, chief_resident):
+        """Repeated patterns should not cause exponential behavior."""
+        repeated = "123-45-6789 " * 100
+
+        start = time.time()
+        result = chief_resident.redact(repeated)
+        elapsed = time.time() - start
+
+        assert elapsed < 30, f"Took {elapsed:.2f}s for repeated patterns"
+        assert "123-45-6789" not in result.redacted
+
+
+# =============================================================================
+# REGRESSION PREVENTION TESTS (from v2)
+# =============================================================================
+
+@pytest.mark.security_hardening
+class TestRegressionPrevention:
+    """Tests for known issues that should never regress."""
+
+    def test_empty_string_not_detected_as_phi(self, chief_resident):
+        """Empty strings should not be detected as PHI."""
+        result = chief_resident.redact("")
+        assert result.redacted == ""
+        assert len(result.spans) == 0
+
+    def test_whitespace_only_not_detected(self, chief_resident):
+        """Whitespace-only strings should not be detected as PHI."""
+        whitespace_tests = ["   ", "\t\t\t", "\n\n\n"]
+
+        for ws in whitespace_tests:
+            result = chief_resident.redact(ws)
+            assert len(result.spans) == 0
+
+    def test_common_words_not_false_positive(self, chief_resident):
+        """Common words should not trigger false positives."""
+        common_text = """
+        The patient was seen today. The doctor examined the patient.
+        Treatment was prescribed. Follow up in two weeks.
+        """
+
+        result = chief_resident.redact(common_text)
+
+        safe_words = ["patient", "doctor", "treatment"]
+        for word in safe_words:
+            if word in common_text.lower():
+                assert word in result.redacted.lower()
+
+    def test_medication_names_not_person_names(self, chief_resident):
+        """Medication names should not be detected as person names."""
+        medications = ["Lisinopril", "Metformin", "Atorvastatin"]
+
+        for med in medications:
+            result = chief_resident.redact(f"Prescribed {med} 10mg daily")
+            name_spans = [s for s in result.spans if "NAME" in s.entity_type and s.text == med]
+            assert len(name_spans) == 0, f"Medication '{med}' incorrectly detected as NAME"
 
 
 # =============================================================================
