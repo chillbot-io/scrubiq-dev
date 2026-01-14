@@ -781,18 +781,26 @@ class TestRateLimiting:
             )
     
     def test_rate_limit_headers_present(self, client):
-        """Rate limit headers should be present when slowapi is installed."""
+        """Rate limit headers should be present when rate limiting is enabled."""
         response = client.get("/health")
-        
-        # These headers indicate rate limiting is active
-        # (may not be present if slowapi not installed)
+
+        assert response.status_code == 200
+
+        # Check if rate limiting is active (headers present)
         rate_headers = [
             "X-RateLimit-Limit",
-            "X-RateLimit-Remaining", 
+            "X-RateLimit-Remaining",
             "X-RateLimit-Reset"
         ]
-        # Just check that response is valid - headers are optional
-        assert response.status_code == 200
+
+        headers_present = [h for h in rate_headers if h in response.headers]
+
+        # If ANY rate limit header is present, ALL should be present
+        if headers_present:
+            missing = [h for h in rate_headers if h not in response.headers]
+            assert not missing, f"Partial rate limit headers. Present: {headers_present}, Missing: {missing}"
+        else:
+            pytest.skip("Rate limiting not enabled (no rate limit headers found)")
 
 
 # =============================================================================
