@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 # Imports for core functionality
 from .crypto import KeyManager
+from .crypto.aes import CryptoError
 from .crypto.kdf import SCRYPT_N_MAX
 from .storage import (
     Database, TokenStore, AuditLog, ConversationStore, 
@@ -363,7 +364,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
                         scrypt_n=scrypt_n,
                     )
                     self._keys.load_dek(encrypted_dek)
-                except (ValueError, KeyError, TypeError) as e:
+                except (ValueError, KeyError, TypeError, CryptoError) as e:
                     # Key derivation or DEK decryption failed (wrong PIN or corrupted data)
                     logger.debug(f"Key load failed: {type(e).__name__}")
                     self._pin_manager.record_failure()
