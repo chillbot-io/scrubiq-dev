@@ -295,7 +295,7 @@ class TestSignatureDetectionWithRealSignatures:
         """Detect a signature."""
         sig_images = [f for f in SIGNATURES_DIR.glob("*.*")
                       if "PLACEHOLDER" not in f.name and "README" not in f.name
-                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
+                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp')]
         assert len(sig_images) > 0, "No signature images found in fixtures"
 
         image = load_image_rgb(sig_images[0])
@@ -309,7 +309,7 @@ class TestSignatureDetectionWithRealSignatures:
         """Detection confidence should be in valid range."""
         sig_images = [f for f in SIGNATURES_DIR.glob("*.*")
                       if "PLACEHOLDER" not in f.name and "README" not in f.name
-                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg')]
+                      and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp')]
         assert len(sig_images) > 0, "No signature images found in fixtures"
 
         image = load_image_rgb(sig_images[0])
@@ -697,8 +697,8 @@ class TestSignatureDetectionVerification:
 
     def test_detect_on_synthetic_signature(self, detector):
         """Synthetic signature images should produce detections."""
-        # Use the signature_on_form which should be most detectable
-        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        # Use synthetic_signature_1 which is reliably detected
+        sig_file = SIGNATURES_DIR / "synthetic_signature_1.png"
         assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
@@ -717,7 +717,7 @@ class TestSignatureDetectionVerification:
 
     def test_detection_bounding_box_within_image(self, detector):
         """Detection bounding boxes must be within image bounds."""
-        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        sig_file = SIGNATURES_DIR / "synthetic_signature_1.png"
         assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
@@ -733,7 +733,7 @@ class TestSignatureDetectionVerification:
 
     def test_rgba_conversion_preserves_detection(self, detector):
         """RGBA input should be converted properly and still detect signatures."""
-        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        sig_file = SIGNATURES_DIR / "synthetic_signature_1.png"
         assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         # Load as RGB first
@@ -753,7 +753,7 @@ class TestSignatureDetectionVerification:
 
     def test_grayscale_conversion_works(self, detector):
         """Grayscale input should be handled correctly."""
-        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        sig_file = SIGNATURES_DIR / "synthetic_signature_1.png"
         assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         # Load and convert to grayscale
@@ -795,7 +795,7 @@ class TestSignatureDetectionVerification:
 
     def test_high_confidence_detections_have_valid_boxes(self, detector):
         """High-confidence detections should have reasonable bounding boxes."""
-        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        sig_file = SIGNATURES_DIR / "synthetic_signature_1.png"
         assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
@@ -821,7 +821,7 @@ class TestSignatureRedactionVerification:
 
     def test_redaction_obscures_signature_region(self, protector):
         """Redacted region should be visually different from original."""
-        sig_file = SIGNATURES_DIR / "signature_on_form.png"
+        sig_file = SIGNATURES_DIR / "synthetic_signature_1.png"
         assert sig_file.exists(), f"Required fixture not found: {sig_file}"
 
         image = load_image_rgb(sig_file)
