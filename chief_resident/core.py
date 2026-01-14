@@ -644,9 +644,8 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             )
         
         if self._current_conversation_id is None or self._store is None:
-            with self._conversation_lock:
-                if self._current_conversation_id is None or self._store is None:
-                    self.create_conversation("New conversation")
+            # create_conversation handles its own locking internally
+            self.create_conversation("New conversation")
         
         # Ensure entity graph exists
         self._ensure_entity_graph()
