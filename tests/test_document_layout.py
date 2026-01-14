@@ -34,12 +34,6 @@ from chief_resident.image_protection.document_layout import (
     DocumentLayoutDetector,
 )
 
-# Check if cv2 is available for optional tests
-try:
-    import cv2
-    HAS_CV2 = True
-except ImportError:
-    HAS_CV2 = False
 
 
 # =============================================================================
@@ -429,9 +423,32 @@ class TestDetectorLoading:
 
 
 # =============================================================================
-# NOTE: Analysis and preprocessing tests removed - they require cv2
-# The core logic is tested through postprocessing and NMS tests below.
+# DEPENDENCY AVAILABILITY TESTS
 # =============================================================================
+
+class TestRequiredDependencies:
+    """Test that required dependencies are available."""
+
+    def test_cv2_available(self):
+        """cv2 (OpenCV) must be available for image processing."""
+        try:
+            import cv2
+            assert cv2 is not None
+        except ImportError:
+            pytest.fail("cv2 (OpenCV) is required but not installed. Install with: pip install opencv-python")
+
+    def test_numpy_available(self):
+        """numpy must be available."""
+        import numpy as np
+        assert np is not None
+
+    def test_onnxruntime_importable(self):
+        """onnxruntime should be importable for model inference."""
+        try:
+            import onnxruntime as ort
+            assert ort is not None
+        except ImportError:
+            pytest.fail("onnxruntime is required but not installed. Install with: pip install onnxruntime")
 
 
 # =============================================================================
