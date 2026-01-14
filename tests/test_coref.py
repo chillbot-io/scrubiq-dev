@@ -326,8 +326,8 @@ class TestNameNormalization:
     def test_normalize_strips_leading_trailing_whitespace(self):
         """Leading/trailing whitespace should be stripped."""
         result = _normalize_name_for_matching("  John Smith  ")
-        # Should at least not have leading/trailing spaces
-        assert not result.startswith(" ") or not result.endswith(" ")
+        # Should not have leading or trailing spaces
+        assert not result.startswith(" ") and not result.endswith(" ")
 
     def test_normalize_preserves_case_normalized(self):
         """Names should be lowercased."""
@@ -357,7 +357,7 @@ class TestGetNameWords:
     def test_get_words_empty(self):
         """Empty string should return empty set."""
         words = _get_name_words("")
-        assert len(words) == 0 or words == {""}
+        assert len(words) == 0, f"Expected empty set, got {words}"
 
 
 # =============================================================================
