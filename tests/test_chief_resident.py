@@ -763,13 +763,13 @@ class TestFalsePositiveResistance:
     """Test that non-PHI is not incorrectly flagged."""
     
     def test_product_codes_not_flagged(self, chief_resident):
-        """Product codes that look like SSN should not be flagged."""
+        """Product codes with SSN-like patterns should not be flagged due to context."""
         text = "Order product SKU-123-45-6789 from warehouse."
         result = chief_resident.redact(text)
-        
-        # This is tricky - may or may not be flagged depending on context
-        # At minimum, document the behavior
-        assert result.redacted is not None
+
+        # SKU prefix provides context - should not be flagged as SSN
+        assert "SKU-123-45-6789" in result.redacted, \
+            f"Product code incorrectly flagged as PHI. Got: {result.redacted}"
     
     def test_common_numbers_not_flagged(self, chief_resident):
         """Common number patterns should not be over-flagged."""
