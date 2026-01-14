@@ -95,22 +95,6 @@ class TestHealthCheck:
         data = response.json()
         assert data["status"] == "ok"
 
-    def test_returns_version_in_dev_mode(self, client):
-        """Should return version when not in production."""
-        with patch.dict(os.environ, {"PROD": ""}):
-            response = client.get("/health")
-
-        assert response.status_code == 200
-        data = response.json()
-        # May or may not have version depending on import
-        assert "status" in data
-
-    def test_hides_version_in_production(self, client):
-        """Should hide version in production mode."""
-        # The check happens at module load time, so we test the behavior
-        response = client.get("/health")
-        assert response.status_code == 200
-
     def test_no_auth_required(self, client, mock_cr):
         """Health check should not require authentication."""
         mock_cr.is_unlocked = False
@@ -641,15 +625,18 @@ class TestEdgeCases:
     """Test edge cases and error handling."""
 
     def test_detailed_health_handles_missing_components(self, client, mock_cr):
-        """Should handle missing components gracefully."""
+        """Should handle missing components gracefully (not crash)."""
         mock_cr._db = None
         mock_cr._llm_client = None
         mock_cr._ocr_engine = None
 
         response = client.get("/health/detailed")
 
-        # Should still return a response
-        assert response.status_code == 200 or response.status_code == 500
+        # Must return 200 - the app should handle None components gracefully
+        # A 500 would indicate a crash bug in the app
+        assert response.status_code == 200, (
+            f"Missing components caused crash (500). Response: {response.text[:200]}"
+        )
 
     def test_greeting_handles_llm_timeout(self, client, mock_cr):
         """Should handle LLM timeout gracefully."""
