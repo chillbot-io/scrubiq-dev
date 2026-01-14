@@ -149,26 +149,38 @@ class TestFindChunkBoundary:
 
     def test_finds_sentence_boundary(self, mock_detector):
         """Should prefer breaking at sentence boundaries."""
+        # MockONNXDetector has CHUNK_STRIDE=10, CHUNK_MIN_OVERLAP=5
+        # Search zone is text[start + CHUNK_STRIDE : end]
+        # So with start=0, end=48, search zone is text[10:48]
         text = "First sentence. Second sentence. Third sentence."
-        # Try to find boundary between pos 20 and 30
-        boundary = mock_detector._find_chunk_boundary(text, 20, 35)
+        boundary = mock_detector._find_chunk_boundary(text, 0, 48)
 
-        # Should find the period after "Second sentence"
-        assert text[boundary - 1] in ".!?" or text[boundary] == " "
+        # Should find a sentence boundary (position after ". ")
+        # The method returns position after the separator
+        # Valid sentence boundaries in search zone: after "First sentence. " (pos 16)
+        # and after "Second sentence. " (pos 33)
+        assert boundary in [16, 33], f"Expected sentence boundary at 16 or 33, got {boundary}"
 
     def test_falls_back_to_word_boundary(self, mock_detector):
         """Should fall back to word boundaries if no sentence boundary."""
+        # Search zone needs to be large enough: text[start + CHUNK_STRIDE : end]
+        # With start=0, CHUNK_STRIDE=10, end=35: search zone is text[10:35]
         text = "word1 word2 word3 word4 word5 word6"
-        boundary = mock_detector._find_chunk_boundary(text, 10, 20)
+        boundary = mock_detector._find_chunk_boundary(text, 0, 35)
 
-        # Should break at a space
-        assert text[boundary] == " " or boundary == len(text)
+        # Should find a word boundary (position after a space)
+        # Method returns pos after space, so boundary char should be a letter
+        # The boundary should be at a word start position
+        word_starts = [6, 12, 18, 24, 30]  # Positions after each space
+        assert boundary in word_starts or boundary == len(text), \
+            f"Expected word boundary, got {boundary}"
 
     def test_handles_start_of_text(self, mock_detector):
         """Should handle boundaries near start of text."""
         text = "Short text here."
-        boundary = mock_detector._find_chunk_boundary(text, 0, 10)
+        boundary = mock_detector._find_chunk_boundary(text, 0, 16)
 
+        # Method returns a valid boundary position
         assert 0 <= boundary <= len(text)
 
 
@@ -324,9 +336,9 @@ class TestPHIBertONNXDetector:
     """Tests specific to PHIBertONNXDetector."""
 
     def test_has_correct_name(self):
-        """Should have 'phi_bert' as name."""
+        """Should have 'phi_bert_onnx' as name (ONNX-only, no PyTorch)."""
         detector = PHIBertONNXDetector()
-        assert detector.name == "phi_bert"
+        assert detector.name == "phi_bert_onnx"
 
     def test_model_name_is_phi(self):
         """Should use 'phi_bert' as model name."""
@@ -338,9 +350,9 @@ class TestPIIBertONNXDetector:
     """Tests specific to PIIBertONNXDetector."""
 
     def test_has_correct_name(self):
-        """Should have 'pii_bert' as name."""
+        """Should have 'pii_bert_onnx' as name (ONNX-only, no PyTorch)."""
         detector = PIIBertONNXDetector()
-        assert detector.name == "pii_bert"
+        assert detector.name == "pii_bert_onnx"
 
     def test_model_name_is_pii(self):
         """Should use 'pii_bert' as model name."""

@@ -712,9 +712,9 @@ class ONNXDetector(BaseDetector):
 
 
 class PHIBertONNXDetector(ONNXDetector):
-    """Stanford Clinical PHI-BERT detector (ONNX)."""
-    
-    name = "phi_bert"
+    """Stanford Clinical PHI-BERT detector (ONNX-only, no PyTorch)."""
+
+    name = "phi_bert_onnx"
     label_map = PHI_BERT_LABELS
 
     def __init__(self, model_dir: Optional[Path] = None):
@@ -724,9 +724,9 @@ class PHIBertONNXDetector(ONNXDetector):
 
 
 class PIIBertONNXDetector(ONNXDetector):
-    """Custom PII-BERT detector (ONNX)."""
-    
-    name = "pii_bert"
+    """Custom PII-BERT detector (ONNX-only, no PyTorch)."""
+
+    name = "pii_bert_onnx"
     label_map = PII_BERT_LABELS
 
     def __init__(self, model_dir: Optional[Path] = None):
