@@ -93,21 +93,32 @@ def real_chief_resident(temp_dir):
 
 
 @pytest.fixture
-def integration_app(real_chief_resident):
-    """Create test FastAPI app with real ChiefResident."""
-    app = FastAPI()
-    app.include_router(router)
+def integration_client(temp_dir, real_chief_resident):
+    """Create test client using real app with real ChiefResident.
 
-    from chief_resident.api.dependencies import require_unlocked
-    app.dependency_overrides[require_unlocked] = lambda: real_chief_resident
+    Uses the actual create_app() and injects the real ChiefResident
+    via the proper dependency injection mechanism.
+    """
+    from chief_resident.api import create_app
+    from chief_resident.api.dependencies import set_chief_resident, _cr
+    from chief_resident.config import Config
 
-    return app
+    # Inject real ChiefResident into the dependency system
+    set_chief_resident(real_chief_resident)
 
+    # Create real app with the same config
+    config = Config(
+        data_dir=temp_dir,
+        review_threshold=0.7,
+    )
+    app = create_app(config)
 
-@pytest.fixture
-def integration_client(integration_app):
-    """Create test client with real ChiefResident."""
-    return TestClient(integration_app)
+    # Use TestClient with raise_server_exceptions for clear errors
+    with TestClient(app, raise_server_exceptions=True) as client:
+        yield client
+
+    # Clean up - reset the global
+    set_chief_resident(None)
 
 
 class TestListReviews:
