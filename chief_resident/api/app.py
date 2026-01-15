@@ -154,8 +154,9 @@ try:
     from slowapi import Limiter, _rate_limit_exceeded_handler
     from slowapi.util import get_remote_address
     from slowapi.errors import RateLimitExceeded
-    
-    _limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
+    from slowapi.middleware import SlowAPIMiddleware
+
+    _limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"], headers_enabled=True)
     _SLOWAPI_AVAILABLE = True
     logger.info("Rate limiting enabled via slowapi")
 except ImportError:
@@ -478,6 +479,7 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     # RATE LIMITING
     if _SLOWAPI_AVAILABLE and _limiter:
         app.state.limiter = _limiter
+        app.add_middleware(SlowAPIMiddleware)
         app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     # EXCEPTION HANDLERS
     @app.exception_handler(Exception)
