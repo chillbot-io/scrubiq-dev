@@ -444,6 +444,13 @@ add_pattern(rf'\b(?:patient\'?s?|his|her|their)[ \t]+(?:husband|wife|spouse|part
 # "mother's name is Sarah", "father is John Smith"
 add_pattern(rf'\b(?:mother|father|spouse|partner|guardian)(?:\'s[ \t]+name)?[ \t]+(?:is|was)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_RELATIVE', 0.80, 1, re.I)
 
+# === SELF-IDENTIFICATION PATTERNS ===
+# "my name is John Smith", "I am John Smith", "I'm John Smith"
+# High confidence because explicit self-identification is very clear
+add_pattern(rf'\b(?:my\s+name\s+is|I\s+am|I\'m)[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})', 'NAME_PATIENT', 0.90, 1, re.I)
+# "this is John Smith" (phone/intro context)
+add_pattern(rf'\bthis\s+is[ \t]+({_NAME}(?:[ \t]+{_NAME}){{0,2}})(?:\s+speaking|\s+calling)?', 'NAME_PATIENT', 0.85, 1, re.I)
+
 
 # MEDICAL IDENTIFIERS
 

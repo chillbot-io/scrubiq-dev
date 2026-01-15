@@ -296,6 +296,31 @@ Title:"""
                 error=gw_response.error,
             )
         else:
+            # No LLM provider - still store the user message before returning error
+            if self._conversations:
+                spans_data = [
+                    {
+                        "start": s.start,
+                        "end": s.end,
+                        "entity_type": s.entity_type,
+                        "confidence": s.confidence,
+                        "detector": s.detector,
+                        "token": s.token,
+                    }
+                    for s in redaction.spans
+                ] if redaction.spans else None
+
+                self._conversations.add_message(
+                    conv_id=conv_id,
+                    role="user",
+                    content=message,
+                    redacted_content=redaction.redacted,
+                    normalized_content=redaction.normalized_input,
+                    spans=spans_data,
+                    model=model,
+                    provider="none",
+                )
+
             return ChatResult(
                 request_text=message,
                 redacted_request=redaction.redacted,
