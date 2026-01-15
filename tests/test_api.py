@@ -797,12 +797,13 @@ class TestRateLimiting:
 
         headers_present = [h for h in rate_headers if h in response.headers]
 
-        # If ANY rate limit header is present, ALL should be present
-        if headers_present:
-            missing = [h for h in rate_headers if h not in response.headers]
-            assert not missing, f"Partial rate limit headers. Present: {headers_present}, Missing: {missing}"
-        else:
-            pytest.skip("Rate limiting not enabled (no rate limit headers found)")
+        # HARDCORE: Rate limiting MUST be enabled. All headers MUST be present.
+        assert headers_present, (
+            f"Rate limiting not enabled - no rate limit headers found. "
+            f"Expected headers: {rate_headers}"
+        )
+        missing = [h for h in rate_headers if h not in response.headers]
+        assert not missing, f"Partial rate limit headers. Present: {headers_present}, Missing: {missing}"
 
 
 # =============================================================================

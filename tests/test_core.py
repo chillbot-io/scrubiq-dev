@@ -172,14 +172,11 @@ class TestChiefResidentAuth:
         cr1 = ChiefResident(config, pin=TEST_PIN)
         cr1.lock()
         
-        # Try empty PIN
+        # Try empty PIN - HARDCORE: Must raise ValueError
         cr2 = ChiefResident(config)
-        try:
-            result = cr2.unlock("")
-            assert result is False, "Empty PIN should fail"
-        except (ValueError, Exception):
-            pass  # Exception is acceptable
-        
+        with pytest.raises(ValueError, match="(?i)(pin|empty|invalid)"):
+            cr2.unlock("")
+
         assert cr2.is_unlocked is False, "SECURITY BUG: Unlocked with empty PIN!"
     
     def test_unlock_with_short_pin_fails(self, temp_dir):
@@ -484,12 +481,10 @@ class TestChiefResidentConversations:
         assert retrieved.id == conv_id
     
     def test_get_nonexistent_conversation(self, unlocked_cr):
-        """Getting nonexistent conversation should return None or raise."""
-        try:
-            conv = unlocked_cr.get_conversation("nonexistent-id-12345")
-            assert conv is None, "Should return None for nonexistent conversation"
-        except (KeyError, ValueError):
-            pass  # Exception is also acceptable
+        """Getting nonexistent conversation should return None."""
+        # HARDCORE: get() semantics = return None for missing, not raise
+        conv = unlocked_cr.get_conversation("nonexistent-id-12345")
+        assert conv is None, "Should return None for nonexistent conversation"
     
     def test_list_conversations(self, unlocked_cr):
         """Should list all conversations."""

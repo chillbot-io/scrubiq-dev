@@ -494,12 +494,9 @@ class TestMapSpanToOriginal:
         """Out of bounds positions should be handled."""
         char_map = [0, 1, 2, 3, 4]
         original_text = "Hello"
-        try:
-            result = map_span_to_original(10, 15, "text", char_map, original_text)
-            # Should either clamp or handle gracefully
-            assert isinstance(result, tuple)
-        except (IndexError, ValueError):
-            pass  # Acceptable to raise on invalid input
+        # HARDCORE: Out-of-bounds indices MUST raise, not silently clamp
+        with pytest.raises((IndexError, ValueError)):
+            map_span_to_original(10, 15, "text", char_map, original_text)
 
 
 # =============================================================================

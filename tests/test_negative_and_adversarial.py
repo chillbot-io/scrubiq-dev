@@ -454,8 +454,9 @@ class TestAdversarialUnicode:
         # Attack: make "moc.elpmaxe@htims.nhoj" display as "john.smith@example.com"
         text = f"Email: {rlo}moc.elpmaxe@htims.nhoj{pdf}"
         spans = orchestrator.detect(text)
-        # Should either detect the reversed email or strip control chars
-        assert isinstance(spans, list)
+        # HARDCORE: Bidi override attack MUST be detected (email exists in text)
+        email_found = any(s.entity_type == 'EMAIL' for s in spans)
+        assert email_found, "Email hidden with bidi override not detected"
 
 
 # =============================================================================
@@ -466,7 +467,7 @@ class TestAdversarialFormatting:
     """Test detection despite formatting manipulation."""
 
     def test_spaces_in_ssn(self, checksum_detector):
-        """SSN with extra spaces."""
+        """SSN with extra spaces should be detected (evasion resistance)."""
         variations = [
             "1 2 3 - 4 5 - 6 7 8 9",
             "123 - 45 - 6789",
@@ -474,11 +475,12 @@ class TestAdversarialFormatting:
         ]
         for text in variations:
             spans = checksum_detector.detect(text)
-            # Should either detect or reject cleanly
-            assert isinstance(spans, list)
+            ssn_spans = [s for s in spans if s.entity_type == 'SSN']
+            # HARDCORE: Space-padded SSN is an evasion attempt and MUST be detected
+            assert len(ssn_spans) >= 1, f"Space-padded SSN not detected (evasion resistance failure): {text}"
 
     def test_mixed_separators_cc(self, checksum_detector):
-        """Credit card with mixed separators."""
+        """Credit card with mixed separators should be detected."""
         variations = [
             "4111-1111 1111-1111",
             "4111.1111.1111.1111",
@@ -487,11 +489,11 @@ class TestAdversarialFormatting:
         for text in variations:
             spans = checksum_detector.detect(text)
             cc_spans = [s for s in spans if s.entity_type == 'CREDIT_CARD']
-            # May or may not detect depending on format support
-            assert isinstance(cc_spans, list)
+            # HARDCORE: Valid Luhn credit card MUST be detected regardless of separators
+            assert len(cc_spans) >= 1, f"Valid credit card with mixed separators not detected: {text}"
 
     def test_newlines_in_address(self, pattern_detector):
-        """Address split across newlines."""
+        """Address split across newlines should be detected."""
         text = """
         123 Main Street
         Suite 100
@@ -499,15 +501,22 @@ class TestAdversarialFormatting:
         """
         spans = pattern_detector.detect(text)
         addr_spans = [s for s in spans if 'ADDRESS' in s.entity_type]
-        # Should detect multi-line address
-        assert isinstance(addr_spans, list)
+        # HARDCORE: Multi-line address with street, city, state, ZIP MUST be detected
+        assert len(addr_spans) >= 1, f"Multi-line address not detected. Got spans: {spans}"
 
     def test_html_entities_in_email(self, orchestrator):
-        """Email with HTML entities."""
+        """Email obfuscated with HTML entities should NOT be detected.
+
+        HARDCORE: HTML entity obfuscation is an evasion technique.
+        Raw text with HTML entities is NOT a valid email format.
+        Detection should work on decoded HTML, not raw entity strings.
+        """
         text = "Contact: john&#46;smith&#64;example&#46;com"
         spans = orchestrator.detect(text)
-        # HTML entities should be handled (normalized or detected as-is)
-        assert isinstance(spans, list)
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        # HARDCORE: HTML-encoded email should NOT be detected as EMAIL
+        # (The raw text "john&#46;smith&#64;example&#46;com" is not an email)
+        assert len(email_spans) == 0, f"HTML entity obfuscated email should not be detected: {email_spans}"
 
 
 # =============================================================================

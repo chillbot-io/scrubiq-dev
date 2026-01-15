@@ -703,9 +703,10 @@ class TestSecurityCritical:
         if exif:
             try:
                 thumb = exif.get_thumbnail()
-                assert thumb is None or len(thumb) == 0, "Thumbnail should be removed"
+                # HARDCORE: Thumbnail MUST be removed (None or empty bytes)
+                assert not thumb, f"Thumbnail should be removed but got {len(thumb) if thumb else 0} bytes"
             except (AttributeError, TypeError):
-                pass  # No thumbnail method = good
+                pass  # No thumbnail method = thumbnail successfully removed
 
     def test_author_name_not_in_output(self, stripper):
         """Author name should not appear anywhere in stripped output."""

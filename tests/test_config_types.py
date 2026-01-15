@@ -309,11 +309,10 @@ class TestPathValidation:
                 f"FORBIDDEN_PATHS missing: {path}"
     
     def test_relative_paths_handled(self):
-        """Relative paths should be handled safely."""
-        # Relative paths that try to escape
+        """Path traversal attempts must be rejected."""
+        # HARDCORE: Relative paths attempting traversal MUST be rejected
         result = validate_data_path(Path("../../../etc"))
-        # Should either reject or resolve safely
-        assert result is False or not str(Path("../../../etc").resolve()).startswith("/etc")
+        assert result is False, "Path traversal attempt '../../../etc' must be rejected"
 
 
 # =============================================================================

@@ -397,10 +397,15 @@ class TestPDFExtractor:
         assert PDFExtractor.RENDER_DPI == 150
 
     def test_enhanced_processor_lazy_loading(self, pdf_extractor):
-        """Test that enhanced processor is lazy-loaded."""
+        """Test that enhanced processor is lazy-loaded.
+
+        HARDCORE: If enhanced processing is enabled, processor MUST be available.
+        """
         processor = pdf_extractor.enhanced_processor
-        # May be None if dependencies not available, but shouldn't error
-        assert processor is not None or not pdf_extractor.enable_enhanced_processing
+        if pdf_extractor.enable_enhanced_processing:
+            assert processor is not None, "Enhanced processing enabled but processor is None"
+        else:
+            assert processor is None, "Enhanced processing disabled but processor is not None"
 
     def test_init_with_temp_dir(self):
         """Test PDFExtractor initialization with temp directory."""
@@ -921,9 +926,15 @@ class TestImageExtractor:
             assert "OCR engine not available" in str(result.warnings)
 
     def test_enhanced_processor_lazy_loading(self, image_extractor):
-        """Test enhanced processor lazy loading."""
+        """Test enhanced processor lazy loading.
+
+        HARDCORE: If enhanced processing is enabled, processor MUST be available.
+        """
         processor = image_extractor.enhanced_processor
-        assert processor is not None or not image_extractor.enable_enhanced_processing
+        if image_extractor.enable_enhanced_processing:
+            assert processor is not None, "Enhanced processing enabled but processor is None"
+        else:
+            assert processor is None, "Enhanced processing disabled but processor is not None"
 
     def test_init_disable_enhanced_processing(self, ocr_engine):
         """Test ImageExtractor with disabled enhanced processing."""
