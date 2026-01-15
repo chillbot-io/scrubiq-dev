@@ -36,16 +36,6 @@ class TestDatabaseIsEncrypted:
         # is_encrypted is a property, not a method
         assert temp_db.is_encrypted is False
 
-    def test_encryption_flag_set_with_key(self, temp_db_path):
-        """Database with encryption key should track it."""
-        # Even without SQLCipher, the flag should be set
-        db = Database(temp_db_path, encryption_key=b"test_key_32_bytes_long_padding!")
-        # Note: is_encrypted returns based on whether key was provided
-        # and SQLCipher is available
-        db.connect()
-        db.close()
-
-
 class TestDatabaseCheckpoint:
     """Tests for checkpoint method."""
 
@@ -254,8 +244,8 @@ class TestDatabaseConcurrency:
         rows = db.fetchall("SELECT id FROM conversations")
         db.close()
 
-        # At least some writes should have succeeded
-        assert len(rows) > 0, "At least some concurrent writes should succeed"
+        # 3 threads × 5 writes = 15 expected. Most should succeed with retry logic.
+        assert len(rows) >= 10, f"Expected most concurrent writes to succeed, got {len(rows)}/15"
 
 
 class TestDatabaseConnection:
