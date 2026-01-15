@@ -318,3 +318,78 @@ class TestDatabaseKeyStorage:
         """load_keys should return None if no keys stored."""
         result = temp_db.load_keys()
         assert result is None
+
+    def test_has_keys_when_keys_stored(self, temp_db):
+        """has_keys should return True when keys are stored."""
+        salt = b"test_salt_16_byt"
+        encrypted_dek = b"encrypted_dek_here"
+
+        temp_db.store_keys(salt, encrypted_dek)
+
+        assert temp_db.has_keys() is True
+
+    def test_has_keys_when_no_keys(self, temp_db):
+        """has_keys should return False when no keys stored."""
+        assert temp_db.has_keys() is False
+
+    def test_get_stored_scrypt_n_returns_none_when_not_set(self, temp_db):
+        """get_stored_scrypt_n should return None when scrypt_n not stored."""
+        # Store keys without scrypt_n
+        salt = b"test_salt_16_byt"
+        encrypted_dek = b"encrypted_dek_here"
+        temp_db.store_keys(salt, encrypted_dek, None)
+
+        result = temp_db.get_stored_scrypt_n()
+        assert result is None
+
+
+class TestDatabaseRetryErrors:
+    """Tests for retry error handling."""
+
+    def test_non_locking_error_not_retried(self, temp_db):
+        """Non-locking errors should raise immediately without retry."""
+        call_count = 0
+
+        def syntax_error():
+            nonlocal call_count
+            call_count += 1
+            raise sqlite3.OperationalError("syntax error")
+
+        with pytest.raises(sqlite3.OperationalError, match="syntax error"):
+            temp_db._execute_with_retry(syntax_error)
+
+        # Should only be called once (no retry for syntax errors)
+        assert call_count == 1
+
+    def test_busy_error_retried(self, temp_db):
+        """Busy errors should be retried."""
+        call_count = 0
+
+        def busy_then_success():
+            nonlocal call_count
+            call_count += 1
+            if call_count < 2:
+                raise sqlite3.OperationalError("database is busy")
+            return temp_db.conn.execute("SELECT 1")
+
+        result = temp_db._execute_with_retry(busy_then_success)
+        assert call_count == 2
+        assert result is not None
+
+
+class TestDatabaseConnProperty:
+    """Tests for conn property."""
+
+    def test_conn_raises_when_not_connected(self, temp_db_path):
+        """conn should raise RuntimeError when not connected."""
+        db = Database(temp_db_path)
+
+        with pytest.raises(RuntimeError, match="not connected"):
+            _ = db.conn
+
+    def test_conn_returns_connection(self, temp_db):
+        """conn should return the connection when connected."""
+        assert temp_db.conn is not None
+        # Should be able to execute queries
+        cursor = temp_db.conn.execute("SELECT 1")
+        assert cursor.fetchone()[0] == 1
