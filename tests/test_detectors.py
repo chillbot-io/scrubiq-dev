@@ -836,17 +836,18 @@ class TestHealthcarePHI:
         """Medicare ID (11 chars: 1 letter + 10 digits or format varies) should be detected."""
         text = "Medicare: 1EG4-TE5-MK72"
         spans = orchestrator.detect(text)
-        
-        # Should detect something PHI-like
-        phi_spans = [s for s in spans if any(t in s.entity_type.upper() 
+
+        # Should detect Medicare ID as PHI
+        phi_spans = [s for s in spans if any(t in s.entity_type.upper()
                     for t in ["MEDICARE", "ID", "BENEFICIARY", "HEALTH"])]
-        # Note: May not be implemented - document expected behavior
-        assert isinstance(spans, list)
+        assert phi_spans, f"Medicare ID not detected in: {text}. Got spans: {[(s.entity_type, s.text) for s in spans]}"
     
     def test_health_plan_beneficiary_number(self, orchestrator):
         """Health plan beneficiary numbers should be detected when labeled."""
         text = "Health Plan ID: XYZ123456789"
         spans = orchestrator.detect(text)
-        
-        # Should detect something PHI-like
-        assert isinstance(spans, list)
+
+        # Should detect Health Plan ID as PHI
+        phi_spans = [s for s in spans if any(t in s.entity_type.upper()
+                    for t in ["HEALTH", "PLAN", "ID", "BENEFICIARY", "INSURANCE"])]
+        assert phi_spans, f"Health Plan ID not detected in: {text}. Got spans: {[(s.entity_type, s.text) for s in spans]}"
