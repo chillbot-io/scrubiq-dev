@@ -546,9 +546,10 @@ class TestVaultBehavior:
     def test_unlock_with_correct_pin(self, locked_chief_resident):
         """Unlock should succeed with correct PIN."""
         result = locked_chief_resident.unlock(TEST_PIN)
-        
-        # Should be unlocked now (is_unlocked is a property, not method)
-        assert locked_chief_resident.is_unlocked or result
+
+        # Both conditions must be true
+        assert result is True, "unlock() should return True on success"
+        assert locked_chief_resident.is_unlocked, "Should be unlocked after successful unlock()"
     
     def test_unlock_with_wrong_pin_fails(self, locked_chief_resident):
         """Unlock should fail with wrong PIN.

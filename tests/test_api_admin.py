@@ -333,8 +333,8 @@ class TestDetailedHealth:
         response = client.get("/health/detailed")
 
         data = response.json()
-        # Version should be present
-        assert "version" in data or "status" in data
+        # Version must be present in detailed health check
+        assert "version" in data, f"Detailed health check should include version, got keys: {list(data.keys())}"
 
     def test_includes_python_version(self, client, mock_cr):
         """Should include Python version."""
