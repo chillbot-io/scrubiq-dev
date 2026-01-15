@@ -614,34 +614,34 @@ class TestRecovery:
 @pytest.mark.performance
 class TestLatency:
     """Latency benchmarks."""
-    
+
     def test_redaction_latency_1kb(self, chief_resident):
-        """1KB text redaction latency."""
-        text = """
+        """1KB text redaction latency (real redaction, bypasses cache)."""
+        base_text = """
         PROGRESS NOTE
         Patient: John Smith, DOB 01/15/1985, MRN 12345678
         SSN: 123-45-6789, Phone: (555) 123-4567
         Chief complaint: Follow-up visit.
         """ * 5
-        
+
         latencies = []
-        
-        # Warmup
-        for _ in range(5):
-            chief_resident.redact(text)
-        
-        # Measure
-        for _ in range(100):
+
+        # Warmup with unique texts (real redaction, no cache benefit)
+        for i in range(5):
+            chief_resident.redact(f"{base_text}\nWarmup {i}")
+
+        # Measure with unique texts - each is a cache miss
+        for i in range(100):
             start = time.perf_counter()
-            chief_resident.redact(text)
+            chief_resident.redact(f"{base_text}\nIteration {i}")
             elapsed = (time.perf_counter() - start) * 1000
             latencies.append(elapsed)
-        
+
         p50 = statistics.median(latencies)
         p95 = statistics.quantiles(latencies, n=20)[18]
-        
-        print(f"\n1KB Latency: p50={p50:.1f}ms, p95={p95:.1f}ms")
-        
+
+        print(f"\n1KB Latency (uncached): p50={p50:.1f}ms, p95={p95:.1f}ms")
+
         assert p50 <= PERF_THRESHOLDS["redact_1kb_p50_ms"], (
             f"p50 latency {p50:.1f}ms exceeds threshold"
         )
@@ -650,28 +650,29 @@ class TestLatency:
 @pytest.mark.performance
 class TestThroughput:
     """Throughput benchmarks."""
-    
+
     def test_texts_per_second(self, chief_resident):
-        """Measure throughput in texts/second."""
-        text = "Patient John Smith, DOB 01/15/1985, SSN 123-45-6789. " * 20
-        
-        # Warmup
-        for _ in range(10):
-            chief_resident.redact(text)
-        
+        """Measure throughput in texts/second (actual redaction, not cache)."""
+        base_text = "Patient John Smith, DOB 01/15/1985, SSN 123-45-6789. " * 20
+
+        # Warmup with unique texts
+        for i in range(10):
+            chief_resident.redact(f"{base_text} Warmup {i}")
+
         start = time.perf_counter()
         count = 0
         duration = 5.0
-        
+
+        # Use unique text each iteration to bypass cache
         while time.perf_counter() - start < duration:
-            chief_resident.redact(text)
+            chief_resident.redact(f"{base_text} Iteration {count}")
             count += 1
-        
+
         elapsed = time.perf_counter() - start
         throughput = count / elapsed
-        
+
         print(f"\nThroughput: {throughput:.1f} texts/sec")
-        
+
         assert throughput >= PERF_THRESHOLDS["min_texts_per_second"]
 
 
