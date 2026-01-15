@@ -34,9 +34,8 @@ def config(temp_dir):
 def chief_resident(config):
     """Create unlocked ChiefResident instance."""
     cr = ChiefResident(config)
-    # Create vault and unlock
-    cr.create_vault("123456")
-    cr.unlock("123456")
+    # First unlock creates keys on new vault
+    cr.unlock("642864")
     yield cr
     cr.close()
 
@@ -149,8 +148,7 @@ class TestChat:
     def test_requires_unlock(self, config, temp_dir):
         """Chat requires unlocked session."""
         cr = ChiefResident(config)
-        cr.create_vault("123456")
-        # Don't unlock
+        # New vault, not unlocked
 
         with pytest.raises(RuntimeError):
             cr.chat("Hello")
@@ -227,8 +225,7 @@ class TestSearchConversations:
     def test_requires_unlock(self, config, temp_dir):
         """Search requires unlocked session."""
         cr = ChiefResident(config)
-        cr.create_vault("123456")
-        # Don't unlock
+        # New vault, not unlocked
 
         with pytest.raises(RuntimeError):
             cr.search_conversations("test")
