@@ -423,18 +423,20 @@ class TestGetExtractor:
 
     def test_get_extractor_for_docx(self, file_processor):
         """Should return DOCX extractor for Word files."""
-        extractor = file_processor.get_extractor(
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "document.docx"
-        )
+        content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        extractor = file_processor.get_extractor(content_type, "document.docx")
 
-        assert extractor is not None
+        assert extractor is not None, "Expected extractor for DOCX files"
+        assert extractor.can_handle(content_type, ".docx"), \
+            f"Extractor {type(extractor).__name__} cannot handle DOCX"
 
     def test_get_extractor_for_image(self, file_processor):
         """Should return image extractor for images."""
         extractor = file_processor.get_extractor("image/png", "scan.png")
 
-        assert extractor is not None
+        assert extractor is not None, "Expected extractor for PNG images"
+        assert extractor.can_handle("image/png", ".png"), \
+            f"Extractor {type(extractor).__name__} cannot handle PNG"
 
     def test_get_extractor_unsupported_type(self, file_processor):
         """Should return None for unsupported file types."""
@@ -497,7 +499,8 @@ class TestProcessFile:
             content_type=None,  # Not provided
         )
 
-        assert job.content_type is not None
+        assert job.content_type == "text/plain", \
+            f"Expected text/plain for .txt file, got {job.content_type}"
 
     def test_process_file_with_conversation_id(self, file_processor):
         """Processing should link to conversation if provided."""

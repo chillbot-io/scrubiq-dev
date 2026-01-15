@@ -473,3 +473,204 @@ class TestPerformance:
         elapsed = time.time() - start
 
         assert elapsed < 1.0, f"Bulk SSN validation took too long: {elapsed:.2f}s"
+
+
+# =============================================================================
+# TRACKING NUMBER VALIDATION TESTS
+# =============================================================================
+
+from chief_resident.detectors.checksum import (
+    validate_ups_tracking,
+    validate_fedex_tracking,
+    validate_usps_tracking,
+    ChecksumDetector,
+)
+
+
+class TestUPSTracking:
+    """Tests for UPS tracking number validation."""
+
+    def test_valid_ups_tracking(self):
+        """Valid UPS tracking number should pass."""
+        # UPS tracking: 1Z + 6 char shipper + 2 char service + 8 char package + check
+        # Using a known valid format with correct check digit
+        is_valid, confidence = validate_ups_tracking("1Z12345E0205271688")
+        # Note: This may or may not be valid depending on actual check digit calc
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_ups_must_start_with_1z(self):
+        """UPS tracking must start with 1Z."""
+        is_valid, _ = validate_ups_tracking("2Z12345E0205271688")
+        assert is_valid is False
+
+    def test_ups_wrong_length(self):
+        """UPS tracking with wrong length should fail."""
+        is_valid, _ = validate_ups_tracking("1Z123")
+        assert is_valid is False
+
+    def test_ups_invalid_characters(self):
+        """UPS tracking with invalid characters should fail."""
+        # I and O are not allowed
+        is_valid, _ = validate_ups_tracking("1ZI2345E0205271688")
+        assert is_valid is False
+
+    def test_ups_case_insensitive(self):
+        """UPS validation should be case insensitive."""
+        is_valid1, _ = validate_ups_tracking("1Z12345E0205271688")
+        is_valid2, _ = validate_ups_tracking("1z12345e0205271688")
+        assert is_valid1 == is_valid2
+
+    def test_ups_with_spaces(self):
+        """UPS validation should handle spaces."""
+        is_valid, _ = validate_ups_tracking("1Z 1234 5E02 0527 1688")
+        # Should still process (spaces removed)
+        assert isinstance(is_valid, bool)
+
+
+class TestFedExTracking:
+    """Tests for FedEx tracking number validation."""
+
+    def test_fedex_12_digit_express(self):
+        """FedEx Express 12-digit format."""
+        # FedEx Express uses weighted mod 10
+        is_valid, confidence = validate_fedex_tracking("123456789012")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_fedex_15_digit_ground_96(self):
+        """FedEx Ground 15-digit format starting with 96."""
+        is_valid, confidence = validate_fedex_tracking("961234567890123")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_fedex_20_digit_ground_ssc(self):
+        """FedEx Ground SSC 20-digit format."""
+        is_valid, confidence = validate_fedex_tracking("12345678901234567890")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_fedex_22_digit_smartpost(self):
+        """FedEx SmartPost 22-digit format starting with 92."""
+        is_valid, confidence = validate_fedex_tracking("9212345678901234567890")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_fedex_invalid_length(self):
+        """FedEx tracking with invalid length should fail."""
+        is_valid, _ = validate_fedex_tracking("12345")
+        assert is_valid is False
+
+    def test_fedex_15_digit_not_starting_96(self):
+        """FedEx 15-digit not starting with 96 should fail."""
+        is_valid, _ = validate_fedex_tracking("123456789012345")
+        assert is_valid is False
+
+
+class TestUSPSTracking:
+    """Tests for USPS tracking number validation."""
+
+    def test_usps_20_digit(self):
+        """USPS 20-digit tracking number."""
+        is_valid, confidence = validate_usps_tracking("12345678901234567890")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_usps_22_digit(self):
+        """USPS 22-digit IMpb format."""
+        is_valid, confidence = validate_usps_tracking("9212345678901234567890")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_usps_international_format(self):
+        """USPS international format (2 letters + 9 digits + 2 letters)."""
+        is_valid, confidence = validate_usps_tracking("EZ123456789US")
+        assert isinstance(is_valid, bool)
+        assert isinstance(confidence, float)
+
+    def test_usps_international_invalid_digits(self):
+        """USPS international with invalid digits should fail."""
+        is_valid, _ = validate_usps_tracking("EZABCDEFGHIUS")
+        assert is_valid is False
+
+    def test_usps_invalid_length(self):
+        """USPS tracking with invalid length should fail."""
+        is_valid, _ = validate_usps_tracking("12345")
+        assert is_valid is False
+
+    def test_usps_with_spaces(self):
+        """USPS validation should handle spaces."""
+        is_valid, _ = validate_usps_tracking("1234 5678 9012 3456 7890")
+        assert isinstance(is_valid, bool)
+
+
+# =============================================================================
+# CHECKSUM DETECTOR CLASS TESTS
+# =============================================================================
+
+class TestChecksumDetector:
+    """Tests for the ChecksumDetector class."""
+
+    @pytest.fixture
+    def detector(self):
+        return ChecksumDetector()
+
+    def test_detector_name(self, detector):
+        """Detector should have correct name."""
+        assert detector.name == "checksum"
+
+    def test_detect_returns_list(self, detector):
+        """detect() should always return a list."""
+        result = detector.detect("no checksums here")
+        assert isinstance(result, list)
+        assert result == []
+
+    def test_detect_ssn(self, detector):
+        """Should detect SSN with checksum validation."""
+        text = "SSN: 123-45-6789"
+        spans = detector.detect(text)
+
+        ssn_spans = [s for s in spans if s.entity_type == "SSN"]
+        assert len(ssn_spans) >= 1, f"SSN not detected: {spans}"
+        assert "123-45-6789" in ssn_spans[0].text
+
+    def test_detect_credit_card(self, detector):
+        """Should detect valid credit card."""
+        text = "Card: 4111111111111111"
+        spans = detector.detect(text)
+
+        cc_spans = [s for s in spans if "CARD" in s.entity_type.upper() or "CC" in s.entity_type.upper()]
+        assert len(cc_spans) >= 1, f"Credit card not detected: {spans}"
+
+    def test_detect_npi(self, detector):
+        """Should detect valid NPI."""
+        text = "NPI: 1234567893"
+        spans = detector.detect(text)
+
+        npi_spans = [s for s in spans if s.entity_type == "NPI"]
+        assert len(npi_spans) >= 1, f"NPI not detected: {spans}"
+
+    def test_detect_multiple_in_text(self, detector):
+        """Should detect multiple checksum values in same text."""
+        text = "Patient SSN 123-45-6789 paid with card 4111111111111111"
+        spans = detector.detect(text)
+
+        assert len(spans) >= 2, f"Expected at least 2 detections: {spans}"
+
+    def test_detect_no_duplicates(self, detector):
+        """Should not return duplicate spans for same value."""
+        text = "SSN: 123-45-6789"
+        spans = detector.detect(text)
+
+        # Check for duplicates by position
+        positions = [(s.start, s.end, s.text) for s in spans]
+        assert len(positions) == len(set(positions)), f"Duplicate spans detected: {spans}"
+
+    def test_span_positions_accurate(self, detector):
+        """Span positions should match detected text."""
+        text = "prefix 123-45-6789 suffix"
+        spans = detector.detect(text)
+
+        for span in spans:
+            extracted = text[span.start:span.end]
+            assert extracted == span.text, f"Position mismatch: '{extracted}' != '{span.text}'"

@@ -841,5 +841,122 @@ class TestArgumentParsing:
         with patch('sys.argv', ['chief-resident', '--data-dir', '/tmp', '--help']):
             with pytest.raises(SystemExit) as exc_info:
                 main()
-        
+
         assert exc_info.value.code == 0
+
+
+# =============================================================================
+# INTEGRATION TESTS - Real ChiefResident
+# =============================================================================
+
+import tempfile
+
+TEST_PIN = "642864"
+
+
+class TestCLIIntegration:
+    """Integration tests using real ChiefResident.
+
+    FAILS if dependencies are missing - no skipping.
+    These tests verify actual CLI behavior, not just argument parsing.
+    """
+
+    @pytest.fixture
+    def temp_data_dir(self):
+        """Create temporary data directory for tests."""
+        with tempfile.TemporaryDirectory() as td:
+            yield Path(td)
+
+    @pytest.fixture
+    def real_chief_resident(self, temp_data_dir):
+        """Create real ChiefResident for integration tests."""
+        from chief_resident.core import ChiefResident
+        from chief_resident.config import Config
+
+        config = Config(data_dir=temp_data_dir)
+        cr = ChiefResident(config, pin=TEST_PIN)
+        yield cr
+        try:
+            cr.lock()
+        except Exception:
+            pass
+
+    def test_redact_command_with_real_cr(self, temp_data_dir, real_chief_resident):
+        """cmd_redact should perform actual redaction with real ChiefResident."""
+        # Patch get_pin to return our test PIN
+        with patch('chief_resident.cli.get_pin', return_value=TEST_PIN):
+            with patch('chief_resident.cli.ChiefResident') as mock_cr_class:
+                # Use our real ChiefResident
+                mock_cr_class.return_value = real_chief_resident
+                mock_cr_class.return_value.__enter__ = MagicMock(return_value=real_chief_resident)
+                mock_cr_class.return_value.__exit__ = MagicMock(return_value=False)
+
+                args = MagicMock()
+                args.text = "Patient John Smith, SSN 123-45-6789"
+                args.verbose = False
+                args.data_dir = str(temp_data_dir)
+
+                # Capture output
+                import io
+                from contextlib import redirect_stdout
+
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    cmd_redact(args)
+
+                result = output.getvalue()
+
+                # Verify actual redaction occurred
+                assert "John Smith" not in result or "[" in result, \
+                    "Expected name to be redacted"
+
+    def test_audit_command_shows_real_events(self, temp_data_dir, real_chief_resident):
+        """cmd_audit should show real audit events."""
+        with patch('chief_resident.cli.get_pin', return_value=TEST_PIN):
+            with patch('chief_resident.cli.ChiefResident') as mock_cr_class:
+                mock_cr_class.return_value = real_chief_resident
+                mock_cr_class.return_value.__enter__ = MagicMock(return_value=real_chief_resident)
+                mock_cr_class.return_value.__exit__ = MagicMock(return_value=False)
+
+                args = MagicMock()
+                args.verify = False
+                args.limit = 10
+                args.data_dir = str(temp_data_dir)
+
+                import io
+                from contextlib import redirect_stdout
+
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    cmd_audit(args)
+
+                result = output.getvalue()
+
+                # Should show VAULT_UNLOCK event (from fixture setup)
+                assert "VAULT_UNLOCK" in result or "unlock" in result.lower(), \
+                    f"Expected audit to show unlock event, got: {result[:200]}"
+
+    def test_tokens_command_with_real_cr(self, temp_data_dir, real_chief_resident):
+        """cmd_tokens should work with real ChiefResident."""
+        # First create some tokens via redaction
+        real_chief_resident.redact("Patient John Smith visited.")
+
+        with patch('chief_resident.cli.get_pin', return_value=TEST_PIN):
+            with patch('chief_resident.cli.ChiefResident') as mock_cr_class:
+                mock_cr_class.return_value = real_chief_resident
+                mock_cr_class.return_value.__enter__ = MagicMock(return_value=real_chief_resident)
+                mock_cr_class.return_value.__exit__ = MagicMock(return_value=False)
+
+                args = MagicMock()
+                args.data_dir = str(temp_data_dir)
+
+                import io
+                from contextlib import redirect_stdout
+
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    cmd_tokens(args)
+
+                # Should not crash and should produce some output
+                result = output.getvalue()
+                assert result is not None

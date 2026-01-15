@@ -5,6 +5,12 @@ HARDCORE TESTING PHILOSOPHY:
 - No pytest.skip(). No soft assertions. No wiggle room.
 - EVERY test either passes or exposes a real bug.
 - If fixtures are missing, the test FAILS (not skips).
+- Tests FAIL if accuracy drops below thresholds.
+
+PERFORMANCE OPTIMIZATION:
+- Results are cached per sample (module-scoped fixture)
+- Each sample is redacted exactly ONCE, not per-entity
+- 2000 samples = 2000 redact() calls, not 8000+
 
 PERFORMANCE OPTIMIZATION:
 - Results are cached per sample (module-scoped fixture)
@@ -83,21 +89,16 @@ def redactor(samples):
     # Use temp directory to avoid environment pollution
     with tempfile.TemporaryDirectory() as td:
         config = Config(data_dir=Path(td))
-        cr = ChiefResident(config, pin="642864")
+        cr = ChiefResident(config, pin="283746")
 
-        # Wait for models to load
-        print("\nWaiting for models to load...", end="", flush=True)
-        for i in range(120):  # 60 second timeout
-            if cr.is_models_ready():
-                print(f" ready ({i*0.5:.0f}s)")
-                break
-            print(".", end="", flush=True)
-            time.sleep(0.5)
-        else:
-            pytest.fail("Models failed to load within 60s")
+        # Wait for models to be ready
+        start = time.time()
+        while not cr.is_ready and time.time() - start < 60:
+            time.sleep(0.1)
+
+        assert cr.is_ready, "Pipeline not ready after 60s timeout"
 
         yield cr
-        cr.close()
 
 
 @pytest.fixture(scope="module")

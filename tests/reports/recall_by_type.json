@@ -1,7 +1,7 @@
 {
   "NAME": {
-    "recall": 0.7704675269727099,
-    "detected": 3642,
+    "recall": 0.766236513645018,
+    "detected": 3622,
     "total": 4727
   },
   "SSN": {
@@ -65,8 +65,8 @@
     "total": 1154
   },
   "FACILITY": {
-    "recall": 0.5419630156472262,
-    "detected": 381,
+    "recall": 0.5448079658605974,
+    "detected": 383,
     "total": 703
   },
   "ZIP": {
@@ -75,8 +75,8 @@
     "total": 532
   },
   "HEALTH_PLAN_ID": {
-    "recall": 0.8293241695303551,
-    "detected": 724,
+    "recall": 0.8304696449026346,
+    "detected": 725,
     "total": 873
   },
   "AGE": {
@@ -235,8 +235,8 @@
     "total": 3
   },
   "CLINICAL_RESULT": {
-    "recall": 1.0,
-    "detected": 1,
+    "recall": 0.0,
+    "detected": 0,
     "total": 1
   },
   "ACCESSION_NUMBER": {
