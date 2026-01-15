@@ -365,25 +365,25 @@ class TestCreditCardHardcore:
         cc_spans = [s for s in spans if "CREDIT" in s.entity_type.upper() or "CARD" in s.entity_type.upper()]
         assert cc_spans, f"Credit card not detected ({card_type}): {text}"
     
-    def test_luhn_invalid_not_detected(self, detector):
+    def test_luhn_invalid_still_detected(self, detector):
         """
-        Credit card with invalid Luhn checksum.
-        
+        Credit card with invalid Luhn checksum should STILL be detected.
+
         4111111111111112 fails Luhn (last digit should be 1, not 2).
-        
-        This test documents behavior - detection systems may or may not validate Luhn.
-        For PHI detection, over-detection (detecting invalid cards) is acceptable
-        because false positives are safer than false negatives.
+
+        For PHI detection, over-detection is required - we cannot let potential
+        card numbers through just because checksum fails. Typos happen.
         """
         text = "Card: 4111111111111112"  # Invalid checksum
         spans = run_detection(detector, text)
-        
+
         cc_spans = [s for s in spans if "CREDIT" in s.entity_type.upper() or "CARD" in s.entity_type.upper()]
-        
-        # We're documenting behavior, not mandating it
-        # Both outcomes are acceptable for PHI detection
-        # Just verify detection runs without crashing
-        assert isinstance(spans, list), "Detection should return a list"
+
+        # PHI safety requires detection even with invalid checksum
+        assert cc_spans, (
+            f"SECURITY: Card number with invalid Luhn NOT detected. "
+            f"PHI detection must over-detect, not under-detect. Text: {text}"
+        )
 
 
 # ============================================================================
@@ -688,32 +688,29 @@ class TestFalsePositiveHardcore:
         """
         Not every 9-digit number is an SSN.
         Context matters - order numbers, invoice numbers should not be SSN.
-        
-        Note: This tests the ideal behavior. Many regex-based detectors will
-        over-detect here, which is acceptable for PHI safety but not ideal.
+
+        Clear contextual markers like "Order #" and "Invoice" should suppress
+        SSN detection. This tests precision without compromising recall.
         """
         # These have clear non-SSN context
         non_ssn_cases = [
             ("Order #123456789", "order number"),
             ("Invoice 987654321", "invoice number"),
         ]
-        
+
         over_detections = []
         for text, context in non_ssn_cases:
             spans = run_detection(detector, text)
             ssn_spans = [s for s in spans if "SSN" in s.entity_type.upper()]
-            
+
             if ssn_spans:
                 over_detections.append((text, context, [s.text for s in ssn_spans]))
-        
-        # If over-detection happens, we warn but don't fail
-        # Over-detection is safer than under-detection for PHI
-        if over_detections:
-            import warnings
-            warnings.warn(
-                f"Detector over-detected {len(over_detections)} cases as SSN. "
-                f"This is safe but may cause false positives: {over_detections}"
-            )
+
+        assert not over_detections, (
+            f"FALSE POSITIVES: {len(over_detections)} non-SSN numbers detected as SSN.\n"
+            f"Context clues ('Order #', 'Invoice') should suppress SSN detection.\n"
+            f"Over-detections: {over_detections}"
+        )
     
     def test_zip_code_not_ssn(self, detector):
         """
