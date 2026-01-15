@@ -633,12 +633,12 @@ class TestJobManagement:
         content = b"Patient: Jane Doe\nMRN: 12345"
         job = file_processor.process_file(content, "test.txt", "text/plain")
 
-        if job.status == JobStatus.COMPLETE:
-            result = file_processor.get_job_result(job.id)
+        assert job.status == JobStatus.COMPLETE, f"Job should complete successfully. Status: {job.status}, Error: {job.error}"
+        result = file_processor.get_job_result(job.id)
 
-            assert result is not None
-            assert "job_id" in result
-            assert result["job_id"] == job.id
+        assert result is not None
+        assert "job_id" in result
+        assert result["job_id"] == job.id
 
     def test_list_jobs(self, file_processor):
         """Should list all jobs."""
