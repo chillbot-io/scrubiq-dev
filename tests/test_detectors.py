@@ -602,9 +602,12 @@ class TestDetectorOrchestrator:
         start = time.time()
         spans = orch.detect("John Smith SSN 123-45-6789", timeout=10.0)
         elapsed = time.time() - start
-        
+
         assert elapsed < 10.0, f"Detection exceeded timeout: {elapsed}s"
-        assert isinstance(spans, list)
+        # HARDCORE: Must also detect PHI within timeout
+        assert len(spans) >= 1, "Timeout test should still detect PHI"
+        ssn_found = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_found, "SSN not detected within timeout"
     
     def test_orchestrator_tier_priority(self, orchestrator):
         """Higher tier detectors should take precedence for overlapping spans."""

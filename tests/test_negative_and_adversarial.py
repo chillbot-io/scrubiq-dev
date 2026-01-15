@@ -454,8 +454,9 @@ class TestAdversarialUnicode:
         # Attack: make "moc.elpmaxe@htims.nhoj" display as "john.smith@example.com"
         text = f"Email: {rlo}moc.elpmaxe@htims.nhoj{pdf}"
         spans = orchestrator.detect(text)
-        # Should either detect the reversed email or strip control chars
-        assert isinstance(spans, list)
+        # HARDCORE: Bidi override attack MUST be detected (email exists in text)
+        email_found = any(s.entity_type == 'EMAIL' for s in spans)
+        assert email_found, "Email hidden with bidi override not detected"
 
 
 # =============================================================================

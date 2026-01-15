@@ -682,14 +682,12 @@ class TestDetectorErrorHandling:
             assert extracted == span.text
     
     def test_detector_handles_null_bytes(self, onnx_detector):
-        """Detector should handle text with null bytes."""
+        """Detector must reject text with null bytes."""
         text = "Patient John\x00Smith"
-        
-        try:
-            spans = onnx_detector.detect(text)
-            assert isinstance(spans, list)
-        except (ValueError, UnicodeError):
-            pass  # Acceptable to reject null bytes
+
+        # HARDCORE: Null bytes in text are invalid and MUST be rejected
+        with pytest.raises((ValueError, UnicodeError)):
+            onnx_detector.detect(text)
 
 
 # =============================================================================

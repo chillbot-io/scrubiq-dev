@@ -531,7 +531,9 @@ class TestExceptionHandlingPatterns:
             try:
                 raise error
             except ChiefResidentError as e:
-                assert True  # Successfully caught
+                # HARDCORE: Verify we caught the exact exception we raised
+                assert e is error, f"Caught different exception: {e} vs {error}"
+                assert isinstance(e, ChiefResidentError), f"Not a ChiefResidentError: {type(e)}"
             except Exception:
                 pytest.fail(f"Failed to catch {type(error).__name__}")
 

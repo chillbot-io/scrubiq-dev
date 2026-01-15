@@ -236,10 +236,12 @@ class TestTimeoutHandling:
         elapsed = time.time() - start
 
         assert elapsed < 5.0
-        assert isinstance(spans, list)
+        # HARDCORE: Must also detect the SSN within timeout
+        ssn_found = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_found, "SSN not detected within 5s timeout"
 
     def test_long_text_timeout(self, orchestrator):
-        """Long text should still complete within timeout."""
+        """Long text should still complete within timeout and detect PHI."""
         text = "Normal text. " * 10000 + "SSN: 123-45-6789"
 
         start = time.time()
@@ -247,7 +249,9 @@ class TestTimeoutHandling:
         elapsed = time.time() - start
 
         assert elapsed < 30.0
-        assert isinstance(spans, list)
+        # HARDCORE: Must detect SSN at end of long text
+        ssn_found = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_found, "SSN at end of long text not detected"
 
 
 # =============================================================================
@@ -261,9 +265,10 @@ class TestFailureIsolation:
         """Detection should continue even if one detector fails."""
         text = "Patient SSN: 123-45-6789"
 
-        # Even if internal errors occur, should return list
+        # HARDCORE: Even with errors, must detect the SSN
         spans = orchestrator.detect(text)
-        assert isinstance(spans, list)
+        ssn_found = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_found, "SSN not detected (error isolation failure)"
 
     def test_invalid_input_handled(self, orchestrator):
         """Invalid input should be handled gracefully."""
@@ -352,20 +357,24 @@ class TestStructuredIntegration:
     """Tests for structured extraction integration."""
 
     def test_structured_extraction_runs(self):
-        """Structured extraction should run when enabled."""
+        """Structured extraction should detect labeled PHI."""
         with_structured = DetectorOrchestrator(enable_structured=True)
         text = "Patient Name: John Smith\nDOB: 1980-01-15"
 
         spans = with_structured.detect(text)
-        assert isinstance(spans, list)
+        # HARDCORE: Labeled text MUST be detected
+        assert len(spans) >= 1, "Structured extraction should detect labeled PHI"
+        entity_types = {s.entity_type.upper() for s in spans}
+        assert any("NAME" in et for et in entity_types), "Name not detected in labeled text"
 
     def test_structured_extraction_disabled(self):
-        """Structured extraction can be disabled."""
+        """Detection works with structured extraction disabled."""
         without_structured = DetectorOrchestrator(enable_structured=False)
         text = "Patient Name: John Smith\nDOB: 1980-01-15"
 
         spans = without_structured.detect(text)
-        assert isinstance(spans, list)
+        # HARDCORE: Should still detect with pattern/ML detectors
+        assert len(spans) >= 1, "Should detect PHI even without structured extraction"
 
     def test_labeled_document(self):
         """Labeled document should have structured extractions."""
@@ -395,13 +404,14 @@ class TestMLIntegration:
     """Tests for ML detector integration."""
 
     def test_works_without_ml_models(self):
-        """Orchestrator should work without ML models."""
+        """Orchestrator should detect PHI even without ML models."""
         orchestrator = DetectorOrchestrator()
         text = "Patient: John Smith, SSN: 123-45-6789"
 
-        # Should not crash even without models
+        # HARDCORE: Must detect SSN even without ML models (pattern detector)
         spans = orchestrator.detect(text)
-        assert isinstance(spans, list)
+        ssn_found = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_found, "SSN not detected without ML models"
 
     def test_with_ml_models(self, config_with_models):
         """With ML models, should use them for detection.

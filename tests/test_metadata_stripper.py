@@ -447,17 +447,20 @@ class TestEdgeCases:
         assert result.file_type == FileType.UNKNOWN
 
     def test_corrupted_jpeg_header(self):
-        """Corrupted JPEG (valid header, bad data) should be handled."""
+        """Corrupted JPEG (valid header, bad data) should raise or return original."""
         stripper = MetadataStripper()
         # Valid JPEG header but truncated
         data = b'\xff\xd8\xff\xe0\x00\x10JFIF'
 
-        # Should not crash - may return original or attempt processing
+        # HARDCORE: Corrupted file must either raise or return original unchanged
         try:
             stripped, result = stripper.strip(data, "corrupt.jpg")
-            assert result.file_type == FileType.JPEG
-        except Exception:
-            pass  # Some corruption may raise - acceptable
+            # If no exception, must detect as JPEG and return original (can't strip corrupt data)
+            assert result.file_type == FileType.JPEG, "Should detect JPEG magic bytes"
+            assert stripped == data, "Corrupted file should be returned unchanged"
+        except (ValueError, IOError, OSError) as e:
+            # HARDCORE: Exception must have meaningful message
+            assert str(e), f"Exception raised but no message: {type(e)}"
 
     def test_filename_used_for_logging_only(self):
         """Filename parameter should not affect detection."""

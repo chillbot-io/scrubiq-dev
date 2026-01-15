@@ -476,12 +476,11 @@ class TestFTSSearchHardcore:
         for query in dangerous_queries:
             try:
                 result = store.search_messages(query)
-                # Should return empty or results, not crash
-                assert isinstance(result, list), f"Query '{query}' returned non-list: {type(result)}"
-            except Exception as e:
-                # Any controlled exception is fine - just shouldn't be an unhandled crash
-                # The test passes as long as it doesn't cause an unhandled exception
-                pass  # Controlled error handling is acceptable
+                # HARDCORE: Dangerous query should return empty list, not arbitrary results
+                assert result == [], f"Dangerous query '{query}' should return [], got: {result}"
+            except (ValueError, sqlite3.OperationalError) as e:
+                # HARDCORE: Must reject with specific exception types, not generic Exception
+                assert str(e), f"Query '{query}' rejected but no error message"
 
 
 # ============================================================================
@@ -740,30 +739,15 @@ class TestMemoryEdgeCasesHardcore:
         assert row["fact"] == unicode_fact, f"Unicode corrupted: {row['fact']} != {unicode_fact}"
     
     def test_confidence_bounds_enforced(self, store, db):
-        """Confidence outside 0-1 should be rejected or clamped."""
+        """Confidence outside 0-1 MUST be rejected with ValueError."""
         conv = create_conversation(db)
-        
-        # Test > 1
-        try:
-            mem = store.add_memory(conversation_id=conv, fact="test gt1", confidence=1.5)
-            # If accepted, verify it was clamped
-            assert mem.confidence <= 1.0, f"Confidence >1 was accepted without clamping: {mem.confidence}"
-        except ValueError:
-            pass  # Rejection is acceptable
-        except Exception as e:
-            import warnings
-            warnings.warn(f"Confidence >1 rejected with unexpected exception: {type(e).__name__}")
-        
-        # Test < 0
-        try:
-            mem = store.add_memory(conversation_id=conv, fact="test lt0", confidence=-0.5)
-            # If accepted, verify it was clamped
-            assert mem.confidence >= 0.0, f"Negative confidence accepted without clamping: {mem.confidence}"
-        except ValueError:
-            pass  # Rejection is acceptable
-        except Exception as e:
-            import warnings
-            warnings.warn(f"Negative confidence rejected with unexpected exception: {type(e).__name__}")
+
+        # HARDCORE: Out-of-bounds confidence MUST raise ValueError
+        with pytest.raises(ValueError, match="(?i)confidence"):
+            store.add_memory(conversation_id=conv, fact="test gt1", confidence=1.5)
+
+        with pytest.raises(ValueError, match="(?i)confidence"):
+            store.add_memory(conversation_id=conv, fact="test lt0", confidence=-0.5)
     
     def test_null_entity_token_allowed(self, store, db):
         """entity_token=None should be allowed and stored as NULL."""
