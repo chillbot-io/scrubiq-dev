@@ -598,7 +598,7 @@ class TestAdversarialContext:
         spans = pattern_detector.detect(text)
         # Should still detect PHI even in code
         ssn_spans = [s for s in spans if s.entity_type == 'SSN']
-        assert isinstance(ssn_spans, list)
+        assert len(ssn_spans) >= 1, f"Should detect SSN in code context, got: {[s.entity_type for s in spans]}"
 
 
 # =============================================================================
