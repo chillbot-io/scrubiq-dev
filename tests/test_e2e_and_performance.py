@@ -106,9 +106,9 @@ class TestEndToEndRedaction:
         result = pipeline_runner.process(text)
 
         # Should have detected the name
-        assert len(result.spans) >= 1
+        assert len(result.spans) >= 1, f"No spans detected in: '{text}'"
         name_spans = [s for s in result.spans if 'NAME' in s.entity_type.upper() or 'PERSON' in s.entity_type.upper()]
-        assert len(name_spans) >= 1
+        assert len(name_spans) >= 1, f"Name not detected. Got: {[(s.text, s.entity_type) for s in result.spans]}"
 
         # Redacted text should not contain original name
         assert "John Smith" not in result.redacted
@@ -120,7 +120,7 @@ class TestEndToEndRedaction:
         result = pipeline_runner.process(text)
 
         # Should have multiple spans
-        assert len(result.spans) >= 3
+        assert len(result.spans) >= 3, f"Expected 3+ spans, got {len(result.spans)}: {[(s.text, s.entity_type) for s in result.spans]}"
 
         # Check various PHI types detected
         entity_types = [s.entity_type.upper() for s in result.spans]
@@ -138,9 +138,9 @@ class TestEndToEndRedaction:
         result = pipeline_runner.process(text)
 
         # Should detect the doctor's name
-        assert len(result.spans) >= 1
+        assert len(result.spans) >= 1, f"Doctor name not detected in: '{text}'"
         # Redacted text should not contain the name
-        assert "Jane Wilson" not in result.redacted
+        assert "Jane Wilson" not in result.redacted, f"Name leaked in redacted: {result.redacted}"
 
     def test_redaction_preserves_structure(self, pipeline_runner):
         """Redaction should preserve sentence structure and readability."""
@@ -155,14 +155,14 @@ class TestEndToEndRedaction:
         # Tokens should be bracketed
         import re
         tokens = re.findall(r'\[[A-Z_]+_\d+\]', result.redacted)
-        assert len(tokens) >= 1
+        assert len(tokens) >= 1, f"No tokens found in redacted text: {result.redacted}"
 
     def test_empty_input(self, pipeline_runner):
         """Empty input should be handled gracefully."""
         result = pipeline_runner.process("")
 
-        assert result.redacted == ""
-        assert len(result.spans) == 0
+        assert result.redacted == "", f"Expected empty redacted, got: '{result.redacted}'"
+        assert len(result.spans) == 0, f"Expected no spans, got: {result.spans}"
 
     def test_no_phi_input(self, pipeline_runner):
         """Input without PHI should pass through unchanged."""

@@ -312,3 +312,20 @@ class TestEdgeCases:
         result = infer_gender("Mary-Jane")
         # May be None or may match if implementation splits on hyphen
         assert result is None or result == "F"
+
+    def test_whitespace_only_after_strip(self):
+        """Whitespace-only name after strip should return None."""
+        # This tests line 117: return None when parts is empty
+        # Name is truthy but strip() makes it empty
+        result = infer_gender("    ")
+        assert result is None
+
+    def test_context_tie_breaker(self):
+        """When male and female scores are equal, falls back to name inference."""
+        # Equal scores for both genders - line 183 fallback
+        # Context has both male and female signals (1 each)
+        context = "Xyzzy the man and woman walked together"
+        result = infer_gender_from_context("Xyzzy", context)
+        # Equal scores (1 male "man", 1 female "woman") - falls back to name inference
+        # "Xyzzy" is not in name lists, so returns None
+        assert result is None

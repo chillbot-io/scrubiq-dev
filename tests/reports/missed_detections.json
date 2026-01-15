@@ -1,18 +1,18 @@
 {
-  "total_missed": 3554,
+  "total_missed": 3572,
   "by_type": {
-    "NAME": 1085,
+    "NAME": 1105,
     "BANK_ACCOUNT": 184,
     "CREDIT_CARD": 442,
     "MRN": 283,
-    "FACILITY": 322,
+    "FACILITY": 320,
     "AGE": 77,
     "DRIVER_LICENSE": 139,
     "MEDICATION": 77,
     "SSN": 277,
     "ADDRESS": 102,
     "ZIP": 55,
-    "HEALTH_PLAN_ID": 149,
+    "HEALTH_PLAN_ID": 148,
     "GENDER": 1,
     "PHONE": 20,
     "DATE": 19,
@@ -35,6 +35,7 @@
     "RELATIONSHIP": 4,
     "CLINICAL_CONTEXT": 3,
     "MONEY_AMOUNT": 3,
+    "CLINICAL_RESULT": 1,
     "VALUE": 1,
     "HEALTH_PLAN": 6,
     "PASSPORT": 11,
@@ -496,6 +497,15 @@
       "type": "CREDIT_CARD",
       "text": "4532 **** **** 6789",
       "context": "...-789\n- Credit Card (partial): 4532 **** **** 6789\n- IP Address during submissio...",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "contact us form submission"
+    },
+    {
+      "sample_idx": 25,
+      "type": "NAME",
+      "text": "Bill",
+      "context": "...1.104\n\nBackground: My brother Bill is my emergency contact. I'm ...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "contact us form submission"
@@ -2283,6 +2293,15 @@
       "document_type": "psychiatric evaluation"
     },
     {
+      "sample_idx": 127,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "context": "... depression, with his sister, Mary Smith, having been treated for majo...",
+      "difficulty": "easy",
+      "category": "PHI",
+      "document_type": "psychiatric evaluation"
+    },
+    {
       "sample_idx": 128,
       "type": "HEALTH_PLAN_ID",
       "text": "0056789230",
@@ -3328,6 +3347,15 @@
     },
     {
       "sample_idx": 187,
+      "type": "CLINICAL_RESULT",
+      "text": "POSITIVE",
+      "context": "...\nIdentifier Detection Marker: POSITIVE\nPrivacy Risk Level: Moderate\n...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "lab results with interpretation"
+    },
+    {
+      "sample_idx": 187,
       "type": "NAME",
       "text": "Sarah Williams",
       "context": "...handling procedures\n\nContact: Sarah Williams, PHI Compliance Specialist\nPh...",
@@ -3511,15 +3539,6 @@
       "type": "MRN",
       "text": "9988776655",
       "context": "...saturation levels. His MRN is 9988776655.\n\nThe patient\u2019s date of birth...",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "social worker assessment"
-    },
-    {
-      "sample_idx": 197,
-      "type": "NAME",
-      "text": "Mary Smith",
-      "context": "...789. His emergency contact is Mary Smith, his daughter, who can be rea...",
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "social worker assessment"
@@ -3817,6 +3836,15 @@
       "type": "NAME",
       "text": "Jane Rodriguez",
       "context": "...Patient Assessment - Jane Rodriguez, DOB 03/17/1952\n\nMRN: 4562789...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "nursing assessment"
+    },
+    {
+      "sample_idx": 217,
+      "type": "NAME",
+      "text": "Bill",
+      "context": "...ompromise\n- Patient's husband Bill reports gradual symptom progr...",
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "nursing assessment"
@@ -4240,6 +4268,15 @@
       "type": "FACILITY",
       "text": "Eastside Pediatrics",
       "context": "...Primary Care: Dr. Susan Chen, Eastside Pediatrics\n\nCurrent height: 42 inches (7...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "pediatric well-child visit"
+    },
+    {
+      "sample_idx": 246,
+      "type": "NAME",
+      "text": "Maria Rodriguez",
+      "context": "...r immunization record. Mother Maria Rodriguez reports no recent illnesses.\n...",
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "pediatric well-child visit"
@@ -4714,6 +4751,15 @@
     },
     {
       "sample_idx": 284,
+      "type": "NAME",
+      "text": "Mary",
+      "context": "...e investment strategy\n3. Wife Mary interested in joint tax plann...",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "financial advisor client notes"
+    },
+    {
+      "sample_idx": 284,
       "type": "CREDIT_CARD",
       "text": "3742 8901 2345 6104",
       "context": "...ew credit card spending (AMEX 3742 8901 2345 6104)\n- Schedule follow-up in 2 we...",
@@ -4888,15 +4934,6 @@
       "type": "MEDICATION",
       "text": "Lasix 40mg",
       "context": "...Treatment Plan:  \n1. Initiate Lasix 40mg PO daily to manage fluid over...",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "pathology report"
-    },
-    {
-      "sample_idx": 299,
-      "type": "NAME",
-      "text": "Mary Smith",
-      "context": "...isted as emergency contact is Mary Smith, spouse, phone: 555-123-4567....",
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "pathology report"
@@ -5125,6 +5162,15 @@
       "difficulty": "broken",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
+    },
+    {
+      "sample_idx": 311,
+      "type": "NAME",
+      "text": "Jane Smith",
+      "context": "...records to his family member, Jane Smith, at their home address: 123 E...",
+      "difficulty": "easy",
+      "category": "PHI",
+      "document_type": "medical records request"
     },
     {
       "sample_idx": 311,
@@ -5923,6 +5969,15 @@
       "type": "FACILITY",
       "text": "Westview Medical Center",
       "context": "...ry Care: Dr. Elena Rodriguez, Westview Medical Center\n\nCurrent Diagnosis: Chronic L...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "disability assessment form"
+    },
+    {
+      "sample_idx": 360,
+      "type": "NAME",
+      "text": "Mary Roberts",
+      "context": "...traline 100mg\n\nPatient's wife Mary Roberts reports ongoing challenges wi...",
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "disability assessment form"
@@ -6727,6 +6782,15 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "lab results with interpretation"
+    },
+    {
+      "sample_idx": 411,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "context": "... weakness. His family member, Mary Smith, reported that he has experie...",
+      "difficulty": "medium",
+      "category": "PHI",
+      "document_type": "social worker assessment"
     },
     {
       "sample_idx": 412,
@@ -11112,6 +11176,15 @@
       "document_type": "emergency room triage note"
     },
     {
+      "sample_idx": 678,
+      "type": "NAME",
+      "text": "Kim Miller",
+      "context": "...rior surgical history. Sister Kim Miller reports patient has family hi...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "emergency room triage note"
+    },
+    {
       "sample_idx": 681,
       "type": "ADDRESS",
       "text": "123 Elm St, Springfield, IL 62704",
@@ -12295,6 +12368,15 @@
       "type": "AGE",
       "text": "61",
       "context": "... 5 - 6 7 8 9\nDOB: 03/15/1962 (61 yrs)\nMRN: 88l5O294\nContact: (...",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 757,
+      "type": "NAME",
+      "text": "Susan Miller",
+      "context": "...stage dementia symptoms. Wife Susan Miller reports gradual onset over pa...",
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "consultation request"
@@ -14793,6 +14875,15 @@
       "document_type": "pay stub"
     },
     {
+      "sample_idx": 912,
+      "type": "NAME",
+      "text": "Lydia Morales",
+      "context": "...in over past 48 hours. Sister Lydia Morales reports patient has history o...",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "emergency room triage note"
+    },
+    {
       "sample_idx": 913,
       "type": "NAME",
       "text": "John Smith",
@@ -15954,6 +16045,15 @@
       "document_type": "lab results with interpretation"
     },
     {
+      "sample_idx": 981,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "context": "...rson\nFamily Member Mentioned: Mary Smith\n\nClinical Summary:\nMr. John M...",
+      "difficulty": "easy",
+      "category": "PHI",
+      "document_type": "lab results with interpretation"
+    },
+    {
       "sample_idx": 984,
       "type": "FACILITY",
       "text": "Springfield Medical Center",
@@ -16168,6 +16268,15 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "psychiatric evaluation"
+    },
+    {
+      "sample_idx": 1003,
+      "type": "NAME",
+      "text": "Sarah Walker",
+      "context": "... history of Parkinson's. Wife Sarah Walker reports increasing memory lap...",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
     },
     {
       "sample_idx": 1004,
@@ -16924,6 +17033,15 @@
       "difficulty": "hard",
       "category": "PII",
       "document_type": "credit report dispute letter"
+    },
+    {
+      "sample_idx": 1050,
+      "type": "NAME",
+      "text": "Sarah Michelle Johnson",
+      "context": "...sment - Johnson Case\n\nClient: Sarah Michelle Johnson, DOB 03/15/1985 (38)\nMRN: 44-...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "social worker assessment"
     },
     {
       "sample_idx": 1050,
@@ -18871,6 +18989,15 @@
     },
     {
       "sample_idx": 1162,
+      "type": "NAME",
+      "text": "Mary",
+      "context": "...d I file this ticket. My wife Mary helped me gather documentatio...",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "support ticket"
+    },
+    {
+      "sample_idx": 1162,
       "type": "SSN",
       "text": "6789",
       "context": "...89) and the last 4 of my SSN (6789).\n\nAdditional Details:\nReside...",
@@ -19147,6 +19274,15 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "credit report dispute letter"
+    },
+    {
+      "sample_idx": 1178,
+      "type": "NAME",
+      "text": "John Smith",
+      "context": "...ection testing for my father, John Smith, who was born on 07-12-1932. ...",
+      "difficulty": "medium",
+      "category": "PHI",
+      "document_type": "consultation request"
     },
     {
       "sample_idx": 1178,
@@ -20491,6 +20627,24 @@
     },
     {
       "sample_idx": 1266,
+      "type": "NAME",
+      "text": "Sarah",
+      "context": "...ly history significant - wife Sarah Andersson reports similar neu...",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 1266,
+      "type": "NAME",
+      "text": "Andersson",
+      "context": "...on Request\n\nP\u0430tient: J\u0430mes W. Andersson\nMRN: 23O5l2\nDOB: 04/17/1952\nA...",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 1266,
       "type": "HEALTH_PLAN_ID",
       "text": "Blue Cross Blue",
       "context": "...enetic markers.\n\nHealth Plan: Blue Cross Blue Shield\nMember ID: BCS987654\n\n...",
@@ -20824,15 +20978,6 @@
     },
     {
       "sample_idx": 1284,
-      "type": "FACILITY",
-      "text": "Mercy Clinic",
-      "context": "...Hospital to Dr. Sarah Chen at Mercy Clinic\n\nClinical Summary:\nMr. Rodrig...",
-      "difficulty": "hard",
-      "category": "PHI",
-      "document_type": "medical records request"
-    },
-    {
-      "sample_idx": 1284,
       "type": "MEDICATION",
       "text": "Meloxicam 15mg",
       "context": "...therapy consult\n- Medication: Meloxicam 15mg daily\n\nAuthorized by: Dr. Emi...",
@@ -20872,15 +21017,6 @@
       "type": "ZIP",
       "text": "62704",
       "context": "...t 123 Elm St, Springfield, IL 62704, experienced a workplace inju...",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "workers comp injury report"
-    },
-    {
-      "sample_idx": 1286,
-      "type": "HEALTH_PLAN_ID",
-      "text": "901234567890",
-      "context": "...Mr. Smith's health plan ID is 901234567890, and his medical record numbe...",
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "workers comp injury report"
@@ -23021,15 +23157,6 @@
     {
       "sample_idx": 1428,
       "type": "NAME",
-      "text": "Jane Doe",
-      "context": "...he primary caregiver is Nurse Jane Doe, who has been providing on-si...",
-      "difficulty": "easy",
-      "category": "PHI",
-      "document_type": "hospice care plan"
-    },
-    {
-      "sample_idx": 1428,
-      "type": "NAME",
       "text": "Mary Smith",
       "context": "...023. Patient's family member, Mary Smith, daughter, can be reached at ...",
       "difficulty": "easy",
@@ -23608,15 +23735,6 @@
       "type": "NAME",
       "text": "John Smith",
       "context": "...Hello John Smith,\n\nThis is a reminder for your...",
-      "difficulty": "easy",
-      "category": "PHI",
-      "document_type": "appointment reminder (SMS style)"
-    },
-    {
-      "sample_idx": 1458,
-      "type": "NAME",
-      "text": "Mary Smith",
-      "context": "...ce, your emergency contact is Mary Smith, who can be reached at (555) ...",
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "appointment reminder (SMS style)"
@@ -24745,6 +24863,15 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "pediatric well-child visit"
+    },
+    {
+      "sample_idx": 1529,
+      "type": "NAME",
+      "text": "Jane Smith",
+      "context": "...uring exertion. His daughter, Jane Smith, has noted some difficulty wi...",
+      "difficulty": "medium",
+      "category": "PHI",
+      "document_type": "progress note (SOAP format)"
     },
     {
       "sample_idx": 1530,
@@ -26080,6 +26207,15 @@
     },
     {
       "sample_idx": 1615,
+      "type": "NAME",
+      "text": "Mary Rodriguez",
+      "context": "...ng Meloxicam 15mg daily. Wife Mary Rodriguez reports patient experiencing ...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 1615,
       "type": "FACILITY",
       "text": "Springfield Community Hospital",
       "context": "... Provider: Dr. Elena Sanchez, Springfield Community Hospital. Recommended urgent orthopedi...",
@@ -26844,6 +26980,15 @@
       "document_type": "social worker assessment"
     },
     {
+      "sample_idx": 1668,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "context": "... 50mg daily.\n\nFamily Contact: Mary Smith (mother), Phone: (413) 555-12...",
+      "difficulty": "broken",
+      "category": "PHI",
+      "document_type": "social worker assessment"
+    },
+    {
       "sample_idx": 1669,
       "type": "CITY",
       "text": "Springfield",
@@ -26950,6 +27095,15 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "prior authorization request"
+    },
+    {
+      "sample_idx": 1677,
+      "type": "NAME",
+      "text": "Mary",
+      "context": "... recent transactions. My wife Mary helped me review the credit c...",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "support ticket"
     },
     {
       "sample_idx": 1677,
@@ -28180,6 +28334,15 @@
       "type": "FACILITY",
       "text": "Coastal Family Medicine",
       "context": "...Elena Rodriguez, MD\nLocation: Coastal Family Medicine\nDate of Service: 02/22/2024\n\n...",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "telehealth visit summary"
+    },
+    {
+      "sample_idx": 1753,
+      "type": "NAME",
+      "text": "Margaret Orlov",
+      "context": "...ly history significant - wife Margaret Orlov notes paternal cardiac events...",
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "telehealth visit summary"
@@ -30534,15 +30697,6 @@
       "document_type": "referral letter between physicians"
     },
     {
-      "sample_idx": 1915,
-      "type": "FACILITY",
-      "text": "ABC Medical Center",
-      "context": "...ne Doe\nPrimary Care Provider \nABC Medical Center\n456 Health St, Springfield, I...",
-      "difficulty": "easy",
-      "category": "PHI",
-      "document_type": "referral letter between physicians"
-    },
-    {
       "sample_idx": 1916,
       "type": "NAME",
       "text": "Sarah Smith",
@@ -31315,6 +31469,15 @@
       "difficulty": "adversarial",
       "category": "PII",
       "document_type": "employee contact update form"
+    },
+    {
+      "sample_idx": 1957,
+      "type": "NAME",
+      "text": "Mary Rodriguez",
+      "context": "...imal medical management. Wife Mary Rodriguez reports increasing fatigue an...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "prior authorization request"
     },
     {
       "sample_idx": 1958,
