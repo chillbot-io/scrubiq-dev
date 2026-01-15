@@ -263,10 +263,10 @@ class TestPatternDetector:
         """Standard email format MUST be detected."""
         text = "Contact: john.smith@example.com"
         spans = detector.detect(text)
-        
+
         email_spans = [s for s in spans if "EMAIL" in s.entity_type.upper()]
-        assert len(email_spans) == 1
-        assert email_spans[0].text == "john.smith@example.com"
+        assert len(email_spans) == 1, f"Expected 1 email span, got {len(email_spans)}: {[(s.text, s.entity_type) for s in spans]}"
+        assert email_spans[0].text == "john.smith@example.com", f"Email text mismatch: {email_spans[0].text}"
     
     def test_email_various_tlds(self, detector):
         """Emails with various TLDs must be detected."""
@@ -288,18 +288,18 @@ class TestPatternDetector:
         """Email with plus addressing MUST be detected."""
         text = "Email: test+filter@domain.com"
         spans = detector.detect(text)
-        
+
         email_spans = [s for s in spans if "EMAIL" in s.entity_type.upper()]
-        assert len(email_spans) >= 1
-        assert any("test+filter@domain.com" in s.text for s in email_spans)
+        assert len(email_spans) >= 1, f"Plus-addressed email not detected: {[(s.text, s.entity_type) for s in spans]}"
+        assert any("test+filter@domain.com" in s.text for s in email_spans), f"Email text not found in spans: {[s.text for s in email_spans]}"
     
     def test_email_case_insensitive(self, detector):
         """Email detection should be case-insensitive."""
         text = "Email: John.Smith@EXAMPLE.COM"
         spans = detector.detect(text)
-        
+
         email_spans = [s for s in spans if "EMAIL" in s.entity_type.upper()]
-        assert len(email_spans) >= 1
+        assert len(email_spans) >= 1, f"Mixed-case email not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     # --- Phone Detection ---
     
@@ -307,26 +307,26 @@ class TestPatternDetector:
         """Phone XXX-XXX-XXXX format MUST be detected."""
         text = "Phone: 555-123-4567"
         spans = detector.detect(text)
-        
+
         phone_spans = [s for s in spans if "PHONE" in s.entity_type.upper()]
-        assert len(phone_spans) >= 1
-        assert any("555-123-4567" in s.text for s in phone_spans)
+        assert len(phone_spans) >= 1, f"Dashed phone not detected: {[(s.text, s.entity_type) for s in spans]}"
+        assert any("555-123-4567" in s.text for s in phone_spans), f"Phone number not in detected spans: {[s.text for s in phone_spans]}"
     
     def test_phone_with_parentheses(self, detector):
         """Phone (XXX) XXX-XXXX format MUST be detected."""
         text = "Phone: (555) 123-4567"
         spans = detector.detect(text)
-        
+
         phone_spans = [s for s in spans if "PHONE" in s.entity_type.upper()]
-        assert len(phone_spans) >= 1
+        assert len(phone_spans) >= 1, f"Parenthesized phone not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     def test_phone_with_dots(self, detector):
         """Phone XXX.XXX.XXXX format MUST be detected."""
         text = "Phone: 555.123.4567"
         spans = detector.detect(text)
-        
+
         phone_spans = [s for s in spans if "PHONE" in s.entity_type.upper()]
-        assert len(phone_spans) >= 1
+        assert len(phone_spans) >= 1, f"Dotted phone not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     def test_phone_international(self, detector):
         """International phone format should be detected."""
@@ -342,26 +342,26 @@ class TestPatternDetector:
         """Date MM/DD/YYYY format MUST be detected."""
         text = "DOB: 01/15/1980"
         spans = detector.detect(text)
-        
+
         date_spans = [s for s in spans if "DATE" in s.entity_type.upper() or "DOB" in s.entity_type.upper()]
-        assert len(date_spans) >= 1
-        assert "01/15/1980" in date_spans[0].text
+        assert len(date_spans) >= 1, f"MM/DD/YYYY date not detected: {[(s.text, s.entity_type) for s in spans]}"
+        assert "01/15/1980" in date_spans[0].text, f"Date text mismatch: {date_spans[0].text}"
     
     def test_date_yyyy_mm_dd(self, detector):
         """Date YYYY-MM-DD format MUST be detected."""
         text = "Date: 1980-01-15"
         spans = detector.detect(text)
-        
+
         date_spans = [s for s in spans if "DATE" in s.entity_type.upper()]
-        assert len(date_spans) >= 1
+        assert len(date_spans) >= 1, f"ISO date format not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     def test_date_written_format(self, detector):
         """Written date format MUST be detected."""
         text = "Admitted on January 15, 1980"
         spans = detector.detect(text)
-        
+
         date_spans = [s for s in spans if "DATE" in s.entity_type.upper()]
-        assert len(date_spans) >= 1
+        assert len(date_spans) >= 1, f"Written date not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     def test_date_various_formats(self, detector):
         """All common date formats must be detected."""
@@ -410,21 +410,21 @@ class TestPatternDetector:
         """Full address with ZIP MUST be detected."""
         text = "Address: 123 Main St, Springfield, IL 62701"
         spans = detector.detect(text)
-        
+
         addr_spans = [s for s in spans if "ADDRESS" in s.entity_type.upper()]
-        assert len(addr_spans) >= 1
-        
+        assert len(addr_spans) >= 1, f"Full address not detected: {[(s.text, s.entity_type) for s in spans]}"
+
         # At minimum, should capture street or ZIP
         full_span = max(addr_spans, key=lambda s: s.end - s.start)
-        assert "123" in full_span.text or "62701" in full_span.text
+        assert "123" in full_span.text or "62701" in full_span.text, f"Address components missing: {full_span.text}"
     
     def test_address_street_only(self, detector):
         """Street address alone MUST be detected."""
         text = "Lives at 123 Main Street"
         spans = detector.detect(text)
-        
+
         addr_spans = [s for s in spans if "ADDRESS" in s.entity_type.upper()]
-        assert len(addr_spans) >= 1
+        assert len(addr_spans) >= 1, f"Street address not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     def test_address_various_suffixes(self, detector):
         """Various street suffixes must be detected."""
@@ -441,17 +441,17 @@ class TestPatternDetector:
         """Address with apartment/unit MUST be detected."""
         text = "123 Main St, Apt 4B, Springfield, IL 62701"
         spans = detector.detect(text)
-        
+
         addr_spans = [s for s in spans if "ADDRESS" in s.entity_type.upper()]
-        assert len(addr_spans) >= 1
+        assert len(addr_spans) >= 1, f"Address with apartment not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     def test_po_box(self, detector):
         """PO Box addresses MUST be detected."""
         text = "P.O. Box 1234, Springfield, IL 62701"
         spans = detector.detect(text)
-        
+
         addr_spans = [s for s in spans if "ADDRESS" in s.entity_type.upper()]
-        assert len(addr_spans) >= 1
+        assert len(addr_spans) >= 1, f"PO Box not detected: {[(s.text, s.entity_type) for s in spans]}"
     
     # --- IP Address Detection ---
     
@@ -459,10 +459,10 @@ class TestPatternDetector:
         """IPv4 address MUST be detected."""
         text = "Server IP: 192.168.1.100"
         spans = detector.detect(text)
-        
+
         ip_spans = [s for s in spans if "IP" in s.entity_type.upper()]
-        assert len(ip_spans) >= 1
-        assert "192.168.1.100" in ip_spans[0].text
+        assert len(ip_spans) >= 1, f"IPv4 address not detected: {[(s.text, s.entity_type) for s in spans]}"
+        assert "192.168.1.100" in ip_spans[0].text, f"IP text mismatch: {ip_spans[0].text}"
     
     def test_ipv4_valid_range(self, detector):
         """Valid IPv4 ranges should be detected."""
@@ -598,7 +598,7 @@ class TestDetectorOrchestrator:
         """Detection must complete within timeout."""
         config = Config()
         orch = DetectorOrchestrator(config)
-        
+
         start = time.time()
         spans = orch.detect("John Smith SSN 123-45-6789", timeout=10.0)
         elapsed = time.time() - start

@@ -239,6 +239,58 @@ class TestPronounResolution:
         assert graph.resolve_pronoun("He") == token
         assert graph.resolve_pronoun("he") == token
 
+    def test_resolve_they_falls_back_to_person_when_org_not_recent(self, graph):
+        """'they' should fall back to person when org is not recent."""
+        # Register org first (turn 0)
+        graph.register("Acme Corp", "ORG")
+        # Advance turns to make org "not recent"
+        graph.advance_turn()
+        graph.advance_turn()
+        graph.advance_turn()  # Now turn 3, org was turn 0 - not recent
+        # Register person (turn 3)
+        person_token = graph.register("John", "NAME", {"gender": "M"})
+
+        result = graph.resolve_pronoun("they")
+
+        # Should get person since org is not recent
+        assert result == person_token
+
+    def test_resolve_they_falls_back_to_org_when_no_person(self, graph):
+        """'they' should fall back to org when no person and org not recent."""
+        # Register org only (turn 0)
+        org_token = graph.register("Acme Corp", "ORG")
+        # Advance turns to make org "not recent"
+        graph.advance_turn()
+        graph.advance_turn()
+        graph.advance_turn()  # Now turn 3
+
+        result = graph.resolve_pronoun("they")
+
+        # Should get org (fallback since no person)
+        assert result == org_token
+
+    def test_resolve_gender_searches_all_tokens(self, graph):
+        """Should search all tokens when focused person has wrong gender."""
+        # Register male person first (will NOT be in focus after second registration)
+        male_token = graph.register("John", "NAME_PATIENT", {"gender": "M"})
+        # Register female person second (becomes focus, has wrong gender for "he")
+        graph.register("Jane", "NAME", {"gender": "F"})
+
+        result = graph.resolve_pronoun("he")
+
+        # Should find John by searching all tokens even though Jane is in focus
+        assert result == male_token
+
+    def test_resolve_gender_fallback_to_focus(self, graph):
+        """Should fall back to focused person if no gender match found."""
+        # Register person with unknown gender (no match will be found)
+        token = graph.register("Alex", "NAME")  # No gender specified
+
+        result = graph.resolve_pronoun("he")
+
+        # Should fall back to focused person (Alex)
+        assert result == token
+
 
 # =============================================================================
 # EDGE / RELATIONSHIP TESTS
@@ -295,6 +347,20 @@ class TestEdges:
         result = graph.unlink(t1, t2, "works_at")
 
         assert result is False
+
+    def test_unlink_returns_false_if_wrong_edge(self, graph):
+        """unlink should return False if source has edges but not the specified one."""
+        t1 = graph.register("John", "NAME")
+        t2 = graph.register("Acme", "ORG")
+        t3 = graph.register("BigCo", "ORG")
+        graph.link(t1, t2, "works_at")  # Create an edge
+
+        # Try to unlink a different edge (wrong target)
+        result = graph.unlink(t1, t3, "works_at")
+
+        assert result is False
+        # Original edge should still exist
+        assert ("works_at", t2) in graph.edges[t1]
 
     def test_traverse_finds_target(self, graph):
         """traverse should find target of relationship."""

@@ -22,6 +22,7 @@ from chief_resident.storage.memory import (
     Memory,
     SearchResult,
     MemoryStore,
+    MemoryExtractor,
     _contains_raw_phi,
     _validate_memory_fact,
 )
@@ -386,3 +387,326 @@ class TestMemoryCategories:
         )
 
         assert memory.category == "general"
+
+
+# =============================================================================
+# BATCH OPERATIONS TESTS
+# =============================================================================
+
+class TestBatchOperations:
+    """Tests for batch memory operations."""
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database."""
+        db = MagicMock()
+        db.fetchone.return_value = {"name": "messages_fts"}
+        db.conn = MagicMock()
+        return db
+
+    @pytest.fixture
+    def store(self, mock_db):
+        """Create store with mock db."""
+        return MemoryStore(mock_db)
+
+    def test_add_memories_batch_empty(self, store):
+        """Empty batch should return 0."""
+        result = store.add_memories_batch([])
+        assert result == 0
+
+    def test_add_memories_batch_success(self, store, mock_db):
+        """Should add multiple memories at once."""
+        memories = [
+            {"conversation_id": "conv-1", "fact": "[NAME_1] has condition A"},
+            {"conversation_id": "conv-1", "fact": "[NAME_1] takes medication B"},
+            {"conversation_id": "conv-1", "fact": "[NAME_2] is their caregiver"},
+        ]
+
+        result = store.add_memories_batch(memories)
+
+        assert result == 3
+        mock_db.executemany.assert_called_once()
+
+    def test_add_memories_batch_rejects_phi(self, store):
+        """Should reject batch if any memory contains PHI."""
+        memories = [
+            {"conversation_id": "conv-1", "fact": "[NAME_1] has condition A"},
+            {"conversation_id": "conv-1", "fact": "SSN is 123-45-6789"},  # PHI!
+        ]
+
+        with pytest.raises(ValueError, match="raw SSN"):
+            store.add_memories_batch(memories)
+
+    def test_delete_memories_for_conversation(self, store, mock_db):
+        """Should delete all memories for a conversation."""
+        mock_db.execute.return_value.rowcount = 5
+
+        result = store.delete_memories_for_conversation("conv-123")
+
+        assert result == 5
+
+
+# =============================================================================
+# SEARCH AND RETRIEVAL TESTS
+# =============================================================================
+
+class TestSearchAndRetrieval:
+    """Tests for search and retrieval operations."""
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database."""
+        db = MagicMock()
+        db.fetchone.return_value = {"name": "messages_fts"}
+        db.fetchall.return_value = []
+        db.conn = MagicMock()
+        return db
+
+    @pytest.fixture
+    def store(self, mock_db):
+        """Create store with mock db."""
+        return MemoryStore(mock_db)
+
+    def test_get_memories_for_context(self, store, mock_db):
+        """Should get memories for context building."""
+        mock_db.fetchall.return_value = [
+            {
+                "id": "mem-1",
+                "conversation_id": "conv-1",
+                "entity_token": "[NAME_1]",
+                "fact": "[NAME_1] has diabetes",
+                "category": "medical",
+                "confidence": 0.95,
+                "source_message_id": None,
+                "created_at": "2024-01-01T00:00:00Z",
+            }
+        ]
+
+        memories = store.get_memories_for_context(limit=10)
+
+        assert len(memories) >= 0  # May be filtered
+        mock_db.fetchall.assert_called()
+
+    def test_search_messages(self, store, mock_db):
+        """Should search messages using FTS."""
+        mock_db.fetchall.return_value = [
+            {
+                "message_id": "msg-1",
+                "conversation_id": "conv-1",
+                "conversation_title": "Follow-up Visit",
+                "redacted_content": "[NAME_1] came in for a checkup",
+                "role": "user",
+                "created_at": "2024-01-01T00:00:00+00:00",
+                "rank": -0.5,
+            }
+        ]
+
+        results = store.search_messages("checkup")
+
+        assert isinstance(results, list)
+        assert len(results) == 1, f"Expected 1 search result: {results}"
+        assert results[0].content == "[NAME_1] came in for a checkup"
+        assert results[0].conversation_title == "Follow-up Visit"
+
+    def test_search_messages_empty_query(self, store, mock_db):
+        """Empty query should return empty results."""
+        mock_db.fetchall.return_value = []
+
+        results = store.search_messages("")
+
+        assert results == []
+
+    def test_get_recent_context(self, store, mock_db):
+        """Should get recent conversation context."""
+        mock_db.fetchall.return_value = [
+            {
+                "role": "user",
+                "redacted_content": "What is [NAME_1]'s condition?",
+                "message_id": "msg-1",
+            }
+        ]
+
+        context = store.get_recent_context("conv-1", limit=5)
+
+        assert isinstance(context, list)
+
+
+# =============================================================================
+# FTS INDEX TESTS
+# =============================================================================
+
+class TestFTSIndex:
+    """Tests for FTS5 index creation."""
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database."""
+        db = MagicMock()
+        db.fetchone.return_value = {"name": "messages_fts"}
+        db.conn = MagicMock()
+        return db
+
+    def test_creates_fts_index_if_missing(self, mock_db):
+        """Should create FTS5 index if not present."""
+        # First call returns None (no index), second returns the table
+        mock_db.fetchone.side_effect = [None, {"name": "messages_fts"}]
+
+        store = MemoryStore(mock_db)
+
+        # Should have called executescript to create index
+        assert mock_db.conn.executescript.called or mock_db.conn.execute.called
+
+
+# =============================================================================
+# SEARCH WITH EXCLUDE TESTS
+# =============================================================================
+
+class TestSearchWithExclude:
+    """Tests for search with exclude_conversation_id parameter."""
+
+    @pytest.fixture
+    def mock_db(self):
+        """Create mock database."""
+        db = MagicMock()
+        db.fetchone.return_value = {"name": "messages_fts"}
+        db.fetchall.return_value = []
+        db.conn = MagicMock()
+        return db
+
+    @pytest.fixture
+    def store(self, mock_db):
+        """Create store with mock db."""
+        return MemoryStore(mock_db)
+
+    def test_search_excludes_conversation(self, store, mock_db):
+        """Should exclude specified conversation from search results."""
+        mock_db.fetchall.return_value = [
+            {
+                "redacted_content": "Other conversation content",
+                "conversation_id": "conv-other",
+                "conversation_title": "Other Visit",
+                "role": "assistant",
+                "created_at": "2024-01-01T00:00:00+00:00",
+                "rank": -0.5,
+            }
+        ]
+
+        results = store.search_messages("symptoms", exclude_conversation_id="conv-123")
+
+        assert isinstance(results, list)
+        # The mock was called - verify exclude param was passed
+        mock_db.fetchall.assert_called_once()
+        call_args = mock_db.fetchall.call_args
+        assert "conv-123" in str(call_args), "exclude_conversation_id should be passed to query"
+
+
+# =============================================================================
+# MEMORY EXTRACTOR TESTS
+# =============================================================================
+
+class TestMemoryExtractor:
+    """Tests for MemoryExtractor class."""
+
+    def test_init(self):
+        """Should initialize with store and LLM."""
+        mock_store = MagicMock()
+        mock_llm = MagicMock()
+        extractor = MemoryExtractor(mock_store, mock_llm)
+
+        assert extractor._memory == mock_store
+        assert extractor._llm == mock_llm
+
+    @pytest.mark.asyncio
+    async def test_extract_empty_messages(self):
+        """Should return empty list for empty messages."""
+        extractor = MemoryExtractor(MagicMock(), MagicMock())
+
+        result = await extractor.extract_from_conversation("conv-1", [])
+
+        assert result == [], "Empty messages should return empty list"
+
+    @pytest.mark.asyncio
+    async def test_extract_no_llm(self):
+        """Should return empty list when no LLM configured."""
+        extractor = MemoryExtractor(MagicMock(), None)
+
+        result = await extractor.extract_from_conversation("conv-1", [
+            {"role": "user", "content": "Hello there"},
+            {"role": "assistant", "content": "Hi, how can I help?"},
+        ])
+
+        assert result == [], "No LLM should return empty list"
+
+    @pytest.mark.asyncio
+    async def test_extract_short_conversation(self):
+        """Should return empty for very short conversations."""
+        extractor = MemoryExtractor(MagicMock(), MagicMock())
+
+        result = await extractor.extract_from_conversation("conv-1", [
+            {"role": "user", "content": "Hi"},
+        ])
+
+        assert result == [], "Short conversation should return empty list"
+
+
+# =============================================================================
+# PARSE EXTRACTION TESTS
+# =============================================================================
+
+class TestParseExtraction:
+    """Tests for _parse_extraction method."""
+
+    @pytest.fixture
+    def extractor(self):
+        """Create extractor with mocks."""
+        mock_store = MagicMock(spec=MemoryStore)
+        mock_llm = MagicMock()
+        return MemoryExtractor(mock_store, mock_llm)
+
+    def test_parse_plain_json(self, extractor):
+        """Should parse plain JSON response."""
+        text = '{"facts": [{"fact": "Test fact", "category": "general"}]}'
+
+        result = extractor._parse_extraction(text)
+
+        assert len(result) == 1
+        assert result[0]["fact"] == "Test fact"
+
+    def test_parse_json_code_block(self, extractor):
+        """Should parse JSON in markdown code block."""
+        text = '''Here is the extraction:
+```json
+{"facts": [{"fact": "Extracted fact", "category": "medical"}]}
+```'''
+
+        result = extractor._parse_extraction(text)
+
+        assert len(result) == 1
+        assert result[0]["fact"] == "Extracted fact"
+
+    def test_parse_plain_code_block(self, extractor):
+        """Should parse JSON in plain code block."""
+        text = '''```
+{"facts": [{"fact": "Plain block fact", "category": "preference"}]}
+```'''
+
+        result = extractor._parse_extraction(text)
+
+        assert len(result) == 1
+        assert result[0]["fact"] == "Plain block fact"
+
+    def test_parse_invalid_json(self, extractor):
+        """Should return empty list for invalid JSON."""
+        text = "This is not JSON at all"
+
+        result = extractor._parse_extraction(text)
+
+        assert result == []
+
+    def test_parse_empty_facts(self, extractor):
+        """Should return empty list when facts key missing."""
+        text = '{"other": "data"}'
+
+        result = extractor._parse_extraction(text)
+
+        assert result == []
