@@ -79,7 +79,9 @@ def chief_resident(temp_data_dir):
         if cr.is_models_ready():
             break
         time.sleep(0.5)
-    
+
+    assert cr.is_models_ready(), "ML models not available within timeout"
+
     yield cr
     cr.lock()
 

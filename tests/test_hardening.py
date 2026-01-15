@@ -112,7 +112,9 @@ def chief_resident(chief_resident_class, temp_data_dir):
         if cr.is_models_ready():
             break
         time.sleep(0.5)
-    
+
+    assert cr.is_models_ready(), "ML models not available within timeout"
+
     yield cr
     
     try:
@@ -595,7 +597,9 @@ class TestRecovery:
                 if cr.is_models_ready():
                     break
                 time.sleep(0.5)
-            
+
+            assert cr.is_models_ready(), f"ML models not available on iteration {i}"
+
             result = cr.redact(f"Patient #{i} SSN 111-22-3333")
             assert "111-22-3333" not in result.redacted
             

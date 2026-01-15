@@ -1387,7 +1387,9 @@ def chief_resident():
         if cr.is_models_ready():
             break
         time.sleep(0.5)
-    
+
+    assert cr.is_models_ready(), "ML models not available within timeout"
+
     yield cr
     
     cr.lock()
