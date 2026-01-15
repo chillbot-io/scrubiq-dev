@@ -1040,12 +1040,13 @@ class TestAuditLogIntegrity:
                 ts = getattr(entry, "timestamp", None) or getattr(entry, "created_at", None)
             if ts:
                 timestamps.append(ts)
-        
-        if len(timestamps) >= 2:
-            # Sort timestamps since get_entries() may return in any order
-            sorted_ts = sorted(timestamps)
-            for i in range(1, len(sorted_ts)):
-                assert sorted_ts[i] >= sorted_ts[i-1]
+
+        # We logged 5 entries, so we should have 5 timestamps
+        assert len(timestamps) >= 2, f"Expected timestamps from logged entries. Got {len(timestamps)} timestamps from {len(entries)} entries"
+        # Sort timestamps since get_entries() may return in any order
+        sorted_ts = sorted(timestamps)
+        for i in range(1, len(sorted_ts)):
+            assert sorted_ts[i] >= sorted_ts[i-1], f"Timestamps should be monotonically increasing: {sorted_ts[i-1]} > {sorted_ts[i]}"
     
     def test_audit_log_survives_restart(self, temp_data_dir):
         """Audit log should persist across database reopens."""

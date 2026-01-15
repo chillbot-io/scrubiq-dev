@@ -448,8 +448,7 @@ class TestPostprocessing:
 
         # High confidence detection should be kept (0.9 > 0.4)
         assert len(detections) >= 1, "High confidence detection (0.9) should be kept"
-        if len(detections) > 0:
-            assert detections[0].confidence >= 0.4, "Kept detection should meet threshold"
+        assert detections[0].confidence >= 0.4, "Kept detection should meet threshold"
 
 
 # =============================================================================
