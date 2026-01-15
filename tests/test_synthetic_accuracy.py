@@ -6,6 +6,11 @@ HARDCORE TESTING PHILOSOPHY:
 - EVERY test either passes or exposes a real bug.
 - If fixtures are missing, the test FAILS (not skips).
 
+PERFORMANCE OPTIMIZATION:
+- Results are cached per sample (module-scoped fixture)
+- Each sample is redacted exactly ONCE, not per-test
+- N samples = N redact() calls total, not N * num_tests
+
 Run:
     pytest tests/test_synthetic_accuracy.py -v
     pytest tests/test_synthetic_accuracy.py -v -k "recall"
@@ -16,7 +21,10 @@ Generate fixtures with: python scripts/generate_synthetic_phi.py -n 100
 
 import json
 import pytest
+import time
 from pathlib import Path
+from typing import Dict, List, Any, Optional
+from dataclasses import dataclass
 
 # Use absolute path relative to this file for reliability
 FIXTURES_PATH = Path(__file__).parent / "fixtures" / "synthetic_phi.json"
@@ -28,6 +36,19 @@ if not FIXTURES_PATH.exists():
         f"HARDCORE FAILURE: Synthetic fixtures not found at {FIXTURES_PATH}. "
         f"Generate with: python scripts/generate_synthetic_phi.py -n 100"
     )
+
+
+@dataclass
+class CachedResult:
+    """Pre-computed redaction result with sample metadata."""
+    idx: int
+    text: str
+    redacted: str
+    annotations: List[Dict]
+    difficulty: Optional[str]
+    category: Optional[str]
+    document_type: Optional[str]
+    error: Optional[str] = None
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +77,6 @@ def redactor(samples):
     attempting expensive model loading.
     """
     import tempfile
-    import time
     from chief_resident import ChiefResident
     from chief_resident.config import Config
 
@@ -80,45 +100,96 @@ def redactor(samples):
         cr.close()
 
 
+@pytest.fixture(scope="module")
+def cached_results(samples, redactor) -> List[CachedResult]:
+    """Pre-compute redaction results for ALL samples.
+
+    PERFORMANCE: Each sample is redacted exactly ONCE.
+    All tests share these cached results - no redundant redaction.
+
+    With 100 samples and 10 tests, this reduces redact() calls from 1000 to 100.
+    """
+    print(f"\nPre-computing redaction for {len(samples)} samples...")
+    start = time.time()
+
+    results = []
+    for idx, sample in enumerate(samples):
+        # Create fresh conversation per sample to isolate token numbering
+        redactor.create_conversation(f"cache_{idx}")
+
+        text = sample["text"]
+        annotations = sample.get("annotations", [])
+
+        try:
+            result = redactor.redact(text)
+            cached = CachedResult(
+                idx=idx,
+                text=text,
+                redacted=result.redacted,
+                annotations=annotations,
+                difficulty=sample.get("difficulty"),
+                category=sample.get("category"),
+                document_type=sample.get("document_type"),
+            )
+        except Exception as e:
+            # Store error but don't crash - let tests handle it
+            cached = CachedResult(
+                idx=idx,
+                text=text,
+                redacted=text,  # Original text on error
+                annotations=annotations,
+                difficulty=sample.get("difficulty"),
+                category=sample.get("category"),
+                document_type=sample.get("document_type"),
+                error=str(e),
+            )
+
+        results.append(cached)
+
+        # Progress indicator every 100 samples
+        if (idx + 1) % 100 == 0:
+            elapsed = time.time() - start
+            rate = (idx + 1) / elapsed
+            print(f"  Processed {idx + 1}/{len(samples)} samples ({rate:.1f}/sec)")
+
+    elapsed = time.time() - start
+    print(f"  Completed {len(samples)} samples in {elapsed:.1f}s ({len(samples)/elapsed:.1f}/sec)")
+
+    return results
+
+
 class TestOverallAccuracy:
     """Aggregate accuracy metrics."""
-    
-    def test_overall_recall(self, samples, redactor):
+
+    def test_overall_recall(self, cached_results):
         """Calculate recall across ALL samples. Main accuracy metric."""
         total = 0
         detected = 0
         missed = []
-        
-        for idx, sample in enumerate(samples):
-            # Create fresh conversation for each sample
-            redactor.create_conversation(f"test_{idx}")
-            
-            try:
-                result = redactor.redact(sample["text"])
-                redacted = result.redacted
-            except Exception as e:
-                print(f"\nSample {idx} error: {e}")
+
+        for item in cached_results:
+            if item.error:
                 continue
-            
-            for ann in sample.get("annotations", []):
+
+            for ann in item.annotations:
                 total += 1
                 phi_text = ann["text"]
-                
+
                 # PHI should NOT appear in redacted output
-                if phi_text not in redacted:
+                if phi_text not in item.redacted:
                     detected += 1
                 else:
                     missed.append({
-                        "sample_idx": idx,
+                        "sample_idx": item.idx,
                         "type": ann.get("type"),
                         "text": phi_text[:50],
-                        "difficulty": sample.get("difficulty"),
-                        "category": sample.get("category"),
-                        "document_type": sample.get("document_type"),
+                        "difficulty": item.difficulty,
+                        "category": item.category,
+                        "document_type": item.document_type,
                     })
-        
+
         recall = detected / total if total else 0
-        
+
         # Save detailed report
         report = {
             "total_phi": total,
@@ -126,15 +197,15 @@ class TestOverallAccuracy:
             "missed_count": len(missed),
             "recall": f"{recall:.4f}",
             "recall_pct": f"{recall*100:.2f}%",
-            "samples_tested": len(samples),
+            "samples_tested": len(cached_results),
             "missed": missed,
         }
-        
+
         REPORTS_PATH.mkdir(exist_ok=True)
         report_file = REPORTS_PATH / "synthetic_accuracy.json"
         with open(report_file, "w") as f:
             json.dump(report, f, indent=2)
-        
+
         # Print summary
         print("\n" + "=" * 60)
         print("OVERALL RECALL")
@@ -145,58 +216,53 @@ class TestOverallAccuracy:
         print(f"RECALL:              {recall:.2%}")
         print(f"\nReport saved: {report_file}")
         print("=" * 60)
-        
+
         # Fail if below threshold
         assert recall >= 0.90, f"Recall {recall:.2%} below 90% threshold"
-    
-    def test_no_crashes(self, samples, redactor):
+
+    def test_no_crashes(self, cached_results):
         """Ensure pipeline doesn't crash on any sample."""
-        crashes = []
-        
-        for idx, sample in enumerate(samples):
-            redactor.create_conversation(f"crash_test_{idx}")
-            try:
-                redactor.redact(sample["text"])
-            except Exception as e:
-                crashes.append({
-                    "sample_idx": idx,
-                    "error": str(e),
-                    "difficulty": sample.get("difficulty"),
-                    "document_type": sample.get("document_type"),
-                })
-        
+        crashes = [
+            {
+                "sample_idx": item.idx,
+                "error": item.error,
+                "difficulty": item.difficulty,
+                "document_type": item.document_type,
+            }
+            for item in cached_results
+            if item.error
+        ]
+
         if crashes:
             REPORTS_PATH.mkdir(exist_ok=True)
             with open(REPORTS_PATH / "crashes.json", "w") as f:
                 json.dump(crashes, f, indent=2)
-        
+
         assert not crashes, f"{len(crashes)} samples crashed pipeline"
 
 
 class TestByDifficulty:
     """Break down accuracy by difficulty level."""
-    
-    def test_recall_by_difficulty(self, samples, redactor):
+
+    def test_recall_by_difficulty(self, cached_results):
         """Show recall for each difficulty level."""
         results = {}
-        
-        for idx, sample in enumerate(samples):
-            diff = sample.get("difficulty", "unknown")
+
+        for item in cached_results:
+            if item.error:
+                continue
+
+            diff = item.difficulty or "unknown"
             if diff not in results:
                 results[diff] = {"total": 0, "detected": 0, "missed": []}
-            
-            redactor.create_conversation(f"diff_test_{idx}")
 
-            # HARDCORE: Redaction must succeed - no silent failures
-            redacted = redactor.redact(sample["text"]).redacted
-            
-            for ann in sample.get("annotations", []):
+            for ann in item.annotations:
                 results[diff]["total"] += 1
-                if ann["text"] not in redacted:
+                if ann["text"] not in item.redacted:
                     results[diff]["detected"] += 1
                 else:
                     results[diff]["missed"].append(ann["text"][:30])
-        
+
         # Print breakdown
         print("\n" + "=" * 60)
         print("RECALL BY DIFFICULTY")
@@ -209,17 +275,17 @@ class TestByDifficulty:
             status = "✓" if recall >= 0.85 else "✗"
             print(f"{status} {diff:12} {recall:6.2%}  ({r['detected']}/{r['total']})")
         print("=" * 60)
-        
+
         # Save report
         REPORTS_PATH.mkdir(exist_ok=True)
         with open(REPORTS_PATH / "recall_by_difficulty.json", "w") as f:
             # Convert for JSON
             export = {k: {"recall": v["detected"]/v["total"] if v["total"] else 0,
-                         "detected": v["detected"], 
-                         "total": v["total"]} 
+                         "detected": v["detected"],
+                         "total": v["total"]}
                      for k, v in results.items()}
             json.dump(export, f, indent=2)
-    
+
     @pytest.mark.parametrize("difficulty,threshold", [
         ("easy", 0.98),
         ("medium", 0.95),
@@ -227,54 +293,48 @@ class TestByDifficulty:
         ("adversarial", 0.70),
         ("broken", 0.65),
     ])
-    def test_minimum_recall_by_difficulty(self, samples, redactor, difficulty, threshold):
+    def test_minimum_recall_by_difficulty(self, cached_results, difficulty, threshold):
         """Each difficulty level must meet minimum recall."""
-        filtered = [s for s in samples if s.get("difficulty") == difficulty]
+        filtered = [item for item in cached_results
+                    if item.difficulty == difficulty and not item.error]
 
         assert filtered, f"No {difficulty} samples in fixtures"
-        
+
         total = 0
         detected = 0
-        
-        for idx, sample in enumerate(filtered):
-            redactor.create_conversation(f"min_{difficulty}_{idx}")
 
-            # HARDCORE: Redaction must succeed - no silent failures
-            redacted = redactor.redact(sample["text"]).redacted
-            
-            for ann in sample.get("annotations", []):
+        for item in filtered:
+            for ann in item.annotations:
                 total += 1
-                if ann["text"] not in redacted:
+                if ann["text"] not in item.redacted:
                     detected += 1
-        
+
         recall = detected / total if total else 0
-        
+
         assert recall >= threshold, \
             f"{difficulty} recall {recall:.2%} below {threshold:.0%} threshold"
 
 
 class TestByCategory:
     """Break down accuracy by PHI vs PII."""
-    
-    def test_recall_by_category(self, samples, redactor):
+
+    def test_recall_by_category(self, cached_results):
         """Compare PHI vs PII detection rates."""
         results = {}
-        
-        for idx, sample in enumerate(samples):
-            cat = sample.get("category", "unknown")
+
+        for item in cached_results:
+            if item.error:
+                continue
+
+            cat = item.category or "unknown"
             if cat not in results:
                 results[cat] = {"total": 0, "detected": 0}
-            
-            redactor.create_conversation(f"cat_test_{idx}")
 
-            # HARDCORE: Redaction must succeed - no silent failures
-            redacted = redactor.redact(sample["text"]).redacted
-            
-            for ann in sample.get("annotations", []):
+            for ann in item.annotations:
                 results[cat]["total"] += 1
-                if ann["text"] not in redacted:
+                if ann["text"] not in item.redacted:
                     results[cat]["detected"] += 1
-        
+
         print("\n" + "=" * 60)
         print("RECALL BY CATEGORY")
         print("=" * 60)
@@ -282,70 +342,64 @@ class TestByCategory:
             recall = r["detected"] / r["total"] if r["total"] else 0
             print(f"{cat:6} {recall:6.2%}  ({r['detected']}/{r['total']})")
         print("=" * 60)
-    
-    def test_phi_recall_minimum(self, samples, redactor):
-        """PHI (healthcare) must have high recall - it's our core use case."""
-        phi_samples = [s for s in samples if s.get("category") == "PHI"]
 
-        assert phi_samples, "No PHI samples in fixtures"
-        
+    def test_phi_recall_minimum(self, cached_results):
+        """PHI (healthcare) must have high recall - it's our core use case."""
+        phi_items = [item for item in cached_results
+                     if item.category == "PHI" and not item.error]
+
+        assert phi_items, "No PHI samples in fixtures"
+
         total = 0
         detected = 0
-        
-        for idx, sample in enumerate(phi_samples):
-            redactor.create_conversation(f"phi_test_{idx}")
 
-            # HARDCORE: Redaction must succeed - no silent failures
-            redacted = redactor.redact(sample["text"]).redacted
-            
-            for ann in sample.get("annotations", []):
+        for item in phi_items:
+            for ann in item.annotations:
                 total += 1
-                if ann["text"] not in redacted:
+                if ann["text"] not in item.redacted:
                     detected += 1
-        
+
         recall = detected / total if total else 0
-        
+
         assert recall >= 0.92, f"PHI recall {recall:.2%} below 92% threshold"
 
 
 class TestByEntityType:
     """Break down accuracy by entity type (NAME, SSN, etc)."""
-    
-    def test_recall_by_entity_type(self, samples, redactor):
+
+    def test_recall_by_entity_type(self, cached_results):
         """Show which entity types are weakest."""
         results = {}
-        
-        for idx, sample in enumerate(samples):
-            redactor.create_conversation(f"type_test_{idx}")
 
-            # HARDCORE: Redaction must succeed - no silent failures
-            redacted = redactor.redact(sample["text"]).redacted
-            
-            for ann in sample.get("annotations", []):
+        for item in cached_results:
+            if item.error:
+                continue
+
+            for ann in item.annotations:
                 etype = ann.get("type", "UNKNOWN")
                 if etype not in results:
                     results[etype] = {"total": 0, "detected": 0}
-                
+
                 results[etype]["total"] += 1
-                if ann["text"] not in redacted:
+                if ann["text"] not in item.redacted:
                     results[etype]["detected"] += 1
-        
+
         print("\n" + "=" * 60)
         print("RECALL BY ENTITY TYPE")
         print("=" * 60)
-        
+
         # Sort by recall (worst first)
         sorted_types = sorted(
             results.items(),
             key=lambda x: x[1]["detected"]/x[1]["total"] if x[1]["total"] else 0
         )
-        
+
         for etype, r in sorted_types:
             recall = r["detected"] / r["total"] if r["total"] else 0
             status = "✓" if recall >= 0.90 else "⚠" if recall >= 0.80 else "✗"
             print(f"{status} {etype:20} {recall:6.2%}  ({r['detected']}/{r['total']})")
         print("=" * 60)
-        
+
         # Save report
         REPORTS_PATH.mkdir(exist_ok=True)
         with open(REPORTS_PATH / "recall_by_type.json", "w") as f:
@@ -358,43 +412,39 @@ class TestByEntityType:
 
 class TestMissedAnalysis:
     """Detailed analysis of what's being missed."""
-    
-    def test_generate_missed_report(self, samples, redactor):
+
+    def test_generate_missed_report(self, cached_results):
         """Generate detailed report of all missed detections."""
         missed = []
-        
-        for idx, sample in enumerate(samples):
-            redactor.create_conversation(f"missed_test_{idx}")
-            
-            try:
-                redacted = redactor.redact(sample["text"]).redacted
-            except Exception as e:
+
+        for item in cached_results:
+            if item.error:
                 missed.append({
-                    "sample_idx": idx,
-                    "error": str(e),
+                    "sample_idx": item.idx,
+                    "error": item.error,
                     "type": "CRASH",
                 })
                 continue
-            
-            for ann in sample.get("annotations", []):
-                if ann["text"] in redacted:
+
+            for ann in item.annotations:
+                if ann["text"] in item.redacted:
                     # Find context around the missed PHI
-                    text = sample["text"]
+                    text = item.text
                     start = ann.get("start", 0)
                     context_start = max(0, start - 30)
                     context_end = min(len(text), start + len(ann["text"]) + 30)
                     context = text[context_start:context_end]
-                    
+
                     missed.append({
-                        "sample_idx": idx,
+                        "sample_idx": item.idx,
                         "type": ann.get("type"),
                         "text": ann["text"],
                         "context": f"...{context}...",
-                        "difficulty": sample.get("difficulty"),
-                        "category": sample.get("category"),
-                        "document_type": sample.get("document_type"),
+                        "difficulty": item.difficulty,
+                        "category": item.category,
+                        "document_type": item.document_type,
                     })
-        
+
         # Group by type
         by_type = {}
         for m in missed:
@@ -402,7 +452,7 @@ class TestMissedAnalysis:
             if t not in by_type:
                 by_type[t] = []
             by_type[t].append(m)
-        
+
         print("\n" + "=" * 60)
         print("MISSED DETECTIONS BY TYPE")
         print("=" * 60)
@@ -412,7 +462,7 @@ class TestMissedAnalysis:
                 print(f"  - {item['text'][:40]}")
                 print(f"    difficulty: {item.get('difficulty')}")
         print("=" * 60)
-        
+
         # Save full report
         REPORTS_PATH.mkdir(exist_ok=True)
         report_file = REPORTS_PATH / "missed_detections.json"
@@ -422,42 +472,38 @@ class TestMissedAnalysis:
                 "by_type": {k: len(v) for k, v in by_type.items()},
                 "details": missed,
             }, f, indent=2)
-        
+
         print(f"\nFull report: {report_file}")
 
 
 class TestAdversarial:
     """Specific tests for adversarial samples."""
-    
-    def test_unicode_evasion(self, samples, redactor):
+
+    def test_unicode_evasion(self, cached_results):
         """Test detection of unicode lookalike attacks."""
-        adversarial = [s for s in samples if s.get("difficulty") == "adversarial"]
+        adversarial = [item for item in cached_results
+                       if item.difficulty == "adversarial" and not item.error]
 
         assert adversarial, "No adversarial samples in fixtures"
-        
+
         # Look for samples with unicode tricks
         unicode_missed = []
-        
-        for idx, sample in enumerate(adversarial):
-            redactor.create_conversation(f"unicode_test_{idx}")
 
-            # HARDCORE: Redaction must succeed - no silent failures
-            redacted = redactor.redact(sample["text"]).redacted
-            
-            for ann in sample.get("annotations", []):
+        for item in adversarial:
+            for ann in item.annotations:
                 # Check if annotation contains non-ASCII
                 if any(ord(c) > 127 for c in ann["text"]):
-                    if ann["text"] in redacted:
+                    if ann["text"] in item.redacted:
                         unicode_missed.append({
                             "text": ann["text"],
                             "type": ann.get("type"),
                             "chars": [f"U+{ord(c):04X}" for c in ann["text"]],
                         })
-        
+
         if unicode_missed:
             print(f"\nUnicode evasions missed: {len(unicode_missed)}")
             for m in unicode_missed[:5]:
                 print(f"  {m['text']} ({m['type']})")
-        
+
         # This is informational, not a hard fail
         # assert len(unicode_missed) == 0, f"{len(unicode_missed)} unicode evasions missed"
