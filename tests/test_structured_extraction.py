@@ -439,8 +439,8 @@ class TestExtractStructuredPHI:
         """Text without labels should return minimal/no results."""
         text = "This is just regular prose text without any labeled fields."
         result = extract_structured_phi(text)
-        # May or may not extract based on patterns
-        assert isinstance(result.spans, list)
+        # Prose without explicit labels should not trigger label-based extraction
+        assert len(result.spans) == 0, f"Expected no spans in prose, got {len(result.spans)}: {[s.text for s in result.spans]}"
 
     def test_span_positions_valid(self):
         """Extracted spans should have valid positions."""
@@ -591,8 +591,8 @@ class TestStructuredIntegration:
         PID|1||00123456^^^MRN||SMITH^JOHN^M||19800115|M
         """
         result = extract_structured_phi(text)
-        # May or may not extract depending on format support
-        assert isinstance(result.spans, list)
+        # HL7 contains MRN, name, and DOB - should detect at least some
+        assert len(result.spans) >= 1, f"Should extract PHI from HL7 format, got: {result.spans}"
 
     def test_mixed_format_document(self):
         """Extract from document with mixed formats."""
@@ -653,21 +653,22 @@ class TestEdgeCases:
         """Multiple colons in line."""
         text = "Time: 14:30:00 Patient: John Smith"
         result = extract_structured_phi(text)
-        assert isinstance(result.spans, list)
+        # Should detect patient name despite time with colons
+        assert len(result.spans) >= 1, f"Should detect 'John Smith' as patient, got: {result.spans}"
 
     def test_empty_values(self):
         """Empty values after labels."""
         text = "Patient Name: \nDOB: 1980-01-15"
         result = extract_structured_phi(text)
-        # Should skip empty values
-        assert isinstance(result.spans, list)
+        # Should skip empty name but detect DOB
+        assert len(result.spans) >= 1, f"Should detect DOB despite empty name, got: {result.spans}"
 
     def test_label_without_colon(self):
         """Labels without colon separator."""
         text = "Patient Name John Smith\nDOB 1980-01-15"
         result = extract_structured_phi(text)
-        # May or may not detect depending on pattern support
-        assert isinstance(result.spans, list)
+        # Should detect at least the date pattern
+        assert len(result.spans) >= 1, f"Should extract PHI even without colon separators, got: {result.spans}"
 
 
 # =============================================================================
