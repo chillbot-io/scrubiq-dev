@@ -424,8 +424,10 @@ class TestEnhancedOCRProcessor:
         image = np.zeros((100, 200, 3), dtype=np.uint8)
         result = processor.process(image, dl_result)
 
-        # Should detect as DL or similar
-        assert result.document_type is not None
+        # Should detect as DL or similar ID document
+        assert result.document_type is not None, "Document type should be detected"
+        assert "DRIVER" in result.document_type.upper() or "LICENSE" in result.document_type.upper() or "DL" in result.document_type.upper() or "ID" in result.document_type.upper(), \
+            f"Should detect as driver license, got: {result.document_type}"
 
     def test_process_with_layout(self, processor_with_layout, sample_ocr_result):
         """Should use layout detector when available."""
