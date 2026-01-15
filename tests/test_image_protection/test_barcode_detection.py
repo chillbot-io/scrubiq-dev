@@ -619,10 +619,12 @@ class TestDataHashing:
         result1 = detector.detect(image1)
         result2 = detector.detect(image2)
 
-        if result1.detections and result2.detections:
-            hash1 = result1.detections[0].data_hash
-            hash2 = result2.detections[0].data_hash
-            assert hash1 != hash2, "Different data should have different hashes"
+        assert result1.detections, "QR code should be detected in qr_url.png"
+        assert result2.detections, "QR code should be detected in qr_patient_data.png"
+
+        hash1 = result1.detections[0].data_hash
+        hash2 = result2.detections[0].data_hash
+        assert hash1 != hash2, "Different data should have different hashes"
 
 
 # =============================================================================
