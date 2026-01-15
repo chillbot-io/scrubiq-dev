@@ -414,6 +414,10 @@ class TestConversationMixin:
             def _require_unlock(self):
                 pass
 
+            def _clear_redaction_cache(self):
+                """Mock cache clearing (required by ConversationMixin)."""
+                pass
+
         return TestClass()
 
     def test_create_conversation(self, conv_mixin):
