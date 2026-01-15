@@ -12,6 +12,7 @@ from fastapi.responses import PlainTextResponse
 
 from ...core import ChiefResident
 from ..dependencies import get_chief_resident, require_unlocked
+from ..limiter import limiter, SLOWAPI_AVAILABLE
 from .schemas import GreetingResponse
 
 logger = logging.getLogger(__name__)
@@ -24,9 +25,17 @@ _IS_PRODUCTION = os.environ.get("PROD", "").lower() in ("1", "true", "yes")
 _greeting_cache: dict = {"date": None, "greeting": None}
 
 
+# Conditional exempt decorator for health endpoints
+_exempt = limiter.exempt if SLOWAPI_AVAILABLE and limiter else lambda f: f
+
+
 @router.get("/health")
+@_exempt
 def health():
-    """Basic health check endpoint for load balancers."""
+    """Basic health check endpoint for load balancers.
+
+    Exempt from rate limiting to allow monitoring/load balancer health checks.
+    """
     # In production, don't expose version to reduce attack surface
     if _IS_PRODUCTION:
         return {"status": "ok"}

@@ -772,20 +772,41 @@ class TestErrorHandling:
 # =============================================================================
 
 class TestRateLimiting:
-    """Test rate limiting."""
-    
-    def test_health_not_rate_limited(self, client):
-        """Health endpoint should allow many requests (monitoring)."""
-        for i in range(50):
+    """Test rate limiting - HARDCORE: actually verify behavior, not just assume."""
+
+    def test_health_exempt_from_rate_limiting(self, client):
+        """Health endpoint MUST be exempt from rate limiting for monitoring.
+
+        HARDCORE: We make MORE than the default limit (100/min) to prove
+        health is actually exempt, not just under the limit.
+        """
+        # Default rate limit is 100/minute - we exceed that to prove exemption
+        num_requests = 120
+        for i in range(num_requests):
             response = client.get("/health")
             assert response.status_code == 200, (
-                f"Health endpoint failed after {i} requests: {response.status_code}"
+                f"Health endpoint blocked after {i} requests with status {response.status_code}. "
+                f"Health MUST be exempt from rate limiting for load balancer checks."
             )
-    
-    def test_rate_limit_headers_present(self, client):
-        """Rate limit headers should be present when rate limiting is enabled."""
-        response = client.get("/health")
 
+        # Also verify NO rate limit headers on health (proves exemption)
+        response = client.get("/health")
+        rate_headers = ["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"]
+        headers_present = [h for h in rate_headers if h in response.headers]
+        assert not headers_present, (
+            f"Health endpoint should NOT have rate limit headers (it's exempt). "
+            f"Found: {headers_present}"
+        )
+
+    def test_rate_limit_headers_present_on_rate_limited_endpoints(self, client):
+        """Rate limit headers MUST be present on rate-limited endpoints.
+
+        HARDCORE: Test a non-exempt endpoint to verify rate limiting is active.
+        """
+        # Use /api/status which is NOT exempt from rate limiting
+        response = client.get("/api/status")
+
+        # Status returns 200 regardless of lock state
         assert response.status_code == 200
 
         # Check if rate limiting is active (headers present)
@@ -799,11 +820,14 @@ class TestRateLimiting:
 
         # HARDCORE: Rate limiting MUST be enabled. All headers MUST be present.
         assert headers_present, (
-            f"Rate limiting not enabled - no rate limit headers found. "
+            f"Rate limiting not enabled - no rate limit headers found on /api/status. "
             f"Expected headers: {rate_headers}"
         )
         missing = [h for h in rate_headers if h not in response.headers]
-        assert not missing, f"Partial rate limit headers. Present: {headers_present}, Missing: {missing}"
+        assert not missing, (
+            f"Partial rate limit headers on /api/status. "
+            f"Present: {headers_present}, Missing: {missing}"
+        )
 
 
 # =============================================================================

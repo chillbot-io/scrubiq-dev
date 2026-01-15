@@ -146,24 +146,9 @@ IS_PRODUCTION = os.environ.get("PROD", "").lower() in ("1", "true", "yes")
 
 
 # RATE LIMITING
-
-_limiter = None
-_SLOWAPI_AVAILABLE = False
-
-try:
-    from slowapi import Limiter, _rate_limit_exceeded_handler
-    from slowapi.util import get_remote_address
-    from slowapi.errors import RateLimitExceeded
-    from slowapi.middleware import SlowAPIMiddleware
-
-    _limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"], headers_enabled=True)
-    _SLOWAPI_AVAILABLE = True
-    logger.info("Rate limiting enabled via slowapi")
-except ImportError:
-    logger.warning(
-        "slowapi not installed - rate limiting disabled. "
-        "Install with: pip install slowapi"
-    )
+from .limiter import limiter as _limiter, SLOWAPI_AVAILABLE as _SLOWAPI_AVAILABLE
+if _SLOWAPI_AVAILABLE:
+    from .limiter import RateLimitExceeded, SlowAPIMiddleware, _rate_limit_exceeded_handler
 
 
 # SECURITY MIDDLEWARE
