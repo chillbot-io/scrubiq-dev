@@ -398,6 +398,7 @@ class TestConversationMixin:
     @pytest.fixture
     def conv_mixin(self):
         """Create a class with ConversationMixin for testing."""
+        import threading
         from chief_resident.mixins.conversation import ConversationMixin
 
         class TestClass(ConversationMixin):
@@ -408,6 +409,7 @@ class TestConversationMixin:
                 self._current_conversation_id = None
                 self._store = None
                 self._entity_graph = None
+                self._conversation_lock = threading.Lock()
 
             def _require_unlock(self):
                 pass
