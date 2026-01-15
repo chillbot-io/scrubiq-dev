@@ -154,8 +154,9 @@ class TestTrimTrailingPunctuation:
     def test_phone_punctuation_trimmed(self):
         """Phone numbers should have trailing punctuation trimmed."""
         text = "Call 555-123-4567."
+        # Span from 5-18 = 13 chars including the period
         spans = [
-            make_span(5, 17, "555-123-4567.", "PHONE"),
+            make_span(5, 18, "555-123-4567.", "PHONE"),
         ]
 
         result = trim_trailing_punctuation(spans, text)
@@ -411,20 +412,23 @@ class TestMergeAdjacentAddresses:
     """Tests for merge_adjacent_addresses()."""
 
     def test_adjacent_address_parts_merged(self):
-        """Adjacent address components should be merged."""
-        text = "123 Main St, Springfield, IL 62701"
+        """Adjacent ADDRESS spans should be merged."""
+        # Note: merge_adjacent_addresses only merges spans with entity_type="ADDRESS"
+        # STREET, CITY, STATE, ZIP are passed through unchanged
+        text = "123 Main St, Springfield"
         spans = [
-            make_span(0, 11, "123 Main St", "STREET"),
-            make_span(13, 24, "Springfield", "CITY"),
-            make_span(26, 28, "IL", "STATE"),
-            make_span(29, 34, "62701", "ZIP"),
+            make_span(0, 11, "123 Main St", "ADDRESS"),
+            make_span(13, 24, "Springfield", "ADDRESS"),
         ]
 
         result = merge_adjacent_addresses(spans, text)
 
-        # Should merge into single ADDRESS span
+        # Should merge adjacent ADDRESS spans into one
         address_spans = [s for s in result if s.entity_type == "ADDRESS"]
-        assert len(address_spans) >= 1
+        assert len(address_spans) == 1
+        # Merged span should cover both
+        assert address_spans[0].start == 0
+        assert address_spans[0].end == 24
 
     def test_non_adjacent_not_merged(self):
         """Non-adjacent address parts should not be merged."""
@@ -465,18 +469,20 @@ class TestTrimNameAtNonNameWords:
     """Tests for trim_name_at_non_name_words()."""
 
     def test_name_trimmed_at_non_name_word(self):
-        """Names containing non-name words should be trimmed."""
-        text = "John Smith was seen today"
+        """Names ending with non-name words should be trimmed from the end."""
+        # The function trims from the END, so only trailing non-name words are removed
+        # "was" is in NON_NAME_WORDS, so "John Smith was" should become "John Smith"
+        text = "John Smith was"
         spans = [
-            make_span(0, 25, "John Smith was seen today", "NAME"),
+            make_span(0, 14, "John Smith was", "NAME"),
         ]
 
         result = trim_name_at_non_name_words(spans, text)
 
-        assert len(result) >= 1
-        # "was" is a non-name word, should trim there
-        if len(result) == 1:
-            assert "was" not in result[0].text or result[0].end <= 10
+        assert len(result) == 1
+        # "was" should be trimmed from the end
+        assert result[0].text == "John Smith"
+        assert result[0].end == 10
 
 
 # =============================================================================
@@ -489,28 +495,28 @@ class TestSnapToWordBoundaries:
     def test_span_snapped_to_word_start(self):
         """Spans starting mid-word should snap to word start."""
         text = "Hello John Smith today"
-        # Span starts at 'o' in John
+        # Span starts at 'o' in John (index 7), "ohn Smith" is 9 chars (7-16)
         spans = [
-            make_span(7, 17, "ohn Smith", "NAME"),
+            make_span(7, 16, "ohn Smith", "NAME"),
         ]
 
         result = snap_to_word_boundaries(spans, text)
 
-        # Should snap to start of "John"
+        # Should snap to start of "John" (index 6)
         if len(result) == 1:
             assert result[0].start <= 6
 
     def test_span_snapped_to_word_end(self):
         """Spans ending mid-word should snap to word end."""
         text = "Hello John Smith today"
-        # Span ends before 'h' in Smith
+        # Span ends before 'h' in Smith. "John Smit" is 9 chars (6-15)
         spans = [
-            make_span(6, 14, "John Smit", "NAME"),
+            make_span(6, 15, "John Smit", "NAME"),
         ]
 
         result = snap_to_word_boundaries(spans, text)
 
-        # Should snap to end of "Smith"
+        # Should snap to end of "Smith" (index 16)
         if len(result) == 1:
             assert result[0].end >= 16
 
