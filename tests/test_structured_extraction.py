@@ -633,21 +633,23 @@ class TestEdgeCases:
         """Unicode characters in values."""
         text = "Patient Name: José García-López\nDOB: 1980-01-15"
         result = extract_structured_phi(text)
-        assert isinstance(result.spans, list)
+        # Should extract both name and DOB despite Unicode
+        assert len(result.spans) >= 1, f"Should extract PHI with Unicode chars, got: {result.spans}"
 
     def test_very_long_values(self):
         """Very long field values."""
         long_name = "A" * 100
         text = f"Patient Name: {long_name}\nDOB: 1980-01-15"
         result = extract_structured_phi(text)
-        # Should handle gracefully
-        assert isinstance(result.spans, list)
+        # Should handle long values and still extract DOB
+        assert len(result.spans) >= 1, f"Should extract PHI despite long values, got: {result.spans}"
 
     def test_special_characters_in_labels(self):
         """Special characters in label names."""
         text = "Patient's Name: John Smith\nD.O.B.: 1980-01-15"
         result = extract_structured_phi(text)
-        assert isinstance(result.spans, list)
+        # Should extract despite special chars in labels
+        assert len(result.spans) >= 1, f"Should extract PHI with special chars in labels, got: {result.spans}"
 
     def test_multiple_colons(self):
         """Multiple colons in line."""

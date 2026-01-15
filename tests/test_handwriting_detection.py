@@ -487,7 +487,8 @@ class TestDetectionWithMockedModel:
 
         detections = detector_with_mock_session.detect(image)
 
-        assert isinstance(detections, list)
+        # Mock returns one detection - verify it's processed
+        assert len(detections) >= 1, "Mocked detector should return detection"
 
     def test_detect_grayscale_image(self, detector_with_mock_session):
         """Detect on grayscale image (auto-converted to RGB)."""
@@ -495,7 +496,8 @@ class TestDetectionWithMockedModel:
 
         detections = detector_with_mock_session.detect(image)
 
-        assert isinstance(detections, list)
+        # Mock returns one detection - verify grayscale conversion works
+        assert len(detections) >= 1, "Grayscale should be auto-converted and processed"
 
     def test_detect_rgba_image(self, detector_with_mock_session):
         """Detect on RGBA image (alpha channel dropped)."""
@@ -503,7 +505,8 @@ class TestDetectionWithMockedModel:
 
         detections = detector_with_mock_session.detect(image)
 
-        assert isinstance(detections, list)
+        # Mock returns one detection - verify RGBA alpha drop works
+        assert len(detections) >= 1, "RGBA alpha channel should be dropped and processed"
 
 
 # =============================================================================
