@@ -205,6 +205,12 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._geo_signals_cache = None
         self._geo_signals_loaded = False
 
+        # Redaction result cache (per-conversation scope)
+        # Key: SHA256 hash of input text, Value: RedactionResult
+        # Cleared on conversation change for PHI isolation
+        self._redaction_cache: Dict[str, "RedactionResult"] = {}
+        self._redaction_cache_lock = threading.Lock()
+
         if pin:
             self.unlock(pin)
 
@@ -445,14 +451,18 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             if self._keys:
                 self._keys.lock()
             self._unlocked = False
-            
+
             # Clear entity graph
             self._entity_graph = None
-            
+
             # Clear memory system
             self._memory = None
             self._memory_extractor = None
-            
+
+            # SECURITY: Clear redaction cache (PHI isolation)
+            with self._redaction_cache_lock:
+                self._redaction_cache.clear()
+
             if self._audit:
                 self._audit.log(AuditEventType.SESSION_LOCK, {"session_id": self._session_id})
 
@@ -548,6 +558,12 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         except Exception as e:
             logger.warning(f"FileProcessor init failed: {e}")
             self._file_processor = None
+
+    # --- CACHE MANAGEMENT ---
+    def _clear_redaction_cache(self):
+        """Clear redaction cache (called on conversation change for PHI isolation)."""
+        with self._redaction_cache_lock:
+            self._redaction_cache.clear()
 
     # --- GEO SIGNALS ---
     def _get_geo_signals(self):
@@ -647,17 +663,25 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         if self._current_conversation_id is None or self._store is None:
             # create_conversation handles its own locking internally
             self.create_conversation("New conversation")
-        
+
         # Ensure entity graph exists
         self._ensure_entity_graph()
-        
+
+        # Check redaction cache (per-conversation scope)
+        # Uses SHA256 hash of text as key for PHI security (no raw text stored)
+        cache_key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        with self._redaction_cache_lock:
+            if cache_key in self._redaction_cache:
+                logger.debug(f"Redaction cache hit for {cache_key[:16]}...")
+                return self._redaction_cache[cache_key]
+
         start = time.time()
-        
+
         self._wait_for_models()
         if self._detectors is None:
             raise RuntimeError("Detectors not initialized")
 
-        input_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+        input_hash = cache_key[:32]  # Reuse for audit (first 32 chars)
         normalized = normalize_text(text)
         raw_spans = self._detectors.detect(normalized)
         merged = merge_spans(raw_spans, self.config.min_confidence, text=normalized)
@@ -706,7 +730,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._audit.log_redaction(text, redacted, tokens)
         self._db.conn.commit()
 
-        return RedactionResult(
+        result = RedactionResult(
             redacted=redacted,
             spans=merged,
             tokens_created=tokens,
@@ -719,6 +743,12 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             input_hash=input_hash,
             normalized_input=normalized,
         )
+
+        # Store in cache for future lookups
+        with self._redaction_cache_lock:
+            self._redaction_cache[cache_key] = result
+
+        return result
 
     def detect_for_visual_redaction(self, text: str) -> List[Span]:
         """Detect PHI for visual redaction (image black boxes)."""
@@ -779,13 +809,17 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._gateway.close()
         if self._db:
             self._db.close()
-        
+
         # Clear entity graph
         self._entity_graph = None
-        
+
         # Clear memory system
         self._memory = None
         self._memory_extractor = None
+
+        # SECURITY: Clear redaction cache (PHI isolation)
+        with self._redaction_cache_lock:
+            self._redaction_cache.clear()
 
     def __enter__(self):
         return self

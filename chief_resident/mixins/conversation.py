@@ -31,6 +31,9 @@ class ConversationMixin:
 
         self._require_unlock()
 
+        # SECURITY: Clear redaction cache when changing conversations (PHI isolation)
+        self._clear_redaction_cache()
+
         # SECURITY: Use lock to prevent race conditions on state initialization
         with self._conversation_lock:
             conv = self._conversations.create(title=title)
@@ -76,11 +79,13 @@ class ConversationMixin:
             self._db.execute("DELETE FROM tokens WHERE session_id = ?", (conv_id,))
             self._db.conn.commit()
 
-            # Clear entity graph if deleting current conversation
+            # Clear entity graph and cache if deleting current conversation
             if self._current_conversation_id == conv_id:
                 self._entity_graph = None
                 self._store = None
                 self._current_conversation_id = None
+                # SECURITY: Clear redaction cache (PHI isolation)
+                self._clear_redaction_cache()
 
             # Delete the conversation (messages deleted via CASCADE)
             return self._conversations.delete(conv_id)
@@ -95,6 +100,9 @@ class ConversationMixin:
         conv = self._conversations.get(conv_id, include_messages=False)
         if not conv:
             return False
+
+        # SECURITY: Clear redaction cache when changing conversations (PHI isolation)
+        self._clear_redaction_cache()
 
         # SECURITY: Use lock to prevent race conditions on state changes
         with self._conversation_lock:
