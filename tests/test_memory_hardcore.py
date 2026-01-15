@@ -449,18 +449,14 @@ class TestFTSSearchHardcore:
                 f"Search returned wrong conversation: {r.conversation_id} != {conv1}"
     
     def test_search_empty_query_returns_empty_or_errors(self, store, db):
-        """Empty search query should return empty list or raise, not crash with unhandled error."""
+        """Empty search query should return empty list or raise ValueError."""
         try:
             result = store.search_messages("")
-            # If no exception, should return empty list or None
-            assert result == [] or result is None or len(result) == 0, \
-                f"Empty query returned unexpected results: {result}"
-        except ValueError as e:
-            # Explicit rejection of empty query is acceptable
+            # HARDCORE: If no exception, must return empty list (not None)
+            assert result == [], f"Empty query should return [], got: {result}"
+        except ValueError:
+            # HARDCORE: Explicit rejection of empty query is the expected behavior
             pass
-        except Exception as e:
-            # Other exceptions should have meaningful messages
-            assert str(e), f"Empty query raised exception with no message: {type(e)}"
     
     def test_search_special_chars_dont_cause_fts_syntax_error(self, store, db):
         """

@@ -306,9 +306,7 @@ class TestEdgeCases:
         assert infer_gender("O'Brien") is None  # Irish name, not in lists
 
     def test_hyphenated_name(self):
-        """Hyphenated names may not be recognized if not in list."""
-        # Hyphenated name is treated as single token
-        # "mary-jane" is not in the female names list
+        """Hyphenated names should be recognized by first component."""
+        # HARDCORE: "Mary" is a common female name, hyphenation should not break detection
         result = infer_gender("Mary-Jane")
-        # May be None or may match if implementation splits on hyphen
-        assert result is None or result == "F"
+        assert result == "F", f"Hyphenated name 'Mary-Jane' should be detected as female (Mary is common). Got: {result}"

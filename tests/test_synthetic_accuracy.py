@@ -1,13 +1,17 @@
 """
 Test pipeline accuracy against synthetic PHI/PII samples.
 
+HARDCORE TESTING PHILOSOPHY:
+- No pytest.skip(). No soft assertions. No wiggle room.
+- EVERY test either passes or exposes a real bug.
+- If fixtures are missing, the test FAILS (not skips).
+
 Run:
     pytest tests/test_synthetic_accuracy.py -v
     pytest tests/test_synthetic_accuracy.py -v -k "recall"
     pytest tests/test_synthetic_accuracy.py -v --tb=short
 
-NOTE: Tests will be skipped if the synthetic fixtures file doesn't exist.
-      Generate fixtures with: python scripts/generate_synthetic_phi.py -n 100
+Generate fixtures with: python scripts/generate_synthetic_phi.py -n 100
 """
 
 import json
@@ -18,26 +22,27 @@ from pathlib import Path
 FIXTURES_PATH = Path(__file__).parent / "fixtures" / "synthetic_phi.json"
 REPORTS_PATH = Path(__file__).parent / "reports"
 
-# Check if fixtures exist at import time
-_FIXTURES_AVAILABLE = FIXTURES_PATH.exists()
-
-# Skip entire module at collection time if fixtures don't exist
-if not _FIXTURES_AVAILABLE:
-    pytest.skip(
-        f"Synthetic fixtures not found at {FIXTURES_PATH}. "
-        f"Generate with: python scripts/generate_synthetic_phi.py -n 100",
-        allow_module_level=True
+# HARDCORE: Fixtures MUST exist. Fail at import time if not.
+if not FIXTURES_PATH.exists():
+    raise FileNotFoundError(
+        f"HARDCORE FAILURE: Synthetic fixtures not found at {FIXTURES_PATH}. "
+        f"Generate with: python scripts/generate_synthetic_phi.py -n 100"
     )
 
 
 @pytest.fixture(scope="module")
 def samples():
-    """Load synthetic test samples."""
+    """Load synthetic test samples.
+
+    HARDCORE: Fixtures file MUST contain data. Empty file = test FAILS.
+    """
     with open(FIXTURES_PATH) as f:
         data = json.load(f)
 
-    if not data:
-        pytest.skip("Fixtures file is empty")
+    assert data, (
+        f"HARDCORE FAILURE: Fixtures file is empty at {FIXTURES_PATH}. "
+        f"Regenerate with: python scripts/generate_synthetic_phi.py -n 100"
+    )
 
     print(f"\nLoaded {len(data)} samples from {FIXTURES_PATH}")
     return data

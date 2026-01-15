@@ -439,11 +439,13 @@ class TestEdgeCases:
         assert len(result.spans) == 0
 
     def test_single_word(self, pipeline_runner):
-        """Single word input should be handled."""
+        """Single common name should be detected even without context."""
         result = pipeline_runner.process("John")
 
-        # May or may not detect as name (context-dependent)
+        # HARDCORE: Common first name "John" MUST be detected as NAME
         assert result.redacted is not None
+        name_spans = [s for s in result.spans if 'NAME' in s.entity_type]
+        assert len(name_spans) >= 1, f"Common name 'John' not detected. Got spans: {result.spans}"
 
     def test_all_caps_input(self, pipeline_runner):
         """ALL CAPS input should still detect PHI."""

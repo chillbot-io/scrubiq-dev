@@ -354,10 +354,12 @@ class TestEdgeCases:
         assert len(email_spans) >= 1
 
     def test_unicode_input(self, detector):
-        """Unicode input should be handled."""
+        """Unicode input should detect email."""
         text = "Paciente: José García\nCorreo: jose@ejemplo.com"
         spans = detector.detect(text)
-        assert isinstance(spans, list)
+        # HARDCORE: Email in unicode text MUST be detected
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1, f"Email in unicode text not detected. Got spans: {spans}"
 
     def test_special_characters(self, detector):
         """Special characters should be handled."""
@@ -569,11 +571,12 @@ class TestDatePatterns:
         assert len(date_spans) == 0
 
     def test_european_date_format(self, detector):
-        """European date format (dots) should be handled."""
+        """European date format (dots) should be detected with DOB label."""
         text = "DOB: 15.03.1985"
         spans = detector.detect(text)
-        # May or may not be detected depending on patterns
-        assert isinstance(spans, list)
+        # HARDCORE: European date with DOB label MUST be detected
+        date_spans = [s for s in spans if 'DATE' in s.entity_type]
+        assert len(date_spans) >= 1, f"European date format with DOB label not detected. Got spans: {spans}"
 
 
 # =============================================================================
@@ -612,11 +615,12 @@ class TestEmailPatterns:
         assert len(email_spans) >= 1
 
     def test_numeric_domain(self, detector):
-        """Numeric domain should be handled."""
+        """Numeric domain email should be detected."""
         text = "Email: user@123.com"
         spans = detector.detect(text)
-        # May or may not be detected depending on pattern strictness
-        assert isinstance(spans, list)
+        # HARDCORE: Valid email format with Email label MUST be detected
+        email_spans = [s for s in spans if s.entity_type == 'EMAIL']
+        assert len(email_spans) >= 1, f"Email with numeric domain not detected. Got spans: {spans}"
 
 
 # =============================================================================
@@ -641,11 +645,12 @@ class TestPhonePatterns:
         assert len(phone_spans) >= 1
 
     def test_no_separator(self, detector):
-        """No separator format may or may not be detected."""
+        """Phone number without separators should be detected with label."""
         text = "Phone: 5551234567"
         spans = detector.detect(text)
-        # 10 digit sequence - may need context to detect
-        assert isinstance(spans, list)
+        # HARDCORE: 10-digit sequence with Phone label MUST be detected
+        phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
+        assert len(phone_spans) >= 1, f"Phone without separators not detected despite label. Got spans: {spans}"
 
     def test_with_extension(self, detector):
         """Extension should be handled."""
@@ -655,11 +660,12 @@ class TestPhonePatterns:
         assert len(phone_spans) >= 1
 
     def test_international_format(self, detector):
-        """International format may be detected."""
+        """International phone format should be detected."""
         text = "Phone: +1 555-123-4567"
         spans = detector.detect(text)
-        # Should handle international prefix
-        assert isinstance(spans, list)
+        # HARDCORE: International phone format with label MUST be detected
+        phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
+        assert len(phone_spans) >= 1, f"International phone format not detected. Got spans: {spans}"
 
 
 # =============================================================================
@@ -673,8 +679,9 @@ class TestVINPatterns:
         """VIN in vehicle context should be detected."""
         text = "Vehicle VIN: 1HGCM82633A004352"
         spans = detector.detect(text)
-        # VIN may be detected by pattern
-        assert isinstance(spans, list)
+        # HARDCORE: Valid VIN with explicit VIN label MUST be detected
+        vin_spans = [s for s in spans if s.entity_type == 'VIN']
+        assert len(vin_spans) >= 1, f"VIN with explicit label not detected. Got spans: {spans}"
 
     def test_lowercase_vin(self):
         """VIN validation should be case-insensitive."""
@@ -736,12 +743,12 @@ class TestMRNPatterns:
         assert len(mrn_spans) >= 1
 
     def test_mrn_with_letters(self, detector):
-        """MRN with letters should be detected."""
+        """MRN with letters should be detected when labeled."""
         text = "MRN: ABC123456"
         spans = detector.detect(text)
+        # HARDCORE: MRN with explicit label MUST be detected
         mrn_spans = [s for s in spans if s.entity_type == 'MRN']
-        # May or may not match depending on pattern
-        assert isinstance(spans, list)
+        assert len(mrn_spans) >= 1, f"MRN with letters not detected despite explicit label. Got spans: {spans}"
 
     def test_medical_record_label(self, detector):
         """Medical Record Number label should trigger detection."""
@@ -839,19 +846,20 @@ class TestAddressPatterns:
     """Tests for address detection."""
 
     def test_street_address(self, detector):
-        """Street address should be detected."""
+        """Street address should be detected with label."""
         text = "Address: 123 Main Street"
         spans = detector.detect(text)
+        # HARDCORE: Street address with explicit Address label MUST be detected
         addr_spans = [s for s in spans if 'ADDRESS' in s.entity_type]
-        # May be detected depending on pattern
-        assert isinstance(spans, list)
+        assert len(addr_spans) >= 1, f"Street address not detected despite explicit label. Got spans: {spans}"
 
     def test_po_box(self, detector):
-        """PO Box should be handled."""
+        """PO Box should be detected as address."""
         text = "Mail to: P.O. Box 12345"
         spans = detector.detect(text)
-        # May or may not be detected as address
-        assert isinstance(spans, list)
+        # HARDCORE: PO Box is a valid address format and MUST be detected
+        addr_spans = [s for s in spans if 'ADDRESS' in s.entity_type]
+        assert len(addr_spans) >= 1, f"PO Box not detected as address. Got spans: {spans}"
 
 
 # =============================================================================
