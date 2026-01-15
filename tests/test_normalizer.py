@@ -357,10 +357,11 @@ class TestEdgeCases:
         assert result == ""
 
     def test_mixed_scripts_normalized(self):
-        """Mixed Latin/Cyrillic text normalized."""
-        text = "Hеllo"  # е is Cyrillic
+        """Mixed Latin/Cyrillic text normalized to ASCII."""
+        text = "Hеllo"  # е is Cyrillic U+0435
         result = normalize_text(text)
-        assert "Hello" in result or "Hеllo" in result  # May or may not be in mapping
+        # HARDCORE: Cyrillic confusables MUST be normalized to ASCII
+        assert result == "Hello", f"Cyrillic е not normalized: {repr(result)}"
 
     def test_very_long_text_handled(self):
         """Very long text is handled without issues."""
