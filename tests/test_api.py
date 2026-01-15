@@ -511,10 +511,12 @@ class TestCoreEndpoints:
     def test_redact_returns_json(self, client):
         """Redact endpoint must return JSON."""
         response = client.post("/api/redact", json={"text": "test"})
-        
-        if response.status_code not in [401, 403]:
-            content_type = response.headers.get("content-type", "")
-            assert "application/json" in content_type
+
+        # Even error responses should be JSON
+        content_type = response.headers.get("content-type", "")
+        assert "application/json" in content_type, (
+            f"Expected JSON response, got {content_type} with status {response.status_code}"
+        )
     
     def test_restore_endpoint_exists(self, client):
         """Restore endpoint must exist and not crash."""
