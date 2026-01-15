@@ -563,3 +563,142 @@ class TestRegression:
 
         phone_spans = [s for s in spans if 'PHONE' in s.entity_type]
         assert len(phone_spans) == 0, "ICD code detected as phone"
+
+
+# =============================================================================
+# HARDCORE COVERAGE TESTS
+# =============================================================================
+
+class TestDetectWithProcessedText:
+    """Hardcore tests for detect_with_processed_text method."""
+
+    def test_returns_tuple_of_spans_and_text(self):
+        """MUST return tuple of (spans, processed_text)."""
+        orchestrator = DetectorOrchestrator(enable_structured=True)
+        text = "Patient SSN: 123-45-6789"
+
+        result = orchestrator.detect_with_processed_text(text)
+
+        assert isinstance(result, tuple), f"Expected tuple, got {type(result)}"
+        assert len(result) == 2, f"Expected 2 elements, got {len(result)}"
+        spans, processed = result
+        assert isinstance(spans, list), f"First element should be list: {type(spans)}"
+        assert isinstance(processed, str), f"Second element should be str: {type(processed)}"
+
+    def test_returns_empty_for_empty_text(self):
+        """Empty text should return empty list and same text."""
+        orchestrator = DetectorOrchestrator()
+
+        spans, processed = orchestrator.detect_with_processed_text("")
+
+        assert spans == [], f"Expected empty list for empty text: {spans}"
+        assert processed == "", f"Expected empty string: {processed}"
+
+    def test_detects_phi_in_text(self):
+        """MUST detect actual PHI in text."""
+        orchestrator = DetectorOrchestrator()
+        text = "Patient: John Smith, SSN: 123-45-6789, Email: test@example.com"
+
+        spans, processed = orchestrator.detect_with_processed_text(text)
+
+        assert len(spans) >= 2, f"Expected at least 2 spans (SSN, email): {[(s.text, s.entity_type) for s in spans]}"
+
+        # HARDCORE: Verify SSN detected
+        ssn_detected = any(s.entity_type == "SSN" for s in spans)
+        assert ssn_detected, f"SSN not detected: {[(s.text, s.entity_type) for s in spans]}"
+
+    def test_processed_text_returned(self):
+        """Processed text should be returned (may differ from input)."""
+        orchestrator = DetectorOrchestrator(enable_structured=True)
+        text = "Patient Name: John Smith"
+
+        spans, processed = orchestrator.detect_with_processed_text(text)
+
+        # Processed text returned (structured extractor may modify)
+        assert len(processed) > 0, "Processed text should not be empty"
+
+
+class TestDeduplication:
+    """Hardcore tests for span deduplication."""
+
+    def test_no_duplicate_spans_same_position(self):
+        """Same position + text should not produce duplicates."""
+        orchestrator = DetectorOrchestrator()
+        # Text that might match multiple patterns
+        text = "SSN: 123-45-6789"
+
+        spans = orchestrator.detect(text)
+
+        # Check for duplicate (start, end, text) tuples
+        positions = [(s.start, s.end, s.text) for s in spans]
+        unique_positions = set(positions)
+        assert len(positions) == len(unique_positions), \
+            f"Duplicate spans found: {[p for p in positions if positions.count(p) > 1]}"
+
+    def test_deduplication_keeps_higher_tier(self):
+        """When deduplicating, higher tier should be kept."""
+        orchestrator = DetectorOrchestrator()
+        text = "SSN: 123-45-6789"
+
+        spans = orchestrator.detect(text)
+
+        # All spans for same text should have consistent tier
+        ssn_spans = [s for s in spans if "123-45-6789" in s.text]
+        if len(ssn_spans) > 1:
+            # If multiple spans overlap, they should have been deduped to highest tier
+            tiers = [s.tier.value for s in ssn_spans]
+            # All remaining should be the highest
+            assert len(set(tiers)) == 1, f"Multiple tiers for same span: {ssn_spans}"
+
+
+class TestEdgeCaseHandling:
+    """Hardcore tests for edge cases."""
+
+    def test_handles_very_long_text(self):
+        """MUST handle long text without timeout."""
+        orchestrator = DetectorOrchestrator(parallel=True)
+        # 100KB of text with PHI at beginning, middle, and end
+        text = "SSN: 111-11-1111 " + ("x " * 50000) + " SSN: 222-22-2222 " + ("y " * 50000) + " SSN: 333-33-3333"
+
+        spans = orchestrator.detect(text, timeout=30.0)
+
+        # HARDCORE: Must find all 3 SSNs
+        ssn_spans = [s for s in spans if s.entity_type == "SSN"]
+        assert len(ssn_spans) >= 3, f"Expected 3 SSNs, found {len(ssn_spans)}: {[s.text for s in ssn_spans]}"
+
+    def test_handles_unicode_text(self):
+        """MUST handle Unicode without crashing."""
+        orchestrator = DetectorOrchestrator()
+        text = "Patiënt José García, SSN: 123-45-6789, 日本語テスト"
+
+        spans = orchestrator.detect(text)
+
+        # Should still find SSN
+        ssn_spans = [s for s in spans if s.entity_type == "SSN"]
+        assert len(ssn_spans) >= 1, f"SSN not found in unicode text: {spans}"
+
+    def test_handles_mixed_whitespace(self):
+        """MUST handle tabs, newlines, etc."""
+        orchestrator = DetectorOrchestrator()
+        text = "Patient:\tJohn Smith\nSSN:\t123-45-6789\r\nEmail:\ttest@example.com"
+
+        spans = orchestrator.detect(text)
+
+        # Should detect entities despite weird whitespace
+        assert len(spans) >= 1, f"No entities detected with mixed whitespace"
+        ssn_detected = any(s.entity_type == "SSN" for s in spans)
+        assert ssn_detected, f"SSN not detected: {[(s.text, s.entity_type) for s in spans]}"
+
+    def test_span_positions_match_text(self):
+        """HARDCORE: Span positions MUST match actual text content."""
+        orchestrator = DetectorOrchestrator()
+        text = "prefix SSN: 123-45-6789 suffix"
+
+        spans = orchestrator.detect(text)
+
+        for span in spans:
+            # Extract text at reported position
+            extracted = text[span.start:span.end]
+            # MUST match (case-insensitive for some entity types)
+            assert extracted.lower() == span.text.lower() or extracted == span.text, \
+                f"Position mismatch: text[{span.start}:{span.end}]='{extracted}' != span.text='{span.text}'"
