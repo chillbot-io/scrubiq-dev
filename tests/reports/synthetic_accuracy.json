@@ -1,9 +1,9 @@
 {
   "total_phi": 24287,
-  "detected": 20733,
-  "missed_count": 3554,
-  "recall": "0.8537",
-  "recall_pct": "85.37%",
+  "detected": 20715,
+  "missed_count": 3572,
+  "recall": "0.8529",
+  "recall_pct": "85.29%",
   "samples_tested": 2000,
   "missed": [
     {
@@ -370,6 +370,14 @@
       "sample_idx": 25,
       "type": "CREDIT_CARD",
       "text": "4532 **** **** 6789",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "contact us form submission"
+    },
+    {
+      "sample_idx": 25,
+      "type": "NAME",
+      "text": "Bill",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "contact us form submission"
@@ -1959,6 +1967,14 @@
       "document_type": "psychiatric evaluation"
     },
     {
+      "sample_idx": 127,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "difficulty": "easy",
+      "category": "PHI",
+      "document_type": "psychiatric evaluation"
+    },
+    {
       "sample_idx": 128,
       "type": "HEALTH_PLAN_ID",
       "text": "0056789230",
@@ -2888,6 +2904,14 @@
     },
     {
       "sample_idx": 187,
+      "type": "CLINICAL_RESULT",
+      "text": "POSITIVE",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "lab results with interpretation"
+    },
+    {
+      "sample_idx": 187,
       "type": "NAME",
       "text": "Sarah Williams",
       "difficulty": "hard",
@@ -3050,14 +3074,6 @@
       "sample_idx": 197,
       "type": "MRN",
       "text": "9988776655",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "social worker assessment"
-    },
-    {
-      "sample_idx": 197,
-      "type": "NAME",
-      "text": "Mary Smith",
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "social worker assessment"
@@ -3322,6 +3338,14 @@
       "sample_idx": 217,
       "type": "NAME",
       "text": "Jane Rodriguez",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "nursing assessment"
+    },
+    {
+      "sample_idx": 217,
+      "type": "NAME",
+      "text": "Bill",
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "nursing assessment"
@@ -3698,6 +3722,14 @@
       "sample_idx": 246,
       "type": "FACILITY",
       "text": "Eastside Pediatrics",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "pediatric well-child visit"
+    },
+    {
+      "sample_idx": 246,
+      "type": "NAME",
+      "text": "Maria Rodriguez",
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "pediatric well-child visit"
@@ -4120,6 +4152,14 @@
     },
     {
       "sample_idx": 284,
+      "type": "NAME",
+      "text": "Mary",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "financial advisor client notes"
+    },
+    {
+      "sample_idx": 284,
       "type": "CREDIT_CARD",
       "text": "3742 8901 2345 6104",
       "difficulty": "hard",
@@ -4274,14 +4314,6 @@
       "sample_idx": 299,
       "type": "MEDICATION",
       "text": "Lasix 40mg",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "pathology report"
-    },
-    {
-      "sample_idx": 299,
-      "type": "NAME",
-      "text": "Mary Smith",
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "pathology report"
@@ -4485,6 +4517,14 @@
       "difficulty": "broken",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
+    },
+    {
+      "sample_idx": 311,
+      "type": "NAME",
+      "text": "Jane Smith",
+      "difficulty": "easy",
+      "category": "PHI",
+      "document_type": "medical records request"
     },
     {
       "sample_idx": 311,
@@ -5194,6 +5234,14 @@
       "sample_idx": 360,
       "type": "FACILITY",
       "text": "Westview Medical Center",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "disability assessment form"
+    },
+    {
+      "sample_idx": 360,
+      "type": "NAME",
+      "text": "Mary Roberts",
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "disability assessment form"
@@ -5909,6 +5957,14 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "lab results with interpretation"
+    },
+    {
+      "sample_idx": 411,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "difficulty": "medium",
+      "category": "PHI",
+      "document_type": "social worker assessment"
     },
     {
       "sample_idx": 412,
@@ -9807,6 +9863,14 @@
       "document_type": "emergency room triage note"
     },
     {
+      "sample_idx": 678,
+      "type": "NAME",
+      "text": "Kim Miller",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "emergency room triage note"
+    },
+    {
       "sample_idx": 681,
       "type": "ADDRESS",
       "text": "123 Elm St, Springfield, IL 62704",
@@ -10858,6 +10922,14 @@
       "sample_idx": 757,
       "type": "AGE",
       "text": "61",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 757,
+      "type": "NAME",
+      "text": "Susan Miller",
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "consultation request"
@@ -13079,6 +13151,14 @@
       "document_type": "pay stub"
     },
     {
+      "sample_idx": 912,
+      "type": "NAME",
+      "text": "Lydia Morales",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "emergency room triage note"
+    },
+    {
       "sample_idx": 913,
       "type": "NAME",
       "text": "John Smith",
@@ -14111,6 +14191,14 @@
       "document_type": "lab results with interpretation"
     },
     {
+      "sample_idx": 981,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "difficulty": "easy",
+      "category": "PHI",
+      "document_type": "lab results with interpretation"
+    },
+    {
       "sample_idx": 984,
       "type": "FACILITY",
       "text": "Springfield Medical Center",
@@ -14301,6 +14389,14 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "psychiatric evaluation"
+    },
+    {
+      "sample_idx": 1003,
+      "type": "NAME",
+      "text": "Sarah Walker",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
     },
     {
       "sample_idx": 1004,
@@ -14973,6 +15069,14 @@
       "difficulty": "hard",
       "category": "PII",
       "document_type": "credit report dispute letter"
+    },
+    {
+      "sample_idx": 1050,
+      "type": "NAME",
+      "text": "Sarah Michelle Johnson",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "social worker assessment"
     },
     {
       "sample_idx": 1050,
@@ -16704,6 +16808,14 @@
     },
     {
       "sample_idx": 1162,
+      "type": "NAME",
+      "text": "Mary",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "support ticket"
+    },
+    {
+      "sample_idx": 1162,
       "type": "SSN",
       "text": "6789",
       "difficulty": "hard",
@@ -16949,6 +17061,14 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "credit report dispute letter"
+    },
+    {
+      "sample_idx": 1178,
+      "type": "NAME",
+      "text": "John Smith",
+      "difficulty": "medium",
+      "category": "PHI",
+      "document_type": "consultation request"
     },
     {
       "sample_idx": 1178,
@@ -18144,6 +18264,22 @@
     },
     {
       "sample_idx": 1266,
+      "type": "NAME",
+      "text": "Sarah",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 1266,
+      "type": "NAME",
+      "text": "Andersson",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 1266,
       "type": "HEALTH_PLAN_ID",
       "text": "Blue Cross Blue",
       "difficulty": "adversarial",
@@ -18440,14 +18576,6 @@
     },
     {
       "sample_idx": 1284,
-      "type": "FACILITY",
-      "text": "Mercy Clinic",
-      "difficulty": "hard",
-      "category": "PHI",
-      "document_type": "medical records request"
-    },
-    {
-      "sample_idx": 1284,
       "type": "MEDICATION",
       "text": "Meloxicam 15mg",
       "difficulty": "hard",
@@ -18482,14 +18610,6 @@
       "sample_idx": 1286,
       "type": "ZIP",
       "text": "62704",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "workers comp injury report"
-    },
-    {
-      "sample_idx": 1286,
-      "type": "HEALTH_PLAN_ID",
-      "text": "901234567890",
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "workers comp injury report"
@@ -20393,14 +20513,6 @@
     {
       "sample_idx": 1428,
       "type": "NAME",
-      "text": "Jane Doe",
-      "difficulty": "easy",
-      "category": "PHI",
-      "document_type": "hospice care plan"
-    },
-    {
-      "sample_idx": 1428,
-      "type": "NAME",
       "text": "Mary Smith",
       "difficulty": "easy",
       "category": "PHI",
@@ -20914,14 +21026,6 @@
       "sample_idx": 1458,
       "type": "NAME",
       "text": "John Smith",
-      "difficulty": "easy",
-      "category": "PHI",
-      "document_type": "appointment reminder (SMS style)"
-    },
-    {
-      "sample_idx": 1458,
-      "type": "NAME",
-      "text": "Mary Smith",
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "appointment reminder (SMS style)"
@@ -21925,6 +22029,14 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "pediatric well-child visit"
+    },
+    {
+      "sample_idx": 1529,
+      "type": "NAME",
+      "text": "Jane Smith",
+      "difficulty": "medium",
+      "category": "PHI",
+      "document_type": "progress note (SOAP format)"
     },
     {
       "sample_idx": 1530,
@@ -23112,6 +23224,14 @@
     },
     {
       "sample_idx": 1615,
+      "type": "NAME",
+      "text": "Mary Rodriguez",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "consultation request"
+    },
+    {
+      "sample_idx": 1615,
       "type": "FACILITY",
       "text": "Springfield Community Hospital",
       "difficulty": "hard",
@@ -23791,6 +23911,14 @@
       "document_type": "social worker assessment"
     },
     {
+      "sample_idx": 1668,
+      "type": "NAME",
+      "text": "Mary Smith",
+      "difficulty": "broken",
+      "category": "PHI",
+      "document_type": "social worker assessment"
+    },
+    {
       "sample_idx": 1669,
       "type": "CITY",
       "text": "Springfield",
@@ -23885,6 +24013,14 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "prior authorization request"
+    },
+    {
+      "sample_idx": 1677,
+      "type": "NAME",
+      "text": "Mary",
+      "difficulty": "hard",
+      "category": "PII",
+      "document_type": "support ticket"
     },
     {
       "sample_idx": 1677,
@@ -24978,6 +25114,14 @@
       "sample_idx": 1753,
       "type": "FACILITY",
       "text": "Coastal Family Medicine",
+      "difficulty": "adversarial",
+      "category": "PHI",
+      "document_type": "telehealth visit summary"
+    },
+    {
+      "sample_idx": 1753,
+      "type": "NAME",
+      "text": "Margaret Orlov",
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "telehealth visit summary"
@@ -27071,14 +27215,6 @@
       "document_type": "referral letter between physicians"
     },
     {
-      "sample_idx": 1915,
-      "type": "FACILITY",
-      "text": "ABC Medical Center",
-      "difficulty": "easy",
-      "category": "PHI",
-      "document_type": "referral letter between physicians"
-    },
-    {
       "sample_idx": 1916,
       "type": "NAME",
       "text": "Sarah Smith",
@@ -27765,6 +27901,14 @@
       "difficulty": "adversarial",
       "category": "PII",
       "document_type": "employee contact update form"
+    },
+    {
+      "sample_idx": 1957,
+      "type": "NAME",
+      "text": "Mary Rodriguez",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "prior authorization request"
     },
     {
       "sample_idx": 1958,
