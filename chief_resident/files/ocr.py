@@ -21,6 +21,8 @@ from intervaltree import IntervalTree
 
 from ..constants import MODEL_LOAD_TIMEOUT
 
+from intervaltree import IntervalTree
+
 if TYPE_CHECKING:
     from PIL import Image
 

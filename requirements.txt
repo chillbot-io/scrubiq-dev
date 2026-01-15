@@ -41,6 +41,8 @@ striprtf>=0.0.26                  # RTF processing
 Pillow>=10.0.0                    # Image processing
 python-magic>=0.4.27              # File type detection
 chardet>=5.0.0                    # Character encoding detection
+piexif
+xlwt
 
 # === OCR ===
 rapidocr-onnxruntime>=1.3.0       # Fast OCR engine

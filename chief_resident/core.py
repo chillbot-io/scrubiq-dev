@@ -41,7 +41,6 @@ logger = logging.getLogger(__name__)
 
 # Imports for core functionality
 from .crypto import KeyManager
-from .crypto.aes import CryptoError
 from .crypto.kdf import SCRYPT_N_MAX
 from .storage import (
     Database, TokenStore, AuditLog, ConversationStore, 
@@ -95,21 +94,18 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
     """
     
     # Class-level preloading state
-    _preload_lock = threading.Lock()  # Protects _preload_started flag
     _preload_started = False
     _preload_complete = threading.Event()
     _preloaded_detectors: Optional["DetectorOrchestrator"] = None
     _preloaded_ocr: Optional["OCREngine"] = None
     _preload_error: Optional[str] = None
-
+    
     @classmethod
     def preload_models_async(cls, config: Optional[Config] = None):
         """Start loading ML models in background during app startup."""
-        # Use lock to prevent race condition on _preload_started check
-        with cls._preload_lock:
-            if cls._preload_started:
-                return
-            cls._preload_started = True
+        if cls._preload_started:
+            return
+        cls._preload_started = True
         
         def _preload():
             try:
@@ -145,7 +141,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         return cls._preload_complete.is_set()
 
     @classmethod
-    def wait_for_preload(cls, timeout: float = PRELOAD_WAIT_TIMEOUT) -> bool:
+    def wait_for_preload(cls, timeout: float = 30.0) -> bool:
         """Wait for model preloading to complete."""
         return cls._preload_complete.wait(timeout=timeout)
 
@@ -205,44 +201,35 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._geo_signals_cache = None
         self._geo_signals_loaded = False
 
-        # Redaction result cache (per-conversation scope)
-        # Key: SHA256 hash of input text, Value: RedactionResult
-        # Cleared on conversation change for PHI isolation
-        self._redaction_cache: Dict[str, "RedactionResult"] = {}
-        self._redaction_cache_lock = threading.Lock()
-
         if pin:
             self.unlock(pin)
 
-    # --- PROPERTIES ---
+    # =========================================================================
+    # PROPERTIES
+    # =========================================================================
+    
     @property
     def session_id(self) -> str:
-        """Unique identifier for this session."""
         return self._session_id
 
     @property
     def is_unlocked(self) -> bool:
-        """True if vault is unlocked and keys are loaded."""
         return self._unlocked and self._keys is not None
 
     @property
     def privacy_mode(self) -> PrivacyMode:
-        """Current privacy mode (RESEARCH or SAFE_HARBOR)."""
         return self._privacy_mode
 
     @property
     def has_keys_stored(self) -> bool:
-        """True if encryption keys exist in database."""
         return self._db.has_keys()
 
     @property
     def has_gateway(self) -> bool:
-        """True if connected to a gateway server."""
         return self._gateway is not None
 
     @property
     def vault_needs_upgrade(self) -> bool:
-        """True if KDF parameters need upgrading."""
         if not self.has_keys_stored:
             return False
         stored_n = self._db.get_stored_scrypt_n()
@@ -252,24 +239,20 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
     @property
     def is_new_vault(self) -> bool:
-        """True if this is a fresh vault with no keys."""
         return not self.has_keys_stored
 
     @property
     def entity_graph(self) -> Optional[EntityGraph]:
-        """Entity graph for cross-reference resolution."""
+        """Get the current entity graph (for pronoun resolution, etc.)."""
         return self._entity_graph
 
     def get_timeout_remaining(self) -> Optional[int]:
-        """Seconds until session timeout, or None if no timeout."""
         return self._timeout.get_remaining_seconds()
 
     def is_models_ready(self) -> bool:
-        """True if ML models are loaded and ready."""
         return self._detectors is not None and not self._models_loading
 
     def is_models_loading(self) -> bool:
-        """True if models are currently loading."""
         return self._models_loading or self._llm_loading
 
     def _wait_for_models(self, timeout: float = None) -> bool:
@@ -324,7 +307,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         if not self.is_unlocked:
             raise RuntimeError("Session not unlocked - call unlock() first")
 
-    # --- AUTHENTICATION ---
+    # =========================================================================
+    # AUTHENTICATION
+    # =========================================================================
+
     def unlock(self, pin: str) -> bool:
         """Unlock session with PIN."""
         start_time = time.monotonic()
@@ -370,9 +356,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
                         scrypt_n=scrypt_n,
                     )
                     self._keys.load_dek(encrypted_dek)
-                except (ValueError, KeyError, TypeError, CryptoError) as e:
-                    # Key derivation or DEK decryption failed (wrong PIN or corrupted data)
-                    logger.debug(f"Key load failed: {type(e).__name__}")
+                except Exception:
                     self._pin_manager.record_failure()
                     _add_timing_jitter()
                     return False
@@ -418,13 +402,8 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
             self._models_loading = True
             self._llm_loading = True
-
-            # Clean up any completed threads from previous unlock cycles
-            if hasattr(self, '_background_threads'):
-                self._background_threads = [t for t in self._background_threads if t.is_alive()]
-            else:
-                self._background_threads = []
-
+            self._background_threads = []
+            
             for name, target in [
                 ("llm-loader", self._load_llm_background),
                 ("detector-loader", self._load_detectors_background),
@@ -438,9 +417,8 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             if _prev_conv_id is not None:
                 try:
                     self.set_current_conversation(_prev_conv_id)
-                except (KeyError, ValueError) as e:
-                    # Conversation may have been deleted - log and continue
-                    logger.debug(f"Could not restore conversation {_prev_conv_id}: {e}")
+                except Exception:
+                    pass  # Conversation may have been deleted
 
             _add_timing_jitter()
             return True
@@ -451,18 +429,14 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             if self._keys:
                 self._keys.lock()
             self._unlocked = False
-
+            
             # Clear entity graph
             self._entity_graph = None
-
+            
             # Clear memory system
             self._memory = None
             self._memory_extractor = None
-
-            # SECURITY: Clear redaction cache (PHI isolation)
-            with self._redaction_cache_lock:
-                self._redaction_cache.clear()
-
+            
             if self._audit:
                 self._audit.log(AuditEventType.SESSION_LOCK, {"session_id": self._session_id})
 
@@ -470,7 +444,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         """Set display mode for restored text."""
         self._privacy_mode = mode
 
-    # --- BACKGROUND LOADERS ---
+    # =========================================================================
+    # BACKGROUND LOADERS
+    # =========================================================================
+
     def _load_llm_background(self):
         try:
             if self._llm_client and self._llm_client.is_available():
@@ -559,18 +536,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             logger.warning(f"FileProcessor init failed: {e}")
             self._file_processor = None
 
-    # --- CACHE MANAGEMENT ---
-    def _clear_redaction_cache(self):
-        """Clear redaction cache (called on conversation change for PHI isolation)."""
-        with self._redaction_cache_lock:
-            self._redaction_cache.clear()
+    # =========================================================================
+    # ENTITY GRAPH MANAGEMENT
+    # =========================================================================
 
-    # --- GEO SIGNALS ---
-    def _get_geo_signals(self):
-        """Load geographic signals for facility redaction decisions."""
-        return load_geo_signals(self.config.dictionaries_dir)
-
-    # --- ENTITY GRAPH MANAGEMENT ---
     def _ensure_entity_graph(self):
         """Ensure entity graph is initialized for current conversation."""
         if self._entity_graph is None and self._store is not None:
@@ -647,7 +616,17 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             return None
         return self._entity_graph.to_dict()
 
-    # --- CORE PIPELINE: REDACT ---
+    # =========================================================================
+    # CORE PIPELINE: REDACT
+    # =========================================================================
+
+    def _get_geo_signals(self):
+        """Get cached geo signals (loaded once on first call)."""
+        if not self._geo_signals_loaded:
+            self._geo_signals_cache = load_geo_signals(self.config.dictionaries_dir)
+            self._geo_signals_loaded = True
+        return self._geo_signals_cache
+
     def redact(self, text: str) -> RedactionResult:
         """Detect and redact PHI/PII from text."""
         self._require_unlock()
@@ -661,27 +640,20 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             )
         
         if self._current_conversation_id is None or self._store is None:
-            # create_conversation handles its own locking internally
-            self.create_conversation("New conversation")
-
+            with self._conversation_lock:
+                if self._current_conversation_id is None or self._store is None:
+                    self.create_conversation("New conversation")
+        
         # Ensure entity graph exists
         self._ensure_entity_graph()
-
-        # Check redaction cache (per-conversation scope)
-        # Uses SHA256 hash of text as key for PHI security (no raw text stored)
-        cache_key = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        with self._redaction_cache_lock:
-            if cache_key in self._redaction_cache:
-                logger.debug(f"Redaction cache hit for {cache_key[:16]}...")
-                return self._redaction_cache[cache_key]
-
+        
         start = time.time()
-
+        
         self._wait_for_models()
         if self._detectors is None:
             raise RuntimeError("Detectors not initialized")
 
-        input_hash = cache_key[:32]  # Reuse for audit (first 32 chars)
+        input_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
         normalized = normalize_text(text)
         raw_spans = self._detectors.detect(normalized)
         merged = merge_spans(raw_spans, self.config.min_confidence, text=normalized)
@@ -713,14 +685,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
         merged = apply_allowlist(normalized, merged)
         merged = [s for s in merged if s.confidence > 0]
-
-        # If no PHI detected, preserve original text exactly (don't return normalized)
-        if not merged:
-            redacted = text
-        else:
-            redacted, merged = tokenize(normalized, merged, self._store)
-            # Register entities in graph for pronoun resolution
-            self._register_entities_in_graph(merged, normalized)
+        redacted, merged = tokenize(normalized, merged, self._store)
+        
+        # Register entities in graph for pronoun resolution
+        self._register_entities_in_graph(merged, normalized)
         
         tokens = self._store.list_tokens()
         review_items = self._review_queue.flag_spans(merged, normalized, tokens)
@@ -730,7 +698,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         self._audit.log_redaction(text, redacted, tokens)
         self._db.conn.commit()
 
-        result = RedactionResult(
+        return RedactionResult(
             redacted=redacted,
             spans=merged,
             tokens_created=tokens,
@@ -743,12 +711,6 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             input_hash=input_hash,
             normalized_input=normalized,
         )
-
-        # Store in cache for future lookups
-        with self._redaction_cache_lock:
-            self._redaction_cache[cache_key] = result
-
-        return result
 
     def detect_for_visual_redaction(self, text: str) -> List[Span]:
         """Detect PHI for visual redaction (image black boxes)."""
@@ -765,7 +727,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         merged = expand_repeated_values(normalized, merged, min_confidence=self.config.min_confidence)
         return [s for s in merged if s.confidence > 0]
 
-    # --- CORE PIPELINE: RESTORE ---
+    # =========================================================================
+    # CORE PIPELINE: RESTORE
+    # =========================================================================
+
     def restore(self, text: str, mode: Optional[PrivacyMode] = None) -> RestorationResult:
         """Restore tokens to original or Safe Harbor values."""
         self._require_unlock()
@@ -797,7 +762,10 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             tokens_found=found, tokens_unknown=unknown,
         )
 
-    # --- LIFECYCLE ---
+    # =========================================================================
+    # LIFECYCLE
+    # =========================================================================
+
     def close(self):
         """Clean shutdown with key destruction."""
         if self._file_processor:
@@ -809,17 +777,13 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._gateway.close()
         if self._db:
             self._db.close()
-
+        
         # Clear entity graph
         self._entity_graph = None
-
+        
         # Clear memory system
         self._memory = None
         self._memory_extractor = None
-
-        # SECURITY: Clear redaction cache (PHI isolation)
-        with self._redaction_cache_lock:
-            self._redaction_cache.clear()
 
     def __enter__(self):
         return self
