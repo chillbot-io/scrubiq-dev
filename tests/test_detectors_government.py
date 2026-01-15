@@ -458,10 +458,8 @@ class TestGSAContractNumbers:
         text = "Contract 47QTCA21D1234"
         spans = detector.detect(text)
         gsa_spans = [s for s in spans if s.entity_type == 'GSA_CONTRACT']
-        # MAS format detection - verify no errors and check result
-        assert isinstance(gsa_spans, list)
-        if len(gsa_spans) > 0:
-            assert '47' in gsa_spans[0].text
+        assert gsa_spans, f"GSA MAS contract not detected in: {text}"
+        assert '47' in gsa_spans[0].text
 
 
 # =============================================================================

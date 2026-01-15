@@ -275,9 +275,8 @@ class TestAnthropicClient:
 
         # Should have called API with system prompt
         call_args = mock_client.messages.create.call_args
-        if call_args:
-            # Verify system was passed
-            assert 'system' in call_args.kwargs
+        assert call_args is not None, "Expected messages.create to be called"
+        assert 'system' in call_args.kwargs
     
     def test_chat_connection_error_returns_error_response(self, anthropic_client):
         """Connection errors should return LLMResponse with success=False."""

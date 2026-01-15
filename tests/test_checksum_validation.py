@@ -83,36 +83,35 @@ class TestValidateSSN:
         assert confidence >= 0.95
 
     def test_invalid_area_000(self):
-        """Area 000 is invalid but still detected with lower confidence."""
+        """Area 000 is invalid - detect with lower confidence for review."""
         is_valid, confidence = validate_ssn("000-12-3456")
-        # Implementation-dependent: may detect with lower confidence
-        assert isinstance(is_valid, bool)
+        # Should still detect (looks like SSN, could be PHI) but lower confidence
+        assert is_valid is True
+        assert confidence < 0.90, f"Invalid area 000 should have lower confidence, got {confidence}"
 
     def test_invalid_area_666(self):
-        """Area 666 is invalid but still detected with lower confidence."""
+        """Area 666 is invalid - detect with lower confidence for review."""
         is_valid, confidence = validate_ssn("666-12-3456")
-        assert isinstance(is_valid, bool)
-        if is_valid:
-            assert confidence < 0.95
+        assert is_valid is True
+        assert confidence < 0.90, f"Invalid area 666 should have lower confidence, got {confidence}"
 
     def test_invalid_area_900_plus(self):
-        """Areas 900-999 are invalid but may be detected."""
+        """Areas 900-999 are invalid - detect with lower confidence."""
         is_valid, confidence = validate_ssn("900-12-3456")
-        assert isinstance(is_valid, bool)
-        if is_valid:
-            assert confidence < 0.95
+        assert is_valid is True
+        assert confidence < 0.90, f"Invalid area 900+ should have lower confidence, got {confidence}"
 
     def test_invalid_group_00(self):
-        """Group 00 is invalid."""
+        """Group 00 is invalid - detect with lower confidence."""
         is_valid, confidence = validate_ssn("123-00-4567")
-        if is_valid:
-            assert confidence < 0.90
+        assert is_valid is True
+        assert confidence < 0.90, f"Invalid group 00 should have lower confidence, got {confidence}"
 
     def test_invalid_serial_0000(self):
-        """Serial 0000 is invalid."""
+        """Serial 0000 is invalid - detect with lower confidence."""
         is_valid, confidence = validate_ssn("123-45-0000")
-        if is_valid:
-            assert confidence < 0.90
+        assert is_valid is True
+        assert confidence < 0.90, f"Invalid serial 0000 should have lower confidence, got {confidence}"
 
     def test_wrong_length(self):
         """Wrong length should not validate."""
@@ -384,21 +383,21 @@ class TestEdgeCases:
         assert validate_npi("")[0] is False
 
     def test_whitespace_handling(self):
-        """Whitespace should be handled."""
-        # Most validators should strip or handle whitespace
-        is_valid, _ = validate_ssn("  123-45-6789  ")
-        # May or may not validate depending on implementation
+        """Whitespace should be stripped before validation."""
+        # Valid SSN with leading/trailing whitespace should still validate
+        is_valid, confidence = validate_ssn("  078-05-1120  ")
+        assert is_valid is True, "Should strip whitespace and validate"
 
-    def test_special_characters(self):
-        """Special characters in input."""
+    def test_special_characters_rejected(self):
+        """Special characters should cause rejection (not valid SSN format)."""
         is_valid, _ = validate_ssn("123@45#6789")
-        # Should extract digits or fail gracefully
+        assert is_valid is False, "SSN with special characters should be rejected"
 
-    def test_unicode_digits(self):
-        """Unicode digit characters."""
-        # Fullwidth digits: ０１２３４５６７８９
+    def test_unicode_digits_rejected(self):
+        """Unicode/fullwidth digits should be rejected (security: no normalization)."""
+        # Fullwidth digits: １２３４５６７８９
         is_valid, _ = validate_ssn("１２３-４５-６７８９")
-        # Implementation-dependent handling
+        assert is_valid is False, "Unicode digits should be rejected to prevent evasion"
 
     def test_very_long_input(self):
         """Very long input strings."""

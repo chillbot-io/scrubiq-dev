@@ -509,16 +509,17 @@ Dr. James Wilson, MD"""
     def test_token_consistency_within_text(self, chief_resident):
         """Same PHI appearing multiple times should get same token."""
         from chief_resident.types import PrivacyMode
-        
+
         original = "John Smith called. Later, John Smith called again."
-        
+
         redacted = chief_resident.redact(original)
-        
+
         # Both occurrences should have same token
         tokens = re.findall(r'\[NAME_\d+\]', redacted.redacted)
-        if len(tokens) >= 2:
-            assert tokens[0] == tokens[1], \
-                f"Same name got different tokens: {tokens}"
+        assert len(tokens) >= 2, \
+            f"Both 'John Smith' occurrences should be detected. Got tokens: {tokens} in '{redacted.redacted}'"
+        assert tokens[0] == tokens[1], \
+            f"Same name got different tokens: {tokens}"
 
 
 # =============================================================================
@@ -545,9 +546,10 @@ class TestVaultBehavior:
     def test_unlock_with_correct_pin(self, locked_chief_resident):
         """Unlock should succeed with correct PIN."""
         result = locked_chief_resident.unlock(TEST_PIN)
-        
-        # Should be unlocked now (is_unlocked is a property, not method)
-        assert locked_chief_resident.is_unlocked or result
+
+        # Both conditions must be true
+        assert result is True, "unlock() should return True on success"
+        assert locked_chief_resident.is_unlocked, "Should be unlocked after successful unlock()"
     
     def test_unlock_with_wrong_pin_fails(self, locked_chief_resident):
         """Unlock should fail with wrong PIN.
@@ -763,13 +765,13 @@ class TestFalsePositiveResistance:
     """Test that non-PHI is not incorrectly flagged."""
     
     def test_product_codes_not_flagged(self, chief_resident):
-        """Product codes that look like SSN should not be flagged."""
+        """Product codes with SSN-like patterns should not be flagged due to context."""
         text = "Order product SKU-123-45-6789 from warehouse."
         result = chief_resident.redact(text)
-        
-        # This is tricky - may or may not be flagged depending on context
-        # At minimum, document the behavior
-        assert result.redacted is not None
+
+        # SKU prefix provides context - should not be flagged as SSN
+        assert "SKU-123-45-6789" in result.redacted, \
+            f"Product code incorrectly flagged as PHI. Got: {result.redacted}"
     
     def test_common_numbers_not_flagged(self, chief_resident):
         """Common number patterns should not be over-flagged."""

@@ -281,10 +281,8 @@ class TestNpiDetection:
 
         # Should detect the 10-digit number as NPI when in provider context
         npi_spans = [s for s in spans if s.entity_type == "NPI"]
-        # Either detected as NPI, or at minimum we got a valid response
-        assert len(spans) >= 0  # Response is valid
-        if npi_spans:
-            assert any("1234567890" in s.text for s in npi_spans)
+        assert npi_spans, f"Provider ID not detected as NPI in: {text}. Got: {[(s.entity_type, s.text) for s in spans]}"
+        assert any("1234567890" in s.text for s in npi_spans)
 
 
 # =============================================================================

@@ -443,7 +443,7 @@ class TestMergerCore:
         result = merger["merge_spans"](spans, min_confidence=0.5, text="John Smith was seen")
         
         assert len(result) == 1, f"Should merge to 1 span, got {len(result)}"
-        assert result[0].text == "John Smith" or len(result[0].text) >= 10
+        assert result[0].text == "John Smith", f"Expected merged text 'John Smith', got '{result[0].text}'"
     
     def test_higher_tier_wins(self, merger, span_factory):
         """Higher authority tier should win conflicts."""
@@ -1387,7 +1387,9 @@ def chief_resident():
         if cr.is_models_ready():
             break
         time.sleep(0.5)
-    
+
+    assert cr.is_models_ready(), "ML models not available within timeout"
+
     yield cr
     
     cr.lock()

@@ -370,14 +370,14 @@ class TestChunkingWithOverlap:
 
         chunks = mock_detector._chunk_text(text)
 
-        if len(chunks) > 1:
-            # Check that chunks overlap
-            first_end = chunks[0][0] + len(chunks[0][1])
-            second_start = chunks[1][0]
+        # 2500 chars of text should produce multiple chunks
+        assert len(chunks) > 1, f"Text of ~2500 chars should be split into multiple chunks. Got {len(chunks)} chunk(s)"
+        # Check that chunks overlap
+        first_end = chunks[0][0] + len(chunks[0][1])
+        second_start = chunks[1][0]
 
-            # The second chunk should start before the first ends
-            # (unless first chunk is the entire text)
-            assert second_start < first_end or len(chunks) == 1
+        # The second chunk should start before the first ends
+        assert second_start < first_end, f"Chunks should overlap: first ends at {first_end}, second starts at {second_start}"
 
     def test_no_content_lost_in_chunking(self, mock_detector):
         """All content should be covered by chunks."""

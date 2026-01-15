@@ -233,12 +233,12 @@ class TestRedactFunction:
     def test_returns_mapping(self):
         """Result should include token mapping for restore."""
         result = redact("Patient John Smith")
-        
+
         assert isinstance(result.mapping, dict)
-        if len(result.spans) > 0:
-            assert len(result.mapping) > 0
-            for key in result.mapping.keys():
-                assert "[" in key and "]" in key
+        assert len(result.spans) > 0, f"Name should be detected in 'Patient John Smith'. Got spans: {result.spans}"
+        assert len(result.mapping) > 0, "Mapping should contain detected entities"
+        for key in result.mapping.keys():
+            assert "[" in key and "]" in key, f"Mapping key should be token format: {key}"
     
     def test_confidence_threshold_parameter(self):
         """Confidence threshold should filter detections."""

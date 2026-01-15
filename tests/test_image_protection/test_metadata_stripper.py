@@ -494,7 +494,8 @@ class TestEdgeCases:
         stripped, result = stripper.strip(data, "empty.jpg")
 
         assert result.file_type == FileType.UNKNOWN
-        assert "Unknown file type" in result.warnings[0] or len(stripped) >= 0
+        assert len(result.warnings) > 0, "Empty file should produce warnings"
+        assert "Unknown file type" in result.warnings[0]
 
     def test_truncated_file(self, stripper):
         """Truncated file should not crash."""

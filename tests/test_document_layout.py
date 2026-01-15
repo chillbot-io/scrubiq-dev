@@ -513,9 +513,9 @@ class TestPostprocessing:
             output, 1024, 1024, 1.0, 0, 0, 0.35
         )
 
-        # Should be sorted top to bottom
-        if len(regions) >= 2:
-            assert regions[0].y <= regions[1].y
+        # Should return both detections sorted top to bottom
+        assert len(regions) == 2, f"Expected 2 regions, got {len(regions)}"
+        assert regions[0].y <= regions[1].y
 
 
 # =============================================================================

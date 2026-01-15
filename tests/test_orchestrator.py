@@ -434,8 +434,8 @@ class TestDomainDetectors:
         text = "AWS_ACCESS_KEY=AKIAIOSFODNN7EXAMPLE"
 
         spans = orchestrator.detect(text)
-        # May or may not detect example key
-        assert isinstance(spans, list)
+        secret_spans = [s for s in spans if 'SECRET' in s.entity_type.upper() or 'KEY' in s.entity_type.upper() or 'AWS' in s.entity_type.upper()]
+        assert len(secret_spans) >= 1, f"Should detect AWS key, got: {[s.entity_type for s in spans]}"
 
     def test_financial_detection(self):
         """Financial detector should find identifiers."""

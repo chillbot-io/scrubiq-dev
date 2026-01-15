@@ -348,11 +348,11 @@ class TestJobManager:
         """Should be able to list all jobs."""
         job_manager.create_job("test1.txt", "text/plain", 100)
         job_manager.create_job("test2.txt", "text/plain", 200)
-        
-        if hasattr(job_manager, 'list_jobs'):
-            jobs = job_manager.list_jobs()
-            assert isinstance(jobs, list)
-            assert len(jobs) >= 2
+
+        assert hasattr(job_manager, 'list_jobs'), "JobManager should have list_jobs method"
+        jobs = job_manager.list_jobs()
+        assert isinstance(jobs, list)
+        assert len(jobs) >= 2
     
     def test_concurrent_job_creation(self, job_manager):
         """Should handle concurrent job creation safely."""

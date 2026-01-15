@@ -182,10 +182,10 @@ class TestEndToEndRedaction:
 
         result = pipeline_runner.process(text)
 
-        # Should detect the name
+        # Should detect the name - Unicode names must work
         name_detected = any('NAME' in s.entity_type.upper() or 'PERSON' in s.entity_type.upper()
                           for s in result.spans)
-        # Unicode characters should not crash the pipeline
+        assert name_detected, f"Should detect Unicode name 'José García', got spans: {[(s.text, s.entity_type) for s in result.spans]}"
         assert result.redacted is not None
 
     def test_long_document(self, pipeline_runner):
@@ -569,8 +569,9 @@ class TestEdgeCases:
 
         for text in texts:
             result = pipeline_runner.process(text)
-            # Should detect the name
-            assert result.redacted is not None
+            # Must detect the name at boundary positions
+            name_spans = [s for s in result.spans if 'NAME' in s.entity_type.upper() or 'PERSON' in s.entity_type.upper()]
+            assert len(name_spans) >= 1, f"Should detect name in '{text}', got spans: {[(s.text, s.entity_type) for s in result.spans]}"
 
 
 # =============================================================================

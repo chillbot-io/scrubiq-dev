@@ -602,11 +602,11 @@ class TestKeyDerivationSecurity:
         start = time.time()
         KeyManager(pin=TEST_PIN)
         elapsed = time.time() - start
-        
-        # Should take at least a few milliseconds (depends on scrypt params)
-        # This is a rough check - adjust threshold based on implementation
-        assert elapsed > 0.001, (
-            f"Key derivation too fast ({elapsed:.4f}s) - may be vulnerable to brute force"
+
+        # scrypt with N=2^14 should take ~500ms, N=2^15 ~1s
+        # Use 100ms floor to catch "scrypt not running" while allowing margin
+        assert elapsed > 0.1, (
+            f"Key derivation too fast ({elapsed:.4f}s) - scrypt should take >100ms with current params"
         )
     
     def test_kek_is_full_entropy(self):
