@@ -837,25 +837,27 @@ class TestConsistencyHardcore:
         """Same SSN appearing twice must get same token."""
         original = "First: 123-45-6789. Second: 123-45-6789."
         redacted = get_redacted_text(detector, original)
-        
+
         # Find all SSN tokens
         tokens = re.findall(r'\[SSN[_\-]?\d*\]', redacted, re.IGNORECASE)
-        
-        if len(tokens) >= 2:
-            assert tokens[0] == tokens[1], \
-                f"Same SSN got different tokens: {tokens} in '{redacted}'"
-    
+
+        assert len(tokens) >= 2, \
+            f"Both SSN occurrences should be detected. Got tokens: {tokens} in '{redacted}'"
+        assert tokens[0] == tokens[1], \
+            f"Same SSN got different tokens: {tokens} in '{redacted}'"
+
     def test_different_ssn_different_token(self, detector):
         """Different SSNs must get different tokens."""
         original = "Patient A: 111-22-3333. Patient B: 444-55-6666."
         redacted = get_redacted_text(detector, original)
-        
-        # Find all SSN tokens  
+
+        # Find all SSN tokens
         tokens = re.findall(r'\[SSN[_\-]?\d*\]', redacted, re.IGNORECASE)
-        
-        if len(tokens) >= 2:
-            assert tokens[0] != tokens[1], \
-                f"Different SSNs got same token: {tokens} in '{redacted}'"
+
+        assert len(tokens) >= 2, \
+            f"Both SSNs should be detected. Got tokens: {tokens} in '{redacted}'"
+        assert tokens[0] != tokens[1], \
+            f"Different SSNs got same token: {tokens} in '{redacted}'"
 
 
 # ============================================================================

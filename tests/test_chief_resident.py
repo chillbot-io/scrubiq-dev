@@ -509,16 +509,17 @@ Dr. James Wilson, MD"""
     def test_token_consistency_within_text(self, chief_resident):
         """Same PHI appearing multiple times should get same token."""
         from chief_resident.types import PrivacyMode
-        
+
         original = "John Smith called. Later, John Smith called again."
-        
+
         redacted = chief_resident.redact(original)
-        
+
         # Both occurrences should have same token
         tokens = re.findall(r'\[NAME_\d+\]', redacted.redacted)
-        if len(tokens) >= 2:
-            assert tokens[0] == tokens[1], \
-                f"Same name got different tokens: {tokens}"
+        assert len(tokens) >= 2, \
+            f"Both 'John Smith' occurrences should be detected. Got tokens: {tokens} in '{redacted.redacted}'"
+        assert tokens[0] == tokens[1], \
+            f"Same name got different tokens: {tokens}"
 
 
 # =============================================================================
