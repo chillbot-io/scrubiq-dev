@@ -598,13 +598,17 @@ class TestDetectorOrchestrator:
         """Detection must complete within timeout."""
         config = Config()
         orch = DetectorOrchestrator(config)
-        
+
         start = time.time()
         spans = orch.detect("John Smith SSN 123-45-6789", timeout=10.0)
         elapsed = time.time() - start
-        
+
         assert elapsed < 10.0, f"Detection exceeded timeout: {elapsed}s"
         assert isinstance(spans, list)
+        # HARDENED: Also verify detection actually occurred
+        assert len(spans) >= 1, "Expected at least SSN to be detected"
+        ssn_detected = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_detected, f"SSN not detected in spans: {[(s.entity_type, s.text) for s in spans]}"
     
     def test_orchestrator_tier_priority(self, orchestrator):
         """Higher tier detectors should take precedence for overlapping spans."""

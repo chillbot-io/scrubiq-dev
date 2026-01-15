@@ -358,6 +358,8 @@ class TestStructuredIntegration:
 
         spans = with_structured.detect(text)
         assert isinstance(spans, list)
+        # HARDENED: Verify detection occurred - structured should find labeled fields
+        assert len(spans) >= 1, "Expected at least one detection from labeled fields"
 
     def test_structured_extraction_disabled(self):
         """Structured extraction can be disabled."""
@@ -366,6 +368,7 @@ class TestStructuredIntegration:
 
         spans = without_structured.detect(text)
         assert isinstance(spans, list)
+        # Note: May still detect via pattern detectors, just not structured extraction
 
     def test_labeled_document(self):
         """Labeled document should have structured extractions."""
@@ -402,6 +405,10 @@ class TestMLIntegration:
         # Should not crash even without models
         spans = orchestrator.detect(text)
         assert isinstance(spans, list)
+        # HARDENED: Pattern detectors should still find SSN even without ML
+        assert len(spans) >= 1, "Expected at least SSN to be detected by pattern/checksum"
+        ssn_detected = any("SSN" in s.entity_type.upper() for s in spans)
+        assert ssn_detected, f"SSN not detected without ML: {[(s.entity_type, s.text) for s in spans]}"
 
     def test_with_ml_models(self, config_with_models):
         """With ML models, should use them for detection.
