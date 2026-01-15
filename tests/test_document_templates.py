@@ -502,13 +502,12 @@ class TestMedicareCardParser:
         # validated may be False due to position 7 conflict
 
     def test_extract_invalid_mbi(self, parser):
-        """Invalid MBI should have lower confidence."""
+        """Invalid MBI should be extracted but not validated."""
         text = "MEDICARE ID: INVALIDMBI00"
         fields = parser.extract_fields(text)
 
-        # May or may not extract depending on pattern match
-        if 'mbi' in fields:
-            assert fields['mbi'].validated is False
+        assert 'mbi' in fields, f"MBI should be extracted from: {text}. Got fields: {list(fields.keys())}"
+        assert fields['mbi'].validated is False, "Invalid MBI should not be validated"
 
     def test_extract_legacy_hicn(self, parser):
         """Extract legacy HICN (SSN-based)."""
