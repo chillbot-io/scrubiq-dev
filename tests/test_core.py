@@ -554,26 +554,27 @@ class TestChiefResidentTokens:
     def test_token_has_required_fields(self, unlocked_cr):
         """Token entries should have required fields."""
         unlocked_cr.redact("John Smith")
-        
+
         tokens = unlocked_cr.get_tokens()
-        if tokens:
-            token = tokens[0]
-            # Should have token identifier
-            assert 'token' in token or hasattr(token, 'token')
-    
+        assert tokens, "Redacting 'John Smith' should create tokens"
+        token = tokens[0]
+        # Should have token identifier
+        assert 'token' in token or hasattr(token, 'token')
+
     def test_delete_token(self, unlocked_cr):
         """Should be able to delete a token."""
         result = unlocked_cr.redact("John Smith")
-        
-        if result.spans:
-            token = getattr(result.spans[0], 'token', None)
-            if token:
-                initial_count = len(unlocked_cr.get_tokens())
-                unlocked_cr.delete_token(token)
-                
-                # Should have fewer tokens
-                final_count = len(unlocked_cr.get_tokens())
-                assert final_count < initial_count
+
+        assert result.spans, "John Smith should be detected"
+        token = getattr(result.spans[0], 'token', None)
+        assert token, "Span should have a token attribute"
+
+        initial_count = len(unlocked_cr.get_tokens())
+        unlocked_cr.delete_token(token)
+
+        # Should have fewer tokens
+        final_count = len(unlocked_cr.get_tokens())
+        assert final_count < initial_count
     
     def test_tokens_persist_across_lock_unlock(self, temp_dir):
         """Tokens should persist across lock/unlock cycle."""
