@@ -637,24 +637,24 @@ class TestPolygonDetection:
         image = load_image(BARCODES_DIR / "qr_url.png")
         result = detector.detect(image)
 
-        if result.detections:
-            det = result.detections[0]
-            # Polygon should have at least 3 points (triangle minimum)
-            assert len(det.polygon) >= 3
+        assert result.detections, "QR code should be detected in qr_url.png"
+        det = result.detections[0]
+        # Polygon should have at least 3 points (triangle minimum)
+        assert len(det.polygon) >= 3
 
     def test_polygon_points_valid(self, detector):
         """Polygon points should be valid coordinates."""
         image = load_image(BARCODES_DIR / "qr_url.png")
         result = detector.detect(image)
 
-        if result.detections:
-            det = result.detections[0]
-            for point in det.polygon:
-                x, y = point
-                assert x >= 0
-                assert y >= 0
-                assert x <= result.image_width
-                assert y <= result.image_height
+        assert result.detections, "QR code should be detected in qr_url.png"
+        det = result.detections[0]
+        for point in det.polygon:
+            x, y = point
+            assert x >= 0
+            assert y >= 0
+            assert x <= result.image_width
+            assert y <= result.image_height
 
 
 # =============================================================================
@@ -835,13 +835,13 @@ class TestBarcodeEdgeCases:
         image = load_image(BARCODES_DIR / "qr_url.png")
         result = detector.detect(image)
 
-        if result.detections:
-            det = result.detections[0]
-            # Verify bounds are within image
-            assert det.x >= 0
-            assert det.y >= 0
-            assert det.x2 <= result.image_width
-            assert det.y2 <= result.image_height
+        assert result.detections, "QR code should be detected in qr_url.png"
+        det = result.detections[0]
+        # Verify bounds are within image
+        assert det.x >= 0
+        assert det.y >= 0
+        assert det.x2 <= result.image_width
+        assert det.y2 <= result.image_height
 
 
 # =============================================================================
@@ -926,8 +926,8 @@ class TestRedactionSecurity:
                 image = image.astype(np.uint8) * 255
 
             result = detector.detect(image)
-            if result.barcodes_detected == 0:
-                continue  # Skip if fixture not detectable
+            assert result.barcodes_detected > 0, \
+                f"Barcode should be detected in {filename}"
 
             redacted = redact_barcodes(image, result.detections, method="black")
             recheck = detector.detect(redacted)
