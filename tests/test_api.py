@@ -563,12 +563,12 @@ class TestAuthEndpoints:
     def test_status_response_structure(self, client):
         """Status response must have required fields."""
         response = client.get("/api/status")
-        
-        if response.status_code == 200:
-            data = response.json()
-            required_fields = ["initialized", "unlocked"]
-            for field in required_fields:
-                assert field in data, f"Status response missing '{field}' field"
+
+        assert response.status_code == 200, f"Status endpoint failed with {response.status_code}"
+        data = response.json()
+        required_fields = ["initialized", "unlocked"]
+        for field in required_fields:
+            assert field in data, f"Status response missing '{field}' field"
     
     def test_unlock_endpoint_exists(self, client):
         """Unlock endpoint must exist and not crash."""

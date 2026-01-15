@@ -261,9 +261,9 @@ class TestDetectLabels:
         """
         labels = detect_labels(text)
         label_types = [l.phi_type for l in labels]
-        assert "NAME" in label_types or "PATIENT" in label_types or len(labels) >= 1
-        assert "DOB" in label_types or "DATE_OF_BIRTH" in label_types or len(labels) >= 1
-        assert "SSN" in label_types or len(labels) >= 1
+        assert "NAME" in label_types or "PATIENT" in label_types, f"Expected NAME or PATIENT label, got: {label_types}"
+        assert "DOB" in label_types or "DATE_OF_BIRTH" in label_types, f"Expected DOB or DATE_OF_BIRTH label, got: {label_types}"
+        assert "SSN" in label_types, f"Expected SSN label, got: {label_types}"
 
     def test_detect_common_variations(self):
         """Detect common label variations."""
