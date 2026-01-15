@@ -23,17 +23,7 @@ def temp_db():
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = Path(temp_dir) / "test.db"
         db = Database(db_path)
-
-        # Create auth_state table
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS auth_state (
-                id INTEGER PRIMARY KEY,
-                failed_attempts INTEGER DEFAULT 0,
-                locked_until TEXT,
-                last_activity TEXT
-            )
-        """)
-        db.execute("INSERT INTO auth_state (id) VALUES (1)")
+        db.connect()  # Initialize connection and schema (creates auth_state)
 
         yield db
 

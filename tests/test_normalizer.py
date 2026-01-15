@@ -108,7 +108,7 @@ class TestStripZeroWidth:
 
     def test_handles_multiple_zero_width(self):
         """Multiple zero-width chars are all stripped."""
-        text = "\u200bH\u200ce\u200dl\u2060l\ufefo"
+        text = "\u200bH\u200ce\u200dl\u2060l\ufeFFo"
         result = strip_zero_width(text)
         assert result == "Hello"
 
@@ -161,10 +161,11 @@ class TestNormalizeHomoglyphs:
         assert "p" in result or "a" in result
 
     def test_greek_to_latin(self):
-        """Greek letters normalized to Latin."""
-        text = "ΤΕΣΤ"  # Greek
+        """Greek letters normalized to Latin where mappings exist."""
+        # Τ→T, Ε→E, but Σ has no mapping (doesn't look like S)
+        text = "ΤΕΤ"  # Greek Tau, Epsilon, Tau
         result = normalize_homoglyphs(text)
-        assert result == "TEST"
+        assert result == "TET"
 
     def test_fullwidth_to_ascii(self):
         """Fullwidth characters normalized to ASCII."""

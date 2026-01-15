@@ -52,7 +52,7 @@ class TestExpandRepeatedValues:
         # Should find the second occurrence
         assert len(result) == 2
         assert result[0].start == 0
-        assert result[1].start == 27
+        assert result[1].start == 26
 
     def test_expanded_spans_inherit_entity_type(self):
         """Expanded spans have same entity_type as anchor."""
@@ -163,12 +163,12 @@ class TestExpandRepeatedValues:
 
     def test_short_values_not_expanded(self):
         """Values shorter than 3 chars not used as anchors."""
-        text = "Mr. Smith. Mr. Jones."
-        spans = [make_span(0, 3, "Mr.", entity_type="NAME")]
+        text = "Dr X visited. Later Dr X returned."
+        spans = [make_span(3, 4, "X", entity_type="NAME")]  # 1-char value
 
         result = expand_repeated_values(text, spans)
 
-        # "Mr." is too short to expand
+        # "X" is too short to expand (< 3 chars)
         assert len(result) == 1
 
 

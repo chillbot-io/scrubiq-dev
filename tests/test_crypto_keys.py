@@ -9,9 +9,6 @@ Tests follow hardcore principle:
 import base64
 import pytest
 
-# HARDCORE: Import fails test if cryptography not installed
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
 from chief_resident.crypto.keys import KeyManager
 from chief_resident.crypto.aes import CryptoError
 

@@ -28,23 +28,7 @@ def database(temp_dir):
     """Create test database with tokens table."""
     db_path = temp_dir / "test.db"
     db = Database(db_path)
-
-    # Create tokens table (simplified schema for testing)
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS tokens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id TEXT NOT NULL,
-            token TEXT NOT NULL,
-            entity_type TEXT NOT NULL,
-            lookup_hash TEXT NOT NULL,
-            encrypted_value BLOB NOT NULL,
-            encrypted_safe_harbor BLOB,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(session_id, lookup_hash)
-        )
-    """)
-    db.execute("CREATE INDEX IF NOT EXISTS idx_tokens_session ON tokens(session_id)")
-    db.execute("CREATE INDEX IF NOT EXISTS idx_tokens_token ON tokens(session_id, token)")
+    db.connect()  # Initialize connection and schema (includes tokens table)
 
     yield db
     db.close()
