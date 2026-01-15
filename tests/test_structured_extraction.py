@@ -956,11 +956,10 @@ class TestDetectLabelsAdditional:
         text = "DRIVER'S LICENSE NUMBER 12345678"
         labels = detect_labels(text)
 
-        # Should not pick up LICENSE as a label (it's part of DRIVER'S LICENSE)
-        license_labels = [l for l in labels if l.label == "LICENSE" and l.phi_type == "DRIVER_LICENSE"]
-        # The module should skip this or handle it correctly
-        # Just verify no crash and reasonable output
-        assert isinstance(labels, list)
+        # Should not pick up LICENSE as a standalone label (it's part of DRIVER'S LICENSE phrase)
+        # The module should skip this to avoid false positives on document type labels
+        standalone_license = [l for l in labels if l.label == "LICENSE" and l.phi_type == "DRIVER_LICENSE"]
+        assert len(standalone_license) == 0, f"LICENSE should not be detected as standalone label in driver's license context, got: {standalone_license}"
 
 
 class TestExtractValueAdditional:
@@ -968,14 +967,16 @@ class TestExtractValueAdditional:
 
     def test_label_with_none_phi_type(self):
         """Labels with None phi_type should return None (line 1051)."""
-        text = "CLASS: Truck License"
+        text = "CLASS: C"  # CLASS is a known non-PHI label
         labels = detect_labels(text)
 
-        # CLASS maps to None (not PHI)
+        # CLASS maps to None (not PHI) - verify it's detected
         class_labels = [l for l in labels if l.label == "CLASS"]
-        if class_labels:
-            result = extract_value(text, class_labels[0])
-            assert result is None
+        assert len(class_labels) >= 1, f"Expected CLASS label to be detected, got labels: {[l.label for l in labels]}"
+
+        # extract_value should return None for non-PHI labels
+        result = extract_value(text, class_labels[0])
+        assert result is None, f"Expected None for non-PHI label CLASS, got: {result}"
 
     def test_empty_value_after_label(self):
         """Empty values should return None (lines 1100, 1106)."""
@@ -1120,12 +1121,15 @@ class TestDetectUnlabeledAddresses:
         """Street addresses should be detected (lines 1293-1294)."""
         from chief_resident.detectors.structured import detect_unlabeled_addresses
 
-        text = "Patient lives at 456 Oak Avenue Apt 2B in the city"
+        # Use a clearly formatted street address
+        text = "Located at 456 Oak Avenue"
         result = detect_unlabeled_addresses(text, [])
 
-        # Should find street address
-        street_spans = [s for s in result if "456" in s.text or "Oak" in s.text]
-        assert len(street_spans) >= 0  # May or may not detect depending on pattern
+        # Should find at least the street address pattern
+        assert len(result) >= 1, f"Expected to detect street address, got {result}"
+        # Verify the detected span contains address info
+        found_address = any("456" in s.text or "Oak" in s.text for s in result)
+        assert found_address, f"Expected address with '456' or 'Oak', got {[s.text for s in result]}"
 
     def test_city_state_zip_detection(self):
         """City, state, zip should be detected (line 1307)."""
@@ -1134,9 +1138,11 @@ class TestDetectUnlabeledAddresses:
         text = "Mailing address ends with Chicago, IL 60601"
         result = detect_unlabeled_addresses(text, [])
 
-        # Should find city, state, zip
-        city_spans = [s for s in result if "Chicago" in s.text or "60601" in s.text]
-        assert len(city_spans) >= 0  # Check pattern matches
+        # Should find city, state, zip pattern
+        assert len(result) >= 1, f"Expected to detect city/state/zip, got {result}"
+        # Verify detected span contains the location
+        found_city = any("Chicago" in s.text or "60601" in s.text for s in result)
+        assert found_city, f"Expected 'Chicago' or '60601' in spans, got {[s.text for s in result]}"
 
 
 class TestTextsSimilar:
@@ -1252,13 +1258,13 @@ class TestRemainingBranches:
 
     def test_detect_labels_skip_license(self):
         """Test that LICENSE/STREET/STATE labels are skipped (line 830)."""
-        text = "LICENSE: D12345678"  # LICENSE should be skipped
+        text = "LICENSE: D12345678"  # LICENSE alone should be skipped
         labels = detect_labels(text)
-        # Should not pick up LICENSE when it's just the word
-        license_only = [l for l in labels if l.label == "LICENSE"]
-        # Module may or may not skip depending on context
-        # Just verify no crash
-        assert isinstance(labels, list)
+
+        # LICENSE when standalone is a document type, not a PHI field label
+        # Should not be detected as a PHI label
+        license_labels = [l for l in labels if l.label == "LICENSE"]
+        assert len(license_labels) == 0, f"LICENSE should be skipped as document type, got: {license_labels}"
 
     def test_detect_labels_position_when_match_not_found(self):
         """Test label position when best_label not found in raw (line 845)."""

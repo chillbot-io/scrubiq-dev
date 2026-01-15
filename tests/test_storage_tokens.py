@@ -738,10 +738,9 @@ class TestErrorHandling:
             WHERE session_id = ?
         """, ("error-session",))
 
-        # Should return None, not raise (graceful handling)
+        # Should return None due to decryption failure (graceful error handling)
         result = store._find_fuzzy_match("Smith", "NAME_PATIENT")
-        # May return None due to decryption failure
-        assert result is None or result == "[PATIENT_1]"
+        assert result is None, f"Expected None due to corrupted encrypted value, got: {result}"
 
     def test_get_handles_crypto_error(self, temp_db, key_manager):
         """Should handle CryptoError in get method."""
@@ -819,20 +818,45 @@ class TestErrorHandling:
         variants = store.get_all_variants("[PATIENT_1]")
         assert variants == []
 
-    def test_add_variant_infers_entity_type(self, temp_db, key_manager):
-        """Should infer entity_type from existing token when not provided."""
-        store = TokenStore(temp_db, key_manager, "infer-type-session")
+    def test_add_variant_limited_by_unique_constraint(self, temp_db, key_manager):
+        """KNOWN LIMITATION: add_variant silently fails due to UNIQUE(session_id, token).
+
+        The tokens table has UNIQUE(session_id, token) constraint.
+        This means add_variant can only insert one row per token per session.
+        Subsequent calls with the same token are silently ignored by INSERT OR IGNORE.
+
+        Fuzzy matching still works via _find_fuzzy_match which decrypts existing
+        values and compares them, so partial names like "Smith" matching "John Smith"
+        works. But the fast-path hash lookup for explicit variants doesn't work.
+        """
+        store = TokenStore(temp_db, key_manager, "variant-limit-session")
 
         # Create a token
         token = store.get_or_create("John Smith", "NAME_PATIENT")
 
-        # Add variant with empty entity_type (edge case)
-        store.add_variant(token, "J.S.", "")
+        # Count rows before add_variant
+        before = temp_db.fetchone(
+            "SELECT COUNT(*) as cnt FROM tokens WHERE session_id = ?",
+            ("variant-limit-session",)
+        )["cnt"]
 
-        # Should still work (uses existing token's type)
+        # Try to add variant - will silently fail due to UNIQUE constraint
+        store.add_variant(token, "J.S.", "NAME_PATIENT")
+
+        # Count rows after add_variant
+        after = temp_db.fetchone(
+            "SELECT COUNT(*) as cnt FROM tokens WHERE session_id = ?",
+            ("variant-limit-session",)
+        )["cnt"]
+
+        # Same count - INSERT OR IGNORE silently ignored the duplicate
+        assert after == before, f"Expected same row count due to UNIQUE constraint, got {before} -> {after}"
+
+        # So looking up "J.S." will NOT find [PATIENT_1] via hash lookup
+        # but MAY find it via fuzzy matching (if implemented for initials)
         result = store.get_or_create("J.S.", "NAME_PATIENT")
-        # May or may not match depending on implementation
-        assert result is not None
+        # Creates a new token because "J.S." isn't fuzzy-matched to "John Smith"
+        assert result == "[PATIENT_2]", f"Expected new token, got: {result}"
 
 
 # =============================================================================
