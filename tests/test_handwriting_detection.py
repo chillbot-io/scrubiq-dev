@@ -473,7 +473,9 @@ class TestDetectionWithMockedModel:
             mock_session.get_inputs.return_value = [MagicMock(name="images")]
 
             # Mock output: one detection at center with high confidence
-            mock_output = np.array([[[320, 320, 100, 50, 0.9]]], dtype=np.float32)
+            # YOLOv8 output shape is (batch, channels, num_detections) = (1, 5, 1)
+            # where channels are [x_center, y_center, width, height, confidence]
+            mock_output = np.array([[[320], [320], [100], [50], [0.9]]], dtype=np.float32)
             mock_session.run.return_value = [mock_output]
 
             detector._session = mock_session

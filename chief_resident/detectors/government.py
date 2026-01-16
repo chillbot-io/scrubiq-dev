@@ -145,8 +145,8 @@ _add(rf'\b({_DOD_PREFIX}\d{{4,5}}-\d{{2}}-[CDGM]-\d{{4}}-[PM]\d{{3,5}})\b', 'DOD
 # PIID format (newer)
 _add(r'\b([A-Z]{1,6}\d{4,5}-\d{2}-[CDGM]-\d{4})\b', 'DOD_CONTRACT', 0.90, 1)
 
-# Labeled contract references
-_add(r'(?:Contract|Contract\s+(?:No|Number|#))[:\s]+([A-Z0-9\-]{10,25})\b', 'DOD_CONTRACT', 0.85, 1, re.I)
+# Labeled contract references (exclude GSA MAS format starting with 47)
+_add(r'(?:Contract|Contract\s+(?:No|Number|#))[:\s]+(?!47[A-Z]{2})([A-Z0-9\-]{10,25})\b', 'DOD_CONTRACT', 0.85, 1, re.I)
 
 
 # --- GSA CONTRACT NUMBERS ---
@@ -154,11 +154,16 @@ _add(r'(?:Contract|Contract\s+(?:No|Number|#))[:\s]+([A-Z0-9\-]{10,25})\b', 'DOD
 _add(r'\b(GS-\d{2}[A-Z]-\d{4}[A-Z]?)\b', 'GSA_CONTRACT', 0.98, 1)
 _add(r'\b(GS-\d{3}-\d{4}[A-Z]?)\b', 'GSA_CONTRACT', 0.98, 1)
 
-# GSA MAS (Multiple Award Schedule)
+# GSA MAS (Multiple Award Schedule) - 47QTCA21D1234 format
+# Must be before broad DOD labeled pattern to take precedence
 _add(r'\b(47[A-Z]{2}[A-Z0-9]{2}\d{2}[A-Z]\d{4})\b', 'GSA_CONTRACT', 0.95, 1)
 
+# Labeled GSA MAS - "Contract 47QTCA21D1234" format
+_add(r'(?:Contract|Contract\s+(?:No|Number|#))[:\s]+(47[A-Z]{2}[A-Z0-9]{2}\d{2}[A-Z]\d{4})\b',
+     'GSA_CONTRACT', 0.96, 1, re.I)
+
 # Labeled GSA
-_add(r'(?:GSA\s+(?:Schedule|Contract)|Schedule\s+Contract)[:\s#]+([A-Z0-9\-]{8,20})\b', 
+_add(r'(?:GSA\s+(?:Schedule|Contract)|Schedule\s+Contract)[:\s#]+([A-Z0-9\-]{8,20})\b',
      'GSA_CONTRACT', 0.92, 1, re.I)
 
 

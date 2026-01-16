@@ -1106,17 +1106,18 @@ class MedicareCardParser(DocumentParser):
         
         # Medicare Beneficiary Identifier (MBI) - new format since 2020
         # Format: 1EG4-TE5-MK72 or 1EG4TE5MK72
+        # Pattern: N-C-AN-N-C-AN-N-C-C-N-N (N=numeric, C=alpha, AN=alphanumeric)
         mbi_match = re.search(
-            r'(?:MBI|MEDICARE)[\s#:]*([0-9][A-Z][A-Z0-9][0-9][A-Z][0-9][A-Z][A-Z0-9]{2}[0-9]{2})',
+            r'(?:MBI|MEDICARE)[\s#:]*([0-9][A-Z][A-Z0-9][0-9][A-Z][A-Z0-9][0-9][A-Z][A-Z][0-9]{2})',
             text_upper.replace('-', '').replace(' ', '')
         )
         if not mbi_match:
-            # Try with separators
+            # Try with separators (after positions 4 and 7)
             mbi_match = re.search(
-                r'([0-9][A-Z][A-Z0-9][0-9][\s-]?[A-Z][0-9][A-Z][\s-]?[A-Z0-9]{2}[0-9]{2})',
+                r'([0-9][A-Z][A-Z0-9][0-9][\s-]?[A-Z][A-Z0-9][0-9][\s-]?[A-Z]{2}[0-9]{2})',
                 text_upper
             )
-        
+
         if mbi_match:
             mbi_value = re.sub(r'[-\s]', '', mbi_match.group(1))
             is_valid = validate_medicare_mbi(mbi_value)

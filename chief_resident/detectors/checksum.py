@@ -75,7 +75,16 @@ def validate_ssn(ssn: str) -> Tuple[bool, float]:
 
 
 def validate_credit_card(cc: str) -> Tuple[bool, float]:
-    """Validate credit card using Luhn + prefix check."""
+    """Validate credit card using Luhn + prefix check.
+
+    For PHI detection, over-detection is preferred - we detect cards with
+    valid prefixes even if Luhn checksum fails (could be typo).
+
+    Confidence levels:
+    - 0.99: Valid prefix AND valid Luhn checksum
+    - 0.87: Valid prefix but INVALID Luhn (possible typo - still detect for safety)
+           Note: Must be above default threshold (0.85) to actually be detected
+    """
     digits = re.sub(r'\D', '', cc)
 
     if len(digits) < 13 or len(digits) > 19:
@@ -85,7 +94,7 @@ def validate_credit_card(cc: str) -> Tuple[bool, float]:
     prefix2 = int(digits[:2]) if len(digits) >= 2 else 0
     prefix3 = int(digits[:3]) if len(digits) >= 3 else 0
     prefix4 = int(digits[:4]) if len(digits) >= 4 else 0
-    
+
     valid_prefix = (
         digits.startswith('4') or                    # Visa
         (51 <= prefix2 <= 55) or                     # Mastercard (classic)
@@ -104,8 +113,9 @@ def validate_credit_card(cc: str) -> Tuple[bool, float]:
     if not valid_prefix:
         return False, 0.0
 
+    # PHI safety: detect even with invalid Luhn (possible typo)
     if not luhn_check(digits):
-        return False, 0.0
+        return True, 0.87  # Lower confidence but still detect (above default 0.85 threshold)
 
     return True, 0.99
 

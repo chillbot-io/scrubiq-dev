@@ -426,7 +426,8 @@ class TestEnhancedOCRProcessor:
 
         # Should detect as DL or similar ID document
         assert result.document_type is not None, "Document type should be detected"
-        assert "DRIVER" in result.document_type.upper() or "LICENSE" in result.document_type.upper() or "DL" in result.document_type.upper() or "ID" in result.document_type.upper(), \
+        doc_type_name = result.document_type.name.upper()
+        assert "DRIVER" in doc_type_name or "LICENSE" in doc_type_name or "DL" in doc_type_name or "ID" in doc_type_name, \
             f"Should detect as driver license, got: {result.document_type}"
 
     def test_process_with_layout(self, processor_with_layout, sample_ocr_result):

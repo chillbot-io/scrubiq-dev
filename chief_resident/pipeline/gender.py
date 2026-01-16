@@ -115,14 +115,22 @@ def infer_gender(name: str) -> Optional[str]:
     parts = name_clean.split()
     if not parts:
         return None
-    
+
     first_name = parts[0].lower().strip('.')
-    
+
     # Check against name lists
     if first_name in MALE_NAMES:
         return "M"
     if first_name in FEMALE_NAMES:
         return "F"
+
+    # Handle hyphenated names like "Mary-Jane" - check first component
+    if '-' in first_name:
+        first_component = first_name.split('-')[0]
+        if first_component in MALE_NAMES:
+            return "M"
+        if first_component in FEMALE_NAMES:
+            return "F"
     
     # Check for common patterns
     # Names ending in -a are often female (but not always: Joshua, Andrea for men)

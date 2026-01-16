@@ -493,27 +493,27 @@ class TestCmdTokens:
     @patch('chief_resident.cli.ChiefResident')
     @patch('chief_resident.cli.get_pin')
     def test_tokens_lists_token_details(self, mock_get_pin, mock_cr_class, capsys):
-        """Tokens command must list token, original, and type."""
+        """Tokens command must list token, safe_harbor, and type."""
         mock_get_pin.return_value = "123456"
-        
+
         mock_cr = create_mock_chief_resident()
         mock_cr.get_tokens.return_value = [
-            {"token": "[NAME_1]", "original": "John Smith", "type": "NAME"},
-            {"token": "[SSN_1]", "original": "123-45-6789", "type": "SSN"},
+            {"token": "[NAME_1]", "safe_harbor": "[NAME_1]", "type": "NAME"},
+            {"token": "[SSN_1]", "safe_harbor": "XXX-XX-6789", "type": "SSN"},
         ]
         mock_cr_class.return_value = mock_cr
-        
+
         args = MagicMock()
         args.data_dir = None
-        
+
         cmd_tokens(args)
-        
+
         captured = capsys.readouterr()
         output = captured.out
-        
-        # Should show token info
+
+        # Should show token info (safe_harbor value, not original PHI)
         assert "[NAME_1]" in output
-        assert "John Smith" in output
+        assert "XXX-XX-6789" in output
         assert "NAME" in output
 
 
