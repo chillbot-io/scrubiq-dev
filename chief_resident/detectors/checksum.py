@@ -82,7 +82,8 @@ def validate_credit_card(cc: str) -> Tuple[bool, float]:
 
     Confidence levels:
     - 0.99: Valid prefix AND valid Luhn checksum
-    - 0.75: Valid prefix but INVALID Luhn (possible typo - still detect for safety)
+    - 0.87: Valid prefix but INVALID Luhn (possible typo - still detect for safety)
+           Note: Must be above default threshold (0.85) to actually be detected
     """
     digits = re.sub(r'\D', '', cc)
 
@@ -114,7 +115,7 @@ def validate_credit_card(cc: str) -> Tuple[bool, float]:
 
     # PHI safety: detect even with invalid Luhn (possible typo)
     if not luhn_check(digits):
-        return True, 0.75  # Lower confidence but still detect
+        return True, 0.87  # Lower confidence but still detect (above default 0.85 threshold)
 
     return True, 0.99
 
