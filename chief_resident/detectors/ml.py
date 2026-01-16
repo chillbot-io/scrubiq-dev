@@ -6,6 +6,7 @@ import logging
 import os
 
 from ..types import Span, Tier
+from ..constants import PRODUCT_CODE_PREFIXES
 from .base import BaseDetector
 from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 
@@ -251,7 +252,14 @@ class MLDetector(BaseDetector):
             
             # Extract text from original (pipeline may have subword artifacts)
             span_text = text[start:end]
-            
+
+            # Filter product codes falsely detected as MRN/ID
+            # "SKU-123-45-6789" looks like an ID but is a product code
+            if canonical_type in ("ID", "MRN"):
+                first_part = span_text.split('-')[0].split('_')[0].split('#')[0].lower()
+                if first_part in PRODUCT_CODE_PREFIXES:
+                    continue
+
             try:
                 span = Span(
                     start=start,
