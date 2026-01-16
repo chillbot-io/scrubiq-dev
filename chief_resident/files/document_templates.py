@@ -1116,7 +1116,13 @@ class MedicareCardParser(DocumentParser):
                 r'([0-9][A-Z][A-Z0-9][0-9][\s-]?[A-Z][0-9][A-Z][\s-]?[A-Z0-9]{2}[0-9]{2})',
                 text_upper
             )
-        
+        if not mbi_match:
+            # Fallback: any 10-12 char alphanumeric after MEDICARE ID label (for invalid MBIs)
+            mbi_match = re.search(
+                r'(?:MBI|MEDICARE\s*ID)[\s#:]+([A-Z0-9]{10,12})\b',
+                text_upper.replace('-', '').replace(' ', '')
+            )
+
         if mbi_match:
             mbi_value = re.sub(r'[-\s]', '', mbi_match.group(1))
             is_valid = validate_medicare_mbi(mbi_value)
