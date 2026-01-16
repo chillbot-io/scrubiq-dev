@@ -76,15 +76,15 @@ def samples():
 
 
 @pytest.fixture(scope="module")
-def redactor(samples):
+def redactor(samples, preload_ml_models):
     """Initialize pipeline once for all tests.
 
-    Depends on samples fixture to ensure fixtures are available before
-    attempting expensive model loading.
+    Depends on:
+    - samples: Ensure fixtures are available before expensive model loading
+    - preload_ml_models: Ensure models are preloaded (from conftest)
 
-    HARDCORE: Fails fast if models aren't available rather than waiting.
+    HARDCORE: Fails fast if models aren't available.
     """
-    import tempfile
     from chief_resident import ChiefResident
     from chief_resident.config import Config
     from conftest import DATA_DIR, MODELS_DIR
@@ -96,16 +96,20 @@ def redactor(samples):
         f"These tests measure ML accuracy and require actual models."
     )
 
+    # Wait for preload to complete (conftest should have started it)
+    if not ChiefResident.wait_for_preload(timeout=120.0):
+        assert False, (
+            f"Model preload did not complete. Check conftest preload_ml_models fixture. "
+            f"MODELS_DIR={MODELS_DIR}"
+        )
+
     config = Config(data_dir=DATA_DIR)
     cr = ChiefResident(config, pin="283746")
 
-    # Wait for models to be ready (short timeout since we verified they exist)
-    start = time.time()
-    while not cr.is_models_ready() and time.time() - start < 30:
-        time.sleep(0.1)
-
+    # Models should be immediately ready since preload completed
     assert cr.is_models_ready(), (
-        f"Pipeline not ready after 30s. Models exist at {MODELS_DIR} but failed to load."
+        f"Pipeline not ready after preload. Models at {MODELS_DIR}. "
+        f"Preload error: {ChiefResident._preload_error}"
     )
 
     yield cr

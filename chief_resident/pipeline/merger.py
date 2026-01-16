@@ -302,9 +302,10 @@ def filter_tracking_numbers(spans: List[Span], text: str) -> List[Span]:
         Spans with tracking number false positives removed
     """
     result = []
+    ml_detectors = ("phi_bert", "pii_bert", "phi_bert_onnx", "pii_bert_onnx", "ml")
     for span in spans:
         # Only filter MRN from ML detectors
-        if span.entity_type == "MRN" and span.detector in ("phi_bert", "pii_bert", "ml"):
+        if span.entity_type == "MRN" and span.detector in ml_detectors:
             # Get context before the span (up to 30 chars)
             context_start = max(0, span.start - 30)
             context_before = text[context_start:span.start]

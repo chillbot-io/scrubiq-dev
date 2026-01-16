@@ -52,6 +52,8 @@ def _find_data_dir() -> Path:
     dev_locations = [
         Path("/root/chief_resident/.chief_resident"),
         Path("/root/chief-resident/.chief_resident"),
+        Path("/home/user/chief_resident/.chief_resident"),
+        Path("/home/user/chief-resident/.chief_resident"),
         Path.home() / "chief_resident" / ".chief_resident",
         Path.home() / "chief-resident" / ".chief_resident",
     ]
