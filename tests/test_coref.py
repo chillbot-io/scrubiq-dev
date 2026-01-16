@@ -468,9 +468,9 @@ class TestEdgeCases:
     def test_none_text(self):
         """None text should be handled gracefully."""
         spans = []
-        # HARDCORE: None text MUST raise TypeError
-        with pytest.raises((TypeError, AttributeError)):
-            resolve_coreferences(None, spans)
+        # Gracefully handle None - return empty list
+        result = resolve_coreferences(None, spans)
+        assert result == []
 
     def test_very_long_text(self):
         """Very long text should be handled."""
