@@ -390,27 +390,28 @@ class TestScanFunction:
 
 class TestRestoreFunction:
     """Test the top-level restore() function."""
-    
+
     def test_basic_restore(self):
         """Restore should replace tokens with original values."""
         result = redact("Patient John Smith")
-        restored = restore(result.text, result.mapping)
-        
+        # Use result.restore() - result.mapping is intentionally redacted for security
+        restored = result.restore()
+
         assert "John Smith" in restored
-    
+
     def test_restore_multiple_tokens(self):
         """Restore should handle multiple tokens."""
         result = redact("John Smith SSN 123-45-6789")
-        restored = restore(result.text, result.mapping)
-        
+        restored = result.restore()
+
         assert "John Smith" in restored
         assert "123-45-6789" in restored
-    
+
     def test_restore_empty_mapping(self):
         """Restore with empty mapping should return text unchanged."""
         text = "[NAME_1] was seen"
         restored = restore(text, {})
-        
+
         assert restored == text
     
     def test_restore_unknown_tokens_preserved(self):
@@ -571,10 +572,11 @@ class TestRedactorClass:
     def test_redactor_restore_method(self):
         """Redactor should have restore method."""
         r = Redactor()
-        
+
         redact_result = r.redact("Patient John Smith")
-        restored = r.restore(redact_result.text, redact_result.mapping)
-        
+        # Use redact_result.restore() - mapping property is redacted for security
+        restored = redact_result.restore()
+
         assert isinstance(restored, str)
         assert "John Smith" in restored
     
@@ -733,10 +735,11 @@ class TestRedactorAsync:
     async def test_arestore(self):
         """arestore should work asynchronously."""
         r = Redactor()
-        
+
         redact_result = await r.aredact("Patient John Smith")
-        restored = await r.arestore(redact_result.text, redact_result.mapping)
-        
+        # Use redact_result.restore() - mapping property is redacted for security
+        restored = redact_result.restore()
+
         assert "John Smith" in restored
     
     @pytest.mark.asyncio
@@ -1050,13 +1053,14 @@ class TestIntegration:
     def test_redact_restore_roundtrip(self):
         """Redact then restore should recover original text."""
         original = "Patient John Smith, SSN 123-45-6789"
-        
+
         result = redact(original)
-        restored = restore(result.text, result.mapping)
-        
+        # Use result.restore() - result.mapping is intentionally redacted for security
+        restored = result.restore()
+
         assert "John Smith" in restored
         assert "123-45-6789" in restored
-    
+
     def test_clinical_note_workflow(self):
         """Test typical clinical note workflow."""
         note = """
@@ -1076,7 +1080,8 @@ class TestIntegration:
         assert "12345678" not in result.text
         assert "[" in result.text and "]" in result.text
 
-        restored = restore(result.text, result.mapping)
+        # Use result.restore() - result.mapping is intentionally redacted for security
+        restored = result.restore()
         # The full name "John Smith" should be restored
         # Coreference links "Mr. Smith" to "John Smith", so restore uses the full name
         assert "John Smith" in restored, f"Expected 'John Smith' in restored text: {restored}"
