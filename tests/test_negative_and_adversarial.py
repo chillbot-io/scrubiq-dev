@@ -143,13 +143,13 @@ class TestNegativeCreditCard:
     """
 
     @pytest.mark.parametrize("text,reason", [
-        # These fail Luhn checksum
-        ("ID: 1234567890123456", "Generic 16-digit ID (fails Luhn)"),
-        ("0000000000000000", "All zeros (fails Luhn)"),
-        ("1234567890123456", "Sequential (fails Luhn)"),
-        ("Account #4111111111111112", "Fails Luhn checksum"),
-        ("4111-1111-1111-1112", "Fails Luhn with dashes"),
-        ("1111222233334444", "Pattern (fails Luhn)"),
+        # These fail Luhn AND have invalid card prefix - should NOT be detected
+        ("ID: 1234567890123456", "Generic 16-digit ID (invalid prefix + fails Luhn)"),
+        ("0000000000000000", "All zeros (invalid prefix)"),
+        ("1234567890123456", "Sequential (invalid prefix 12)"),
+        ("1111222233334444", "Pattern (invalid prefix 11)"),
+        # Note: 4111111111111112 (Visa prefix) is now DETECTED due to over-detection
+        # for PHI safety - valid prefix + invalid Luhn = still detect with lower confidence
     ])
     def test_not_credit_card(self, checksum_detector, text, reason):
         """Verify {reason} is not detected as credit card."""
