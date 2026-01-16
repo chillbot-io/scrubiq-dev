@@ -44,8 +44,8 @@ def config(temp_dir):
 
 @pytest.fixture
 def app(config):
-    """Create test FastAPI application."""
-    return create_app(config)
+    """Create test FastAPI application without SPA (allows dynamic route testing)."""
+    return create_app(config, enable_spa=False)
 
 
 @pytest.fixture
