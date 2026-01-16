@@ -295,37 +295,37 @@ class TestExceptionHandler:
 
     def test_unhandled_exception_returns_json(self, app):
         """Unhandled exceptions return JSON response."""
-        # Add route that raises exception
-        @app.get("/test/error")
+        # Add route that raises exception (use /api/ prefix to avoid SPA catch-all)
+        @app.get("/api/test/error")
         def raise_error():
             raise ValueError("Test error")
 
         with TestClient(app, raise_server_exceptions=False) as client:
-            response = client.get("/test/error")
+            response = client.get("/api/test/error")
 
             assert response.status_code == 500
             assert "application/json" in response.headers.get("content-type", "")
 
     def test_exception_includes_request_id(self, app):
         """Error response includes request ID for tracing."""
-        @app.get("/test/error2")
+        @app.get("/api/test/error2")
         def raise_error():
             raise RuntimeError("Another error")
 
         with TestClient(app, raise_server_exceptions=False) as client:
-            response = client.get("/test/error2")
+            response = client.get("/api/test/error2")
 
             body = response.json()
             assert "request_id" in body
 
     def test_exception_hides_internal_details(self, app):
         """Error response hides internal exception details."""
-        @app.get("/test/secret_error")
+        @app.get("/api/test/secret_error")
         def raise_secret_error():
             raise ValueError("SECRET_DATABASE_PASSWORD=hunter2")
 
         with TestClient(app, raise_server_exceptions=False) as client:
-            response = client.get("/test/secret_error")
+            response = client.get("/api/test/secret_error")
 
             body = response.json()
             # Should not expose the actual exception message
