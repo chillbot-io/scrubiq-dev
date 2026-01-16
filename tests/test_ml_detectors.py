@@ -48,7 +48,8 @@ def config():
 @pytest.fixture(scope="module")
 def onnx_detector(config):
     """Create ONNX detector. FAILS if models not available."""
-    detector = ONNXDetector(config.models_dir)
+    # Use PHI-BERT as the concrete ONNX detector for testing base class behavior
+    detector = PHIBertONNXDetector(config.models_dir)
     assert detector.is_available(), \
         f"ONNX detector not available (models not loaded from {config.models_dir})"
     return detector
