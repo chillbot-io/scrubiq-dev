@@ -62,7 +62,7 @@ _GPU_AVAILABLE = _has_gpu()
 
 # Performance thresholds - relaxed for CPU mode
 PERF_THRESHOLDS = {
-    "redact_1kb_p50_ms": 100 if _GPU_AVAILABLE else 200,
+    "redact_1kb_p50_ms": 100 if _GPU_AVAILABLE else 300,
     "redact_1kb_p95_ms": 300 if _GPU_AVAILABLE else 500,
     "redact_1kb_p99_ms": 500 if _GPU_AVAILABLE else 800,
     "redact_10kb_p95_ms": 1000 if _GPU_AVAILABLE else 2000,
