@@ -93,10 +93,10 @@ def redactor(samples):
 
         # Wait for models to be ready
         start = time.time()
-        while not cr.is_ready and time.time() - start < 60:
+        while not cr.is_models_ready() and time.time() - start < 60:
             time.sleep(0.1)
 
-        assert cr.is_ready, "Pipeline not ready after 60s timeout"
+        assert cr.is_models_ready(), "Pipeline not ready after 60s timeout"
 
         yield cr
 
