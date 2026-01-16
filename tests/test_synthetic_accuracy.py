@@ -81,24 +81,34 @@ def redactor(samples):
 
     Depends on samples fixture to ensure fixtures are available before
     attempting expensive model loading.
+
+    HARDCORE: Fails fast if models aren't available rather than waiting.
     """
     import tempfile
     from chief_resident import ChiefResident
     from chief_resident.config import Config
+    from conftest import DATA_DIR, MODELS_DIR
 
-    # Use temp directory to avoid environment pollution
-    with tempfile.TemporaryDirectory() as td:
-        config = Config(data_dir=Path(td))
-        cr = ChiefResident(config, pin="283746")
+    # HARDCORE: Fail fast if no models directory
+    assert DATA_DIR and MODELS_DIR and MODELS_DIR.exists(), (
+        f"HARDCORE FAILURE: Models directory not found. "
+        f"DATA_DIR={DATA_DIR}, MODELS_DIR={MODELS_DIR}. "
+        f"These tests measure ML accuracy and require actual models."
+    )
 
-        # Wait for models to be ready
-        start = time.time()
-        while not cr.is_models_ready() and time.time() - start < 60:
-            time.sleep(0.1)
+    config = Config(data_dir=DATA_DIR)
+    cr = ChiefResident(config, pin="283746")
 
-        assert cr.is_models_ready(), "Pipeline not ready after 60s timeout"
+    # Wait for models to be ready (short timeout since we verified they exist)
+    start = time.time()
+    while not cr.is_models_ready() and time.time() - start < 30:
+        time.sleep(0.1)
 
-        yield cr
+    assert cr.is_models_ready(), (
+        f"Pipeline not ready after 30s. Models exist at {MODELS_DIR} but failed to load."
+    )
+
+    yield cr
 
 
 @pytest.fixture(scope="module")
