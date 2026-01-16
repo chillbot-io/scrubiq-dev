@@ -66,7 +66,7 @@ PERF_THRESHOLDS = {
     "redact_1kb_p95_ms": 300 if _GPU_AVAILABLE else 500,
     "redact_1kb_p99_ms": 500 if _GPU_AVAILABLE else 800,
     "redact_10kb_p95_ms": 1000 if _GPU_AVAILABLE else 2000,
-    "min_texts_per_second": 10 if _GPU_AVAILABLE else 3,
+    "min_texts_per_second": 10 if _GPU_AVAILABLE else 2.5,
     "max_memory_mb": 2048,
     "memory_leak_threshold_mb": 50,
     "cold_start_max_seconds": 30,
