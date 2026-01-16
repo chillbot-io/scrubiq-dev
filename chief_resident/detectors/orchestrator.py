@@ -27,6 +27,7 @@ from .ml import PHIBertDetector, PIIBertDetector
 from .ml_onnx import PHIBertONNXDetector, PIIBertONNXDetector
 from .dictionaries import DictionaryDetector
 from .structured import extract_structured_phi, StructuredExtractionResult, post_process_ocr, map_span_to_original
+from ..pipeline.merger import filter_tracking_numbers
 
 # New domain-specific detectors
 from .secrets import SecretsDetector
@@ -301,7 +302,12 @@ class DetectorOrchestrator:
             all_spans.extend(other_spans)
         
         # Deduplicate spans (same position + text = duplicate)
-        return self._dedupe_spans(all_spans)
+        deduped = self._dedupe_spans(all_spans)
+
+        # Filter ML false positives: carrier names/tracking numbers detected as MRN
+        deduped = filter_tracking_numbers(deduped, text)
+
+        return deduped
 
     def detect_with_processed_text(self, text: str, timeout: float = DETECTOR_TIMEOUT) -> Tuple[List[Span], str]:
         """

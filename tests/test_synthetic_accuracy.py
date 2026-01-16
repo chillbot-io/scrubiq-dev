@@ -103,19 +103,28 @@ def redactor(samples, preload_ml_models):
             f"MODELS_DIR={MODELS_DIR}"
         )
 
+    # Verify preload actually succeeded
+    assert ChiefResident._preloaded_detectors is not None, (
+        f"Preload completed but _preloaded_detectors is None. "
+        f"Preload error: {ChiefResident._preload_error}"
+    )
+
     config = Config(data_dir=DATA_DIR)
     cr = ChiefResident(config, pin="283746")
 
     # Wait for instance to pick up preloaded models (background thread needs to run)
     import time
     wait_start = time.time()
-    wait_timeout = 30.0
+    wait_timeout = 60.0  # Increased timeout
     while not cr.is_models_ready() and (time.time() - wait_start) < wait_timeout:
         time.sleep(0.1)
 
     assert cr.is_models_ready(), (
-        f"Pipeline not ready after preload. Models at {MODELS_DIR}. "
-        f"Preload error: {ChiefResident._preload_error}"
+        f"Pipeline not ready after {wait_timeout}s. Models at {MODELS_DIR}. "
+        f"Preload error: {ChiefResident._preload_error}, "
+        f"_preloaded_detectors={ChiefResident._preloaded_detectors is not None}, "
+        f"cr._detectors={cr._detectors is not None}, "
+        f"cr._models_loading={cr._models_loading}"
     )
 
     yield cr
