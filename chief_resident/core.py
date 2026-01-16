@@ -307,6 +307,19 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         if not self.is_unlocked:
             raise RuntimeError("Session not unlocked - call unlock() first")
 
+    def _clear_redaction_cache(self):
+        """
+        Clear any cached redaction-related state for PHI isolation.
+
+        SECURITY: Called when switching conversations to ensure PHI from one
+        conversation doesn't leak into another through cached state.
+
+        Currently no redaction caching is implemented, but this method
+        provides a hook for future caching mechanisms.
+        """
+        # Currently no-op - implement cache clearing when caching is added
+        pass
+
     # =========================================================================
     # AUTHENTICATION
     # =========================================================================
