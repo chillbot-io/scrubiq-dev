@@ -786,10 +786,13 @@ class TestFalsePositivesBusiness:
 
     def test_tracking_numbers_not_id(self, orchestrator):
         """Shipping tracking numbers should not be detected as PHI."""
+        # Note: These must be VALID tracking numbers (pass checksum validation)
+        # so the checksum detector identifies them as TRACKING_NUMBER
+        # and prevents ML false positives as MRN/SSN
         texts = [
             "UPS: 1Z999AA10123456784",
             "FedEx: 123456789012",
-            "USPS: 9400111899223456789012",
+            "USPS: 9400111899223456789017",  # Valid check digit is 7, not 2
         ]
         for text in texts:
             spans = orchestrator.detect(text)
