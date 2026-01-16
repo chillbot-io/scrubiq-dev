@@ -85,7 +85,7 @@ def cmd_tokens(args):
             return
 
         for t in tokens:
-            print(f"{t['token']}: {t['original']} ({t['type']})")
+            print(f"{t['token']}: {t['safe_harbor']} ({t['type']})")
 
 
 def cmd_audit(args):
