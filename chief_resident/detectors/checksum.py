@@ -441,6 +441,12 @@ CHECKSUM_PATTERNS = [
     # Real SSNs don't have letters adjacent to them
     (re.compile(r'(?<![A-Za-z-])(\d{3}-\d{2}-\d{4})(?![A-Za-z])'), 'SSN', validate_ssn),
     (re.compile(r'(?<![A-Za-z])(\d{3}\s\d{2}\s\d{4})(?![A-Za-z])'), 'SSN', validate_ssn),
+    # Evasion resistance: spaces around dashes (e.g., "123 - 45 - 6789")
+    (re.compile(r'(?<![A-Za-z-])(\d{3}\s*-\s*\d{2}\s*-\s*\d{4})(?![A-Za-z])'), 'SSN', validate_ssn),
+    # Evasion resistance: multiple spaces (e.g., "123  45  6789")
+    (re.compile(r'(?<![A-Za-z])(\d{3}\s{2,}\d{2}\s{2,}\d{4})(?![A-Za-z])'), 'SSN', validate_ssn),
+    # Evasion resistance: space between every digit (e.g., "1 2 3 - 4 5 - 6 7 8 9")
+    (re.compile(r'(?<![A-Za-z\d])(\d\s+\d\s+\d\s*-?\s*\d\s+\d\s*-?\s*\d\s+\d\s+\d\s+\d)(?![A-Za-z\d])'), 'SSN', validate_ssn),
     # Bare 9-digit SSN - labeled context required to avoid false positives
     (re.compile(r'(?:SSN|social\s*security)[:\s#]*(\d{9})\b', re.I), 'SSN', validate_ssn),
 
