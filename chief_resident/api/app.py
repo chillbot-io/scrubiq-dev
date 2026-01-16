@@ -539,6 +539,12 @@ def create_app(config: "Config | None" = None) -> FastAPI:
                 return FileResponse(index_path)
 
             raise HTTPException(404, "Not found")
+
+        # Re-register health endpoint AFTER SPA catch-all
+        # This ensures slowapi finds the health handler (not SPA) since it returns LAST match
+        from .routes.admin import health as health_handler
+        app.add_api_route("/health", health_handler, methods=["GET"])
+        logger.debug("Re-registered /health after SPA catch-all for rate limit exemption")
     else:
         logger.info(f"No ui/dist found at {ui_dist} - static serving disabled")
         logger.info("Run 'cd ui && npm run build' to enable production mode")
