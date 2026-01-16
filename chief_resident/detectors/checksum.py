@@ -450,9 +450,9 @@ CHECKSUM_PATTERNS = [
     # Bare 9-digit SSN - labeled context required to avoid false positives
     (re.compile(r'(?:SSN|social\s*security)[:\s#]*(\d{9})\b', re.I), 'SSN', validate_ssn),
 
-    # Credit Card - various formats
-    (re.compile(r'\b(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})\b'), 'CREDIT_CARD', validate_credit_card),
-    (re.compile(r'\b(\d{4}[-\s]?\d{6}[-\s]?\d{5})\b'), 'CREDIT_CARD', validate_credit_card),  # Amex
+    # Credit Card - various formats (evasion resistance: accept -, space, dot, underscore as separators)
+    (re.compile(r'\b(\d{4}[-\s._]?\d{4}[-\s._]?\d{4}[-\s._]?\d{4})\b'), 'CREDIT_CARD', validate_credit_card),
+    (re.compile(r'\b(\d{4}[-\s._]?\d{6}[-\s._]?\d{5})\b'), 'CREDIT_CARD', validate_credit_card),  # Amex
     # Continuous 13-19 digits (let Luhn + prefix validation filter)
     (re.compile(r'\b(\d{13,19})\b'), 'CREDIT_CARD', validate_credit_card),
 
