@@ -30,23 +30,34 @@ def _find_data_dir() -> Path:
     # 1. Explicit env var (highest priority)
     if env_home := os.environ.get("CHIEF_RESIDENT_HOME"):
         path = Path(env_home)
-        if path.exists():
+        if path.exists() and _has_models(path / "models"):
             return path
 
-    # 2. Check local project directory
+    # 2. Check relative to this file (repo/.chief_resident)
+    repo_dir = Path(__file__).parent.parent / ".chief_resident"
+    if repo_dir.exists() and _has_models(repo_dir / "models"):
+        return repo_dir
+
+    # 3. Check local project directory (cwd/.chief_resident)
     local_dir = Path.cwd() / ".chief_resident"
     if local_dir.exists() and _has_models(local_dir / "models"):
         return local_dir
 
-    # 3. Check home directory
+    # 4. Check home directory (~/.chief_resident)
     home_dir = Path.home() / ".chief_resident"
     if home_dir.exists() and _has_models(home_dir / "models"):
         return home_dir
 
-    # 4. Check relative to this file (for CI/CD)
-    repo_dir = Path(__file__).parent.parent / ".chief_resident"
-    if repo_dir.exists() and _has_models(repo_dir / "models"):
-        return repo_dir
+    # 5. Check common development locations
+    dev_locations = [
+        Path("/root/chief_resident/.chief_resident"),
+        Path("/root/chief-resident/.chief_resident"),
+        Path.home() / "chief_resident" / ".chief_resident",
+        Path.home() / "chief-resident" / ".chief_resident",
+    ]
+    for loc in dev_locations:
+        if loc.exists() and _has_models(loc / "models"):
+            return loc
 
     return None
 
