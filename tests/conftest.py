@@ -191,3 +191,23 @@ def reset_sdk_singleton(tmp_path):
         os.environ["CHIEF_RESIDENT_HOME"] = old_home
     elif "CHIEF_RESIDENT_HOME" in os.environ:
         del os.environ["CHIEF_RESIDENT_HOME"]
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """
+    Reset the rate limiter state before each test.
+
+    This ensures test isolation - tests don't fail because previous
+    tests consumed rate limit quota.
+    """
+    from chief_resident.api.limiter import limiter, SLOWAPI_AVAILABLE
+
+    if SLOWAPI_AVAILABLE and limiter:
+        limiter.reset()
+
+    yield
+
+    # Also reset after test to clean up
+    if SLOWAPI_AVAILABLE and limiter:
+        limiter.reset()
