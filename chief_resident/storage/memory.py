@@ -183,12 +183,17 @@ class MemoryStore:
         source_message_id: Optional[str] = None,
     ) -> Memory:
         """Store an extracted memory.
-        
+
         Raises:
             ValueError: If fact contains raw PHI (must use tokens instead)
+            ValueError: If confidence is outside [0, 1] range
         """
         # SECURITY: Validate no raw PHI in fact
         _validate_memory_fact(fact)
+
+        # Validate confidence bounds
+        if not 0 <= confidence <= 1:
+            raise ValueError(f"confidence must be between 0 and 1, got {confidence}")
         
         memory_id = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
