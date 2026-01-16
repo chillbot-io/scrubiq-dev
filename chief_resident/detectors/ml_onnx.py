@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import List, Optional, Dict, Tuple
 
 from ..types import Span, Tier
-from ..constants import NON_NAME_WORDS, NAME_CONNECTORS, BERT_MAX_LENGTH
+from ..constants import NON_NAME_WORDS, NAME_CONNECTORS, BERT_MAX_LENGTH, PRODUCT_CODE_PREFIXES
 from .base import BaseDetector
 from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 
@@ -694,6 +694,14 @@ class ONNXDetector(BaseDetector):
         if entity_type == "NAME" or entity_type.startswith("NAME_"):
             end = self._trim_name_span_end(text, start, end)
             if start >= end:
+                return None
+
+        # Filter product codes falsely detected as MRN/ID (defense layer 2)
+        # "SKU-123-45-6789" looks like an ID but is a product code
+        if entity_type in ("ID", "MRN"):
+            span_text = text[start:end]
+            first_part = span_text.split('-')[0].split('_')[0].split('#')[0].lower()
+            if first_part in PRODUCT_CODE_PREFIXES:
                 return None
 
         # Map to canonical type

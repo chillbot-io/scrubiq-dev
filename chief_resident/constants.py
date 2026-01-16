@@ -51,6 +51,7 @@ __all__ = [
     "BERT_MAX_LENGTH",
     "NON_NAME_WORDS",
     "NAME_CONNECTORS",
+    "PRODUCT_CODE_PREFIXES",
     # Pagination
     "DEFAULT_CONVERSATION_LIMIT",
     "DEFAULT_AUDIT_LIMIT",
@@ -139,6 +140,14 @@ NON_NAME_WORDS = frozenset({
 NAME_CONNECTORS = frozenset({
     'van', 'von', 'de', 'del', 'della', 'la', 'le', 'du', 'dos', 'das',
     'ben', 'ibn', 'bin', 'al', 'el', 'y', 'di', 'da', 'der', 'den', 'ter',
+})
+
+# Product/inventory code prefixes - NOT medical record numbers
+# ML models mistake "SKU-123-45-6789" for MRN because numeric part looks like ID
+PRODUCT_CODE_PREFIXES = frozenset({
+    'sku', 'item', 'part', 'model', 'ref', 'cat', 'inv', 'po', 'so',
+    'lot', 'batch', 'ser', 'prod', 'art', 'stock', 'upc', 'ean',
+    'asin', 'isbn', 'gtin', 'mpn', 'oem', 'ndc', 'abc', 'xyz',
 })
 
 # --- PAGINATION DEFAULTS ---
