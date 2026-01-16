@@ -673,55 +673,72 @@ def _build_char_map(original: str, processed: str) -> List[int]:
     return char_map
 
 
-def map_processed_to_original(processed_pos: int, char_map: List[int]) -> int:
+def map_processed_to_original(processed_pos: int, char_map: List[int], strict: bool = False) -> int:
     """
     Map a position in processed text back to position in original text.
-    
+
     Args:
         processed_pos: Position in processed (post-OCR-fix) text
         char_map: Character map from post_process_ocr
-        
+        strict: If True, raise ValueError for out-of-bounds positions
+
     Returns:
         Corresponding position in original text
+
+    Raises:
+        ValueError: If strict=True and position is out of bounds
     """
     if not char_map:
         return processed_pos
-    
+
     if processed_pos < 0:
+        if strict:
+            raise ValueError(f"Position {processed_pos} is negative")
         return 0
-    
+
     if processed_pos >= len(char_map):
+        if strict:
+            raise ValueError(f"Position {processed_pos} exceeds char_map length {len(char_map)}")
         # Beyond end of map - return last mapped position + offset
         if char_map:
             return char_map[-1] + (processed_pos - len(char_map) + 1)
         return processed_pos
-    
+
     return char_map[processed_pos]
 
 
 def map_span_to_original(
-    span_start: int, 
-    span_end: int, 
+    span_start: int,
+    span_end: int,
     span_text: str,
     char_map: List[int],
     original_text: str
 ) -> Tuple[int, int]:
     """
     Map a span from processed text coordinates to original text coordinates.
-    
+
     Args:
         span_start: Start position in processed text
-        span_end: End position in processed text  
+        span_end: End position in processed text
         span_text: The text content of the span
         char_map: Character map from post_process_ocr
         original_text: The original (pre-OCR-fix) text
-        
+
     Returns:
         Tuple of (original_start, original_end)
+
+    Raises:
+        ValueError: If span positions are out of bounds for the char_map
     """
     if not char_map:
         return span_start, span_end
-    
+
+    # Validate span positions are within char_map bounds
+    if span_start < 0 or span_start >= len(char_map):
+        raise ValueError(f"span_start {span_start} out of bounds for char_map of length {len(char_map)}")
+    if span_end < 0 or span_end > len(char_map):
+        raise ValueError(f"span_end {span_end} out of bounds for char_map of length {len(char_map)}")
+
     # Map start and end positions
     orig_start = map_processed_to_original(span_start, char_map)
     

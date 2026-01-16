@@ -229,7 +229,7 @@ class TestListAudits:
         mock_chief_resident.get_audit_entries.return_value = [
             {
                 "sequence": 1,
-                "event": "VAULT_UNLOCK",
+                "event": "SESSION_UNLOCK",
                 "timestamp": "2024-01-15T10:30:00Z",
                 "data": {"ip": "127.0.0.1"},
             },
@@ -247,7 +247,7 @@ class TestListAudits:
         data = response.json()
         assert len(data) == 2
         assert data[0]["sequence"] == 1
-        assert data[0]["event"] == "VAULT_UNLOCK"
+        assert data[0]["event"] == "SESSION_UNLOCK"
         assert data[1]["sequence"] == 2
 
     def test_respects_limit_parameter(self, client, mock_chief_resident):
@@ -328,12 +328,12 @@ class TestReviewSchemas:
         """AuditEntry should accept valid data."""
         entry = AuditEntry(
             sequence=1,
-            event="VAULT_UNLOCK",
+            event="SESSION_UNLOCK",
             timestamp="2024-01-15T10:30:00Z",
             data={"ip": "127.0.0.1"},
         )
         assert entry.sequence == 1
-        assert entry.event == "VAULT_UNLOCK"
+        assert entry.event == "SESSION_UNLOCK"
 
     def test_audit_verify_response_schema(self):
         """AuditVerifyResponse should accept valid data."""
@@ -383,7 +383,7 @@ class TestAuditIntegration:
     """Integration tests for audit log with real ChiefResident."""
 
     def test_audit_log_has_unlock_event(self, integration_client, real_chief_resident):
-        """Audit log should contain VAULT_UNLOCK event after unlock."""
+        """Audit log should contain SESSION_UNLOCK event after unlock."""
         response = integration_client.get("/audits")
 
         assert response.status_code == 200
@@ -393,7 +393,7 @@ class TestAuditIntegration:
         # Should have at least the unlock event
         assert len(data) >= 1
         events = [e["event"] for e in data]
-        assert "VAULT_UNLOCK" in events
+        assert "SESSION_UNLOCK" in events
 
     def test_audit_entries_have_required_fields(self, integration_client):
         """Audit entries should have all required fields."""

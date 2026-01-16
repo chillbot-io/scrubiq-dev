@@ -91,6 +91,8 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, created_at);
 
 -- Token mappings (scoped to conversation)
+-- Multiple rows per token allowed for variant storage (e.g., "John Smith" and "Smith" → same token)
+-- lookup_hash must be unique to ensure each value maps to exactly one token
 CREATE TABLE IF NOT EXISTS tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL,
@@ -100,7 +102,7 @@ CREATE TABLE IF NOT EXISTS tokens (
     encrypted_value BLOB NOT NULL,
     encrypted_safe_harbor BLOB,
     created_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(session_id, token)
+    UNIQUE(session_id, lookup_hash)
 );
 
 CREATE INDEX IF NOT EXISTS idx_tokens_session ON tokens(session_id);

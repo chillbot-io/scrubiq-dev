@@ -563,18 +563,18 @@ class TestGetAllVariants:
 
         assert "John Smith" in variants
 
-    def test_returns_original_for_single_token(self, token_store):
-        """Should return original value (variants share same token row due to UNIQUE constraint)."""
-        # Note: Due to UNIQUE(session_id, token) constraint, add_variant
-        # cannot store multiple values per token - it's INSERT OR IGNORE
+    def test_returns_all_variants_for_token(self, token_store):
+        """Should return all variants stored for a token."""
+        # With UNIQUE(session_id, lookup_hash), multiple values per token are allowed
         token = token_store.get_or_create("John Smith", "NAME_PATIENT")
         token_store.add_variant(token, "J. Smith", "NAME_PATIENT")
 
         variants = token_store.get_all_variants(token)
 
-        # Only original value is stored (variant insert is ignored)
-        assert len(variants) == 1
+        # Both original and variant are stored
+        assert len(variants) == 2
         assert "John Smith" in variants
+        assert "J. Smith" in variants
 
     def test_returns_empty_for_unknown(self, token_store):
         """Should return empty list for unknown token."""
@@ -818,16 +818,12 @@ class TestErrorHandling:
         variants = store.get_all_variants("[PATIENT_1]")
         assert variants == []
 
-    def test_add_variant_limited_by_unique_constraint(self, temp_db, key_manager):
-        """KNOWN LIMITATION: add_variant silently fails due to UNIQUE(session_id, token).
+    def test_add_variant_stores_new_row(self, temp_db, key_manager):
+        """add_variant successfully stores variants with UNIQUE(session_id, lookup_hash).
 
-        The tokens table has UNIQUE(session_id, token) constraint.
-        This means add_variant can only insert one row per token per session.
-        Subsequent calls with the same token are silently ignored by INSERT OR IGNORE.
-
-        Fuzzy matching still works via _find_fuzzy_match which decrypts existing
-        values and compares them, so partial names like "Smith" matching "John Smith"
-        works. But the fast-path hash lookup for explicit variants doesn't work.
+        The tokens table has UNIQUE(session_id, lookup_hash) constraint.
+        This allows multiple rows per token (for variants) but prevents
+        duplicate hash lookups.
         """
         store = TokenStore(temp_db, key_manager, "variant-limit-session")
 
@@ -840,7 +836,7 @@ class TestErrorHandling:
             ("variant-limit-session",)
         )["cnt"]
 
-        # Try to add variant - will silently fail due to UNIQUE constraint
+        # Add variant - should succeed and add a new row
         store.add_variant(token, "J.S.", "NAME_PATIENT")
 
         # Count rows after add_variant
@@ -849,14 +845,12 @@ class TestErrorHandling:
             ("variant-limit-session",)
         )["cnt"]
 
-        # Same count - INSERT OR IGNORE silently ignored the duplicate
-        assert after == before, f"Expected same row count due to UNIQUE constraint, got {before} -> {after}"
+        # New row added for variant
+        assert after == before + 1, f"Expected row count to increase, got {before} -> {after}"
 
-        # So looking up "J.S." will NOT find [PATIENT_1] via hash lookup
-        # but MAY find it via fuzzy matching (if implemented for initials)
+        # Looking up "J.S." now finds [PATIENT_1] via hash lookup
         result = store.get_or_create("J.S.", "NAME_PATIENT")
-        # Creates a new token because "J.S." isn't fuzzy-matched to "John Smith"
-        assert result == "[PATIENT_2]", f"Expected new token, got: {result}"
+        assert result == token, f"Expected same token {token}, got: {result}"
 
 
 # =============================================================================
