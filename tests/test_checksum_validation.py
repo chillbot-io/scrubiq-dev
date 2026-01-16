@@ -142,9 +142,11 @@ class TestValidateCreditCard:
         ("6011000000000004", True),  # Discover
         ("3530111333300000", True),  # JCB
 
-        # Invalid Luhn
-        ("4111111111111112", False),
-        ("1234567890123456", False),
+        # Invalid Luhn but valid prefix - over-detect for PHI safety
+        ("4111111111111112", True),  # Visa prefix, bad Luhn - still detect
+
+        # Invalid Luhn AND invalid prefix
+        ("1234567890123456", False),  # No valid card prefix
 
         # Invalid prefix
         ("0111111111111111", False),
