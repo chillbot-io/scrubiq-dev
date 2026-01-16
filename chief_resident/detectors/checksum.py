@@ -427,8 +427,10 @@ def validate_usps_tracking(tracking: str) -> Tuple[bool, float]:
 
 CHECKSUM_PATTERNS = [
     # SSN - various formats
-    (re.compile(r'\b(\d{3}-\d{2}-\d{4})\b'), 'SSN', validate_ssn),
-    (re.compile(r'\b(\d{3}\s\d{2}\s\d{4})\b'), 'SSN', validate_ssn),
+    # Use negative lookbehind/ahead to prevent matching inside product codes like SKU-123-45-6789
+    # Real SSNs don't have letters adjacent to them
+    (re.compile(r'(?<![A-Za-z-])(\d{3}-\d{2}-\d{4})(?![A-Za-z])'), 'SSN', validate_ssn),
+    (re.compile(r'(?<![A-Za-z])(\d{3}\s\d{2}\s\d{4})(?![A-Za-z])'), 'SSN', validate_ssn),
     # Bare 9-digit SSN - labeled context required to avoid false positives
     (re.compile(r'(?:SSN|social\s*security)[:\s#]*(\d{9})\b', re.I), 'SSN', validate_ssn),
 
