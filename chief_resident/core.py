@@ -191,7 +191,8 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
         self._uploads: Dict[str, UploadResult] = {}
         self._auth_lock = threading.Lock()
-        self._conversation_lock = threading.Lock()
+        # Use RLock (reentrant) because redact() acquires lock then calls create_conversation()
+        self._conversation_lock = threading.RLock()
         self._models_loading = False
         self._llm_loading = False
         self._background_threads: List[threading.Thread] = []
