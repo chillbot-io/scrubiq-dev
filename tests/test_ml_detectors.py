@@ -638,7 +638,7 @@ class TestPIIBertPyTorch:
 
 class TestDetectorErrorHandling:
     """Test error handling in detectors."""
-    
+
     def test_onnx_handles_special_characters(self, onnx_detector):
         """ONNX detector must not crash on special characters."""
         weird_inputs = [
@@ -646,9 +646,9 @@ class TestDetectorErrorHandling:
             "🏥 Patient 👨‍⚕️",
             "<script>alert('xss')</script>",
             "NULL; DROP TABLE patients;--",
-            "\x00\x01\x02",  # Control characters
+            "\x01\x02\x03",  # Control characters (not null - null tested separately)
         ]
-        
+
         unicode_errors = 0
         for weird in weird_inputs:
             try:
@@ -656,7 +656,7 @@ class TestDetectorErrorHandling:
                 assert isinstance(spans, list), f"Expected list for input: {repr(weird)}"
             except UnicodeError:
                 unicode_errors += 1
-        
+
         # At most one or two inputs should cause unicode errors
         assert unicode_errors <= 2, f"Too many UnicodeErrors: {unicode_errors}/5"
     
