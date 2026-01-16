@@ -400,13 +400,20 @@ class ONNXDetector(BaseDetector):
     # --- MAIN DETECTION ---
     def detect(self, text: str) -> List[Span]:
         """Run NER inference using ONNX runtime.
-        
+
         Handles long documents via chunking with overlap.
-        
+
         Returns list of Spans with detected entities.
+
+        Raises:
+            ValueError: If text contains null bytes
         """
         if not self._loaded or not self._session:
             return []
+
+        # Reject null bytes - they can cause issues with tokenizers and indicate corrupt input
+        if '\x00' in text:
+            raise ValueError("Text contains null bytes which are not allowed")
 
         try:
             # Fast path for short texts (most common case)
