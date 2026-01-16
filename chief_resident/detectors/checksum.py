@@ -29,33 +29,45 @@ def luhn_check(num: str) -> bool:
 def validate_ssn(ssn: str) -> Tuple[bool, float]:
     """
     Validate SSN format and structure.
-    
+
     Returns (True, confidence) for anything that LOOKS like an SSN.
     Security-first: Invalid area codes still detected with lower confidence.
-    
+
     Confidence levels:
     - 0.99: Fully valid SSN (valid area, group, serial)
     - 0.85: Invalid area (000, 666, 900+) but otherwise valid structure
     - 0.80: Invalid group (00) or serial (0000) but valid format
+
+    Security: Only accepts ASCII digits and standard separators (hyphen, space).
+    Rejects unicode digits and special characters to prevent evasion.
     """
-    digits = re.sub(r'\D', '', ssn)
+    # Strip leading/trailing whitespace
+    ssn = ssn.strip()
+
+    # Security: Only accept ASCII digits and standard separators
+    # This prevents evasion via unicode digits (１２３) or special chars (123@45#6789)
+    if not re.match(r'^[0-9\- ]+$', ssn):
+        return False, 0.0
+
+    # Extract only ASCII digits
+    digits = re.sub(r'[^0-9]', '', ssn)
     if len(digits) != 9:
         return False, 0.0
 
     area, group, serial = digits[:3], digits[3:5], digits[5:]
-    
+
     # Check for invalid patterns - still detect, but lower confidence
     confidence = 0.99
-    
+
     # Invalid area numbers (000, 666, 900-999)
     if area in ('000', '666') or area.startswith('9'):
         confidence = 0.85  # Still detect for safety
-    
+
     # Invalid group (00) - even lower confidence
     if group == '00':
         confidence = min(confidence, 0.80)
-    
-    # Invalid serial (0000) - even lower confidence  
+
+    # Invalid serial (0000) - even lower confidence
     if serial == '0000':
         confidence = min(confidence, 0.80)
 
