@@ -636,12 +636,18 @@ class TestNearMiss:
         assert len(isin_spans) == 0, "Invalid ISIN checksum detected"
 
     def test_credit_card_one_digit_off(self, checksum_detector):
-        """Credit card that fails Luhn by one digit."""
+        """Credit card that fails Luhn by one digit - still detected for PHI safety.
+
+        Over-detection policy: Valid prefix + invalid Luhn = still detect with lower confidence.
+        A typo in a real CC number is still PHI that needs protection.
+        """
         # Valid: 4111111111111111, Invalid: 4111111111111112
         text = "Card: 4111111111111112"
         spans = checksum_detector.detect(text)
         cc_spans = [s for s in spans if s.entity_type == 'CREDIT_CARD']
-        assert len(cc_spans) == 0, "Invalid Luhn card detected"
+        # Should be detected (over-detection) but with lower confidence than valid cards
+        assert len(cc_spans) >= 1, "Invalid Luhn card should still be detected (over-detection)"
+        assert cc_spans[0].confidence < 0.95, "Invalid Luhn should have lower confidence"
 
     def test_npi_wrong_checksum(self, checksum_detector):
         """NPI with wrong check digit."""

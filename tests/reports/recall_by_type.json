@@ -1,12 +1,12 @@
 {
   "NAME": {
-    "recall": 0.766236513645018,
-    "detected": 3622,
+    "recall": 0.7751216416331711,
+    "detected": 3664,
     "total": 4727
   },
   "SSN": {
-    "recall": 0.8332329921733895,
-    "detected": 1384,
+    "recall": 0.8356411800120409,
+    "detected": 1388,
     "total": 1661
   },
   "ADDRESS": {
@@ -25,8 +25,8 @@
     "total": 1661
   },
   "BANK_ACCOUNT": {
-    "recall": 0.7850467289719626,
-    "detected": 672,
+    "recall": 0.7862149532710281,
+    "detected": 673,
     "total": 856
   },
   "DRIVER_LICENSE": {
@@ -35,13 +35,13 @@
     "total": 752
   },
   "CREDIT_CARD": {
-    "recall": 0.30612244897959184,
-    "detected": 195,
+    "recall": 0.35949764521193095,
+    "detected": 229,
     "total": 637
   },
   "EMPLOYER": {
-    "recall": 0.9340232858990944,
-    "detected": 722,
+    "recall": 0.9379042690815006,
+    "detected": 725,
     "total": 773
   },
   "DATE": {

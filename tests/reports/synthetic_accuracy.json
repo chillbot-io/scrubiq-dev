@@ -1,19 +1,11 @@
 {
   "total_phi": 24287,
-  "detected": 20715,
-  "missed_count": 3572,
-  "recall": "0.8529",
-  "recall_pct": "85.29%",
+  "detected": 20799,
+  "missed_count": 3488,
+  "recall": "0.8564",
+  "recall_pct": "85.64%",
   "samples_tested": 2000,
   "missed": [
-    {
-      "sample_idx": 0,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
     {
       "sample_idx": 0,
       "type": "BANK_ACCOUNT",
@@ -45,14 +37,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "operative note"
-    },
-    {
-      "sample_idx": 5,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
     },
     {
       "sample_idx": 6,
@@ -288,14 +272,6 @@
     },
     {
       "sample_idx": 21,
-      "type": "CREDIT_CARD",
-      "text": "5555-4444-3333-2222",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 21,
       "type": "BANK_ACCOUNT",
       "text": "987654321",
       "difficulty": "medium",
@@ -461,14 +437,6 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "loan application"
-    },
-    {
-      "sample_idx": 33,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 33,
@@ -1047,14 +1015,6 @@
       "document_type": "emergency room triage note"
     },
     {
-      "sample_idx": 77,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 78,
       "type": "CREDIT_CARD",
       "text": "4111 1111 1111 l111",
@@ -1449,14 +1409,6 @@
     {
       "sample_idx": 95,
       "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "insurance claim form"
-    },
-    {
-      "sample_idx": 95,
-      "type": "NAME",
       "text": "Mark Smith",
       "difficulty": "medium",
       "category": "PHI",
@@ -1613,14 +1565,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "nursing assessment"
-    },
-    {
-      "sample_idx": 108,
-      "type": "SSN",
-      "text": "SS: 1 2 3 - 4 5 - 6 7 8 9",
-      "difficulty": "adversarial",
-      "category": "PHI",
-      "document_type": "appointment reminder (SMS style)"
     },
     {
       "sample_idx": 109,
@@ -2183,14 +2127,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 143,
-      "type": "EMPLOYER",
-      "text": "Tech Innovations",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
       "sample_idx": 144,
       "type": "FACILITY",
       "text": "Springfield Medical Center",
@@ -2631,14 +2567,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 168,
-      "type": "CREDIT_CARD",
-      "text": "4532 1118 3742 6154",
-      "difficulty": "broken",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
       "sample_idx": 169,
       "type": "NAME",
       "text": "John Smith",
@@ -2805,14 +2733,6 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 184,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 184,
@@ -3008,14 +2928,6 @@
     },
     {
       "sample_idx": 194,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 194,
       "type": "ADDRESS",
       "text": "Denver, Colorado",
       "difficulty": "medium",
@@ -3125,14 +3037,6 @@
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "operative note"
-    },
-    {
-      "sample_idx": 202,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "job application"
     },
     {
       "sample_idx": 202,
@@ -3426,14 +3330,6 @@
       "sample_idx": 223,
       "type": "CREDIT_CARD",
       "text": "4321",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 223,
-      "type": "EMPLOYER",
-      "text": "Tech Innovations",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -4159,14 +4055,6 @@
       "document_type": "financial advisor client notes"
     },
     {
-      "sample_idx": 284,
-      "type": "CREDIT_CARD",
-      "text": "3742 8901 2345 6104",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "financial advisor client notes"
-    },
-    {
       "sample_idx": 285,
       "type": "NAME",
       "text": "John Smith",
@@ -4269,14 +4157,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "radiology report (CT/MRI)"
-    },
-    {
-      "sample_idx": 293,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "loan application"
     },
     {
       "sample_idx": 294,
@@ -4712,14 +4592,6 @@
     },
     {
       "sample_idx": 325,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 325,
       "type": "CREDIT_CARD",
       "text": "4111-xxxx-xxxx-1234",
       "difficulty": "easy",
@@ -4754,14 +4626,6 @@
       "sample_idx": 326,
       "type": "CREDIT_CARD",
       "text": "1234",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 327,
-      "type": "NAME",
-      "text": "John Smith",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "social media account recovery"
@@ -5096,14 +4960,6 @@
     },
     {
       "sample_idx": 352,
-      "type": "NAME",
-      "text": "William \"Bill\" Thompson",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 352,
       "type": "BANK_ACCOUNT",
       "text": "First National Bank",
       "difficulty": "hard",
@@ -5141,14 +4997,6 @@
       "difficulty": "hard",
       "category": "PII",
       "document_type": "support ticket"
-    },
-    {
-      "sample_idx": 354,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
     },
     {
       "sample_idx": 354,
@@ -5447,14 +5295,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 377,
-      "type": "CREDIT_CARD",
-      "text": "VISA 4532 8901 2345 6789",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
       "sample_idx": 379,
       "type": "NAME",
       "text": "Jordan Riley Martinez",
@@ -5602,14 +5442,6 @@
       "sample_idx": 389,
       "type": "BANK_ACCOUNT",
       "text": "Wells Fargo",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "apartment rental application"
-    },
-    {
-      "sample_idx": 389,
-      "type": "CREDIT_CARD",
-      "text": "4916-3845-2201-6782",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "apartment rental application"
@@ -6434,14 +6266,6 @@
       "sample_idx": 439,
       "type": "NAME",
       "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "apartment rental application"
-    },
-    {
-      "sample_idx": 439,
-      "type": "CREDIT_CARD",
-      "text": "4123-4567-8910-1111",
       "difficulty": "easy",
       "category": "PII",
       "document_type": "apartment rental application"
@@ -7320,14 +7144,6 @@
     },
     {
       "sample_idx": 507,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 507,
       "type": "BANK_ACCOUNT",
       "text": "Bank of Springfield",
       "difficulty": "medium",
@@ -7938,14 +7754,6 @@
       "sample_idx": 546,
       "type": "DRIVER_LICENSE",
       "text": "CA 9876542",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "account signup confirmation"
-    },
-    {
-      "sample_idx": 546,
-      "type": "CREDIT_CARD",
-      "text": "4532 0198 7654 3210",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "account signup confirmation"
@@ -8576,24 +8384,8 @@
     },
     {
       "sample_idx": 588,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 588,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 588,
-      "type": "EMPLOYER",
-      "text": "ABC Manufacturing",
       "difficulty": "easy",
       "category": "PII",
       "document_type": "loan application"
@@ -8746,14 +8538,6 @@
       "sample_idx": 601,
       "type": "DRIVER_LICENSE",
       "text": "OR D-123456",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 601,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "employee onboarding form"
@@ -9432,14 +9216,6 @@
     },
     {
       "sample_idx": 647,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
-      "sample_idx": 647,
       "type": "BANK_ACCOUNT",
       "text": "987654321",
       "difficulty": "medium",
@@ -9514,14 +9290,6 @@
       "sample_idx": 653,
       "type": "SSN",
       "text": "9043",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 653,
-      "type": "CREDIT_CARD",
-      "text": "4532-0192-3456-7890",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "loan application"
@@ -9639,14 +9407,6 @@
       "document_type": "social worker assessment"
     },
     {
-      "sample_idx": 660,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 661,
       "type": "NAME",
       "text": "Thomas Riley",
@@ -9714,14 +9474,6 @@
       "sample_idx": 665,
       "type": "NAME",
       "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "background check consent"
-    },
-    {
-      "sample_idx": 665,
-      "type": "CREDIT_CARD",
-      "text": "4111-11-1111-1111",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "background check consent"
@@ -10384,14 +10136,6 @@
     },
     {
       "sample_idx": 719,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 719,
       "type": "CREDIT_CARD",
       "text": "1234-5678-9012-3456",
       "difficulty": "easy",
@@ -10605,14 +10349,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "medical records request"
-    },
-    {
-      "sample_idx": 736,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 736,
@@ -11016,14 +10752,6 @@
     },
     {
       "sample_idx": 763,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 763,
       "type": "BANK_ACCOUNT",
       "text": "1234",
       "difficulty": "medium",
@@ -11162,14 +10890,6 @@
       "sample_idx": 772,
       "type": "INCOME",
       "text": "124,500",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 772,
-      "type": "CREDIT_CARD",
-      "text": "4532-1118-9900-4321",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -11407,14 +11127,6 @@
       "document_type": "newsletter signup with profile"
     },
     {
-      "sample_idx": 796,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
       "sample_idx": 797,
       "type": "NAME",
       "text": "John Smith",
@@ -11565,14 +11277,6 @@
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "billing statement with itemized charges"
-    },
-    {
-      "sample_idx": 809,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "employee contact update form"
     },
     {
       "sample_idx": 809,
@@ -12341,14 +12045,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "lab results with interpretation"
-    },
-    {
-      "sample_idx": 868,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
     },
     {
       "sample_idx": 868,
@@ -13351,14 +13047,6 @@
       "document_type": "mortgage application excerpt"
     },
     {
-      "sample_idx": 925,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 928,
       "type": "NAME",
       "text": "John Smith",
@@ -13479,14 +13167,6 @@
       "document_type": "newsletter signup with profile"
     },
     {
-      "sample_idx": 936,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
       "sample_idx": 937,
       "type": "NAME",
       "text": "John Smith",
@@ -13517,14 +13197,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
-    },
-    {
-      "sample_idx": 939,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "job application"
     },
     {
       "sample_idx": 939,
@@ -13672,14 +13344,6 @@
     },
     {
       "sample_idx": 949,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 949,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
       "difficulty": "medium",
@@ -13730,14 +13394,6 @@
       "sample_idx": 952,
       "type": "BANK_ACCOUNT",
       "text": "85,000",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 952,
-      "type": "CREDIT_CARD",
-      "text": "4111 2345 6789 1234",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "employee onboarding form"
@@ -14607,14 +14263,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 1021,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 1022,
       "type": "STATE",
       "text": "IL",
@@ -14720,14 +14368,6 @@
     },
     {
       "sample_idx": 1028,
-      "type": "CREDIT_CARD",
-      "text": "4532-8765-9012-3456",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 1028,
       "type": "SSN",
       "text": "4219",
       "difficulty": "hard",
@@ -14773,14 +14413,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "oncology treatment summary"
-    },
-    {
-      "sample_idx": 1030,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
     },
     {
       "sample_idx": 1030,
@@ -14850,14 +14482,6 @@
       "sample_idx": 1037,
       "type": "SSN",
       "text": "9412",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "account signup confirmation"
-    },
-    {
-      "sample_idx": 1037,
-      "type": "CREDIT_CARD",
-      "text": "4532-1118-9907-2264",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "account signup confirmation"
@@ -14941,14 +14565,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "medical records request"
-    },
-    {
-      "sample_idx": 1043,
-      "type": "CREDIT_CARD",
-      "text": "4111 1111 4555 1234",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "employee contact update form"
     },
     {
       "sample_idx": 1044,
@@ -15328,24 +14944,8 @@
     },
     {
       "sample_idx": 1066,
-      "type": "NAME",
-      "text": "John Michael Rodriguez",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 1066,
       "type": "EMPLOYER",
       "text": "Silicon Dynamics",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 1066,
-      "type": "CREDIT_CARD",
-      "text": "4111-2222-3333-4444",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "newsletter signup with profile"
@@ -15461,14 +15061,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "OB/GYN prenatal visit note"
-    },
-    {
-      "sample_idx": 1075,
-      "type": "SSN",
-      "text": "SS: 1 2 3 - 4 5 - 6 7 8 9",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "workplace incident report"
     },
     {
       "sample_idx": 1075,
@@ -15653,14 +15245,6 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "termination paperwork"
-    },
-    {
-      "sample_idx": 1088,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
     },
     {
       "sample_idx": 1089,
@@ -16920,14 +16504,6 @@
     },
     {
       "sample_idx": 1167,
-      "type": "CREDIT_CARD",
-      "text": "4716-2345-6789-0123",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "benefits enrollment form"
-    },
-    {
-      "sample_idx": 1167,
       "type": "NAME",
       "text": "Michael J. Rodriguez",
       "difficulty": "hard",
@@ -16997,14 +16573,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
-    },
-    {
-      "sample_idx": 1174,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 1174,
@@ -17432,14 +17000,6 @@
     },
     {
       "sample_idx": 1206,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "employee contact update form"
-    },
-    {
-      "sample_idx": 1206,
       "type": "CREDIT_CARD",
       "text": "4321",
       "difficulty": "medium",
@@ -17509,14 +17069,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "referral letter between physicians"
-    },
-    {
-      "sample_idx": 1211,
-      "type": "CREDIT_CARD",
-      "text": "4098-1234-5678-9012",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "pay stub"
     },
     {
       "sample_idx": 1212,
@@ -18130,14 +17682,6 @@
       "sample_idx": 1256,
       "type": "NAME",
       "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "financial advisor client notes"
-    },
-    {
-      "sample_idx": 1256,
-      "type": "CREDIT_CARD",
-      "text": "4142 1234 5678 9010",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "financial advisor client notes"
@@ -18967,14 +18511,6 @@
       "document_type": "support ticket"
     },
     {
-      "sample_idx": 1304,
-      "type": "CREDIT_CARD",
-      "text": "4532-7610-9874-3291",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "support ticket"
-    },
-    {
       "sample_idx": 1305,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
@@ -19069,14 +18605,6 @@
       "difficulty": "broken",
       "category": "PII",
       "document_type": "investment account statement"
-    },
-    {
-      "sample_idx": 1314,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
     },
     {
       "sample_idx": 1314,
@@ -19970,14 +19498,6 @@
       "sample_idx": 1383,
       "type": "BANK_ACCOUNT",
       "text": "XX4579",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "financial advisor client notes"
-    },
-    {
-      "sample_idx": 1383,
-      "type": "CREDIT_CARD",
-      "text": "3782-456789-12345",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "financial advisor client notes"
@@ -20920,14 +20440,6 @@
     },
     {
       "sample_idx": 1450,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 1450,
       "type": "CREDIT_CARD",
       "text": "1234-5678-9012-3456",
       "difficulty": "medium",
@@ -21304,14 +20816,6 @@
     },
     {
       "sample_idx": 1474,
-      "type": "SSN",
-      "text": "1 2 3 - 4 5 - 6 7 8 9",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
-    },
-    {
-      "sample_idx": 1474,
       "type": "CREDIT_CARD",
       "text": "4l23",
       "difficulty": "adversarial",
@@ -21466,14 +20970,6 @@
       "sample_idx": 1487,
       "type": "NAME",
       "text": "William \"Bill\" Rodriguez",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 1487,
-      "type": "CREDIT_CARD",
-      "text": "Visa 4532 1110 9876 5432",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -21695,14 +21191,6 @@
       "document_type": "support ticket"
     },
     {
-      "sample_idx": 1497,
-      "type": "CREDIT_CARD",
-      "text": "4532-7890-3456-7891",
-      "difficulty": "broken",
-      "category": "PII",
-      "document_type": "support ticket"
-    },
-    {
       "sample_idx": 1498,
       "type": "NAME",
       "text": "Emily Smith",
@@ -21864,14 +21352,6 @@
     },
     {
       "sample_idx": 1511,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 1511,
       "type": "NAME",
       "text": "Summer R. Mitchell",
       "difficulty": "hard",
@@ -21954,14 +21434,6 @@
       "sample_idx": 1518,
       "type": "NAME",
       "text": "E. Richardson",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "apartment rental application"
-    },
-    {
-      "sample_idx": 1518,
-      "type": "CREDIT_CARD",
-      "text": "4532 0198 6745 3210",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "apartment rental application"
@@ -22178,14 +21650,6 @@
       "sample_idx": 1542,
       "type": "NAME",
       "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 1542,
-      "type": "BANK_ACCOUNT",
-      "text": "102-00-12345678",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -22488,14 +21952,6 @@
     },
     {
       "sample_idx": 1568,
-      "type": "SSN",
-      "text": "1 2 3 - 4 5 - 6 7 8 9",
-      "difficulty": "adversarial",
-      "category": "PHI",
-      "document_type": "explanation of benefits (EOB)"
-    },
-    {
-      "sample_idx": 1568,
       "type": "NAME",
       "text": "Mary Smith",
       "difficulty": "adversarial",
@@ -22666,14 +22122,6 @@
       "sample_idx": 1579,
       "type": "NAME",
       "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "support ticket"
-    },
-    {
-      "sample_idx": 1579,
-      "type": "CREDIT_CARD",
-      "text": "4111-1111-1111-1234",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "support ticket"
@@ -23528,14 +22976,6 @@
     },
     {
       "sample_idx": 1641,
-      "type": "NAME",
-      "text": "John Michael Rodriguez",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 1641,
       "type": "SSN",
       "text": "6789",
       "difficulty": "hard",
@@ -23685,14 +23125,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
-    },
-    {
-      "sample_idx": 1652,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
     },
     {
       "sample_idx": 1652,
@@ -23877,14 +23309,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "patient intake form (partially filled)"
-    },
-    {
-      "sample_idx": 1666,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
     },
     {
       "sample_idx": 1666,
@@ -24576,14 +24000,6 @@
     },
     {
       "sample_idx": 1717,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 1717,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
       "difficulty": "easy",
@@ -24696,14 +24112,6 @@
     },
     {
       "sample_idx": 1725,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
-    },
-    {
-      "sample_idx": 1725,
       "type": "SSN",
       "text": "123-45-****",
       "difficulty": "easy",
@@ -24762,14 +24170,6 @@
       "sample_idx": 1729,
       "type": "SSN",
       "text": "6789",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 1729,
-      "type": "CREDIT_CARD",
-      "text": "4111-2222-3333-4444",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "contact us form submission"
@@ -25391,14 +24791,6 @@
       "document_type": "tax form (W-2 style)"
     },
     {
-      "sample_idx": 1778,
-      "type": "CREDIT_CARD",
-      "text": "4532 1098 7654 3210",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "termination paperwork"
-    },
-    {
       "sample_idx": 1779,
       "type": "NAME",
       "text": "John Smith",
@@ -25888,14 +25280,6 @@
     },
     {
       "sample_idx": 1814,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
-      "sample_idx": 1814,
       "type": "CREDIT_CARD",
       "text": "6789",
       "difficulty": "medium",
@@ -25925,14 +25309,6 @@
       "difficulty": "adversarial",
       "category": "PII",
       "document_type": "bank statement"
-    },
-    {
-      "sample_idx": 1817,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
     },
     {
       "sample_idx": 1817,
@@ -26200,14 +25576,6 @@
     },
     {
       "sample_idx": 1835,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 1835,
       "type": "BANK_ACCOUNT",
       "text": "Bank of America",
       "difficulty": "medium",
@@ -26282,14 +25650,6 @@
       "sample_idx": 1842,
       "type": "SSN",
       "text": "8392",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
-    },
-    {
-      "sample_idx": 1842,
-      "type": "CREDIT_CARD",
-      "text": "4532-7651-9023-4410",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "credit report dispute letter"
@@ -27191,14 +26551,6 @@
       "document_type": "credit card application"
     },
     {
-      "sample_idx": 1912,
-      "type": "CREDIT_CARD",
-      "text": "4532 8901 2345 6789",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "warranty registration"
-    },
-    {
       "sample_idx": 1913,
       "type": "NAME",
       "text": "John Smith",
@@ -27229,14 +26581,6 @@
       "difficulty": "adversarial",
       "category": "PII",
       "document_type": "employee contact update form"
-    },
-    {
-      "sample_idx": 1919,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 1919,
@@ -27629,14 +26973,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "telehealth visit summary"
-    },
-    {
-      "sample_idx": 1938,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "job application"
     },
     {
       "sample_idx": 1938,
@@ -28120,14 +27456,6 @@
     },
     {
       "sample_idx": 1970,
-      "type": "CREDIT_CARD",
-      "text": "4532-7721-9004-3210",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 1970,
       "type": "DATE",
       "text": "09/25",
       "difficulty": "hard",
@@ -28535,6 +27863,14 @@
       "document_type": "social worker assessment"
     },
     {
+      "sample_idx": 1996,
+      "type": "NAME",
+      "text": "Michael Thompson",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "referral letter between physicians"
+    },
+    {
       "sample_idx": 1997,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 4O62",
@@ -28565,14 +27901,6 @@
       "difficulty": "broken",
       "category": "PII",
       "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 1999,
-      "type": "NAME",
-      "text": "John Smith",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "support ticket"
     },
     {
       "sample_idx": 1999,

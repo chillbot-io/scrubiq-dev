@@ -932,8 +932,8 @@ class TestCLIIntegration:
 
                 result = output.getvalue()
 
-                # Should show VAULT_UNLOCK event (from fixture setup)
-                assert "VAULT_UNLOCK" in result or "unlock" in result.lower(), \
+                # Should show SESSION_UNLOCK event (from fixture setup)
+                assert "SESSION_UNLOCK" in result or "unlock" in result.lower(), \
                     f"Expected audit to show unlock event, got: {result[:200]}"
 
     def test_tokens_command_with_real_cr(self, temp_data_dir, real_chief_resident):
