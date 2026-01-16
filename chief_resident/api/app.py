@@ -488,6 +488,16 @@ def create_app(config: "Config | None" = None) -> FastAPI:
     # Also mount at root for backward compatibility
     app.include_router(router)
     app.include_router(settings_router)
+
+    # Ensure health endpoints are exempt from rate limiting
+    # This is done explicitly here after routes are included to guarantee
+    # the exemption is registered regardless of import order
+    if _SLOWAPI_AVAILABLE and _limiter:
+        from .routes.admin import health
+        exempt_name = f"{health.__module__}.{health.__name__}"
+        _limiter._exempt_routes.add(exempt_name)
+        logger.debug(f"Exempt routes: {_limiter._exempt_routes}")
+
     # STATIC FILE SERVING (production only)
     ui_dist = Path(__file__).parent.parent.parent / "ui" / "dist"
     
