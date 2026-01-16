@@ -532,19 +532,18 @@ class TestDatabaseEncryption:
 
     def test_encryption_key_warning_without_sqlcipher(self, temp_db_path):
         """Should warn when encryption key provided but SQLCipher unavailable."""
-        from chief_resident.storage.database import _SQLCIPHER_AVAILABLE
+        from unittest.mock import patch
 
-        if _SQLCIPHER_AVAILABLE:
-            pytest.skip("SQLCipher is available - test not applicable")
+        # Mock SQLCipher as unavailable to test this code path regardless of installation
+        with patch('chief_resident.storage.database._SQLCIPHER_AVAILABLE', False):
+            # Create database with encryption key but no SQLCipher
+            encryption_key = b"0123456789abcdef0123456789abcdef"
+            db = Database(temp_db_path, encryption_key=encryption_key)
 
-        # Create database with encryption key but no SQLCipher
-        encryption_key = b"0123456789abcdef0123456789abcdef"
-        db = Database(temp_db_path, encryption_key=encryption_key)
-
-        # This should work but not actually encrypt
-        db.connect()
-        assert db.is_encrypted is False  # No encryption without SQLCipher
-        db.close()
+            # This should work but not actually encrypt
+            db.connect()
+            assert db.is_encrypted is False  # No encryption without SQLCipher
+            db.close()
 
     def test_encryption_with_sqlcipher(self, temp_db_path):
         """Database should be encrypted when SQLCipher available and key provided."""
