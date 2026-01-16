@@ -502,12 +502,17 @@ class TestMedicareCardParser:
         # validated may be False due to position 7 conflict
 
     def test_extract_invalid_mbi(self, parser):
-        """Invalid MBI should be extracted but not validated."""
-        text = "MEDICARE ID: INVALIDMBI00"
+        """MBI with excluded character should be extracted but fail validation.
+
+        MBI excludes S,L,O,I,B,Z in alpha positions. Using 'S' in position 2
+        creates a structurally valid but semantically invalid MBI.
+        """
+        # 1SG4TE5MK72 - 'S' is excluded from alpha positions per CMS rules
+        text = "MEDICARE ID: 1SG4TE5MK72"
         fields = parser.extract_fields(text)
 
         assert 'mbi' in fields, f"MBI should be extracted from: {text}. Got fields: {list(fields.keys())}"
-        assert fields['mbi'].validated is False, "Invalid MBI should not be validated"
+        assert fields['mbi'].validated is False, "MBI with excluded char 'S' should fail validation"
 
     def test_extract_legacy_hicn(self, parser):
         """Extract legacy HICN (SSN-based)."""
