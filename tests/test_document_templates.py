@@ -484,22 +484,27 @@ class TestMedicareCardParser:
     def test_extract_mbi(self, parser):
         """Extract Medicare Beneficiary Identifier.
 
-        Note: The extraction regex in the source has different position
-        requirements than the validation function, causing a conflict.
-        The extraction pattern requires [A-Z] at position 7 (index 6)
-        while validation requires a digit there.
+        MBI format (CMS standard): N-C-AN-N-C-AN-N-C-C-NN
+        Where N=numeric, C=alpha (excluding S,L,O,I,B,Z), AN=alphanumeric
 
-        Using an MBI that matches the extraction regex pattern:
-        [0-9][A-Z][A-Z0-9][0-9][A-Z][0-9][A-Z][A-Z0-9]{2}[0-9]{2}
+        Using a valid MBI: 1AC2DE5MF45
+        - pos 0: 1 (N)
+        - pos 1: A (C)
+        - pos 2: C (AN)
+        - pos 3: 2 (N)
+        - pos 4: D (C)
+        - pos 5: E (AN)
+        - pos 6: 5 (N)
+        - pos 7: M (C)
+        - pos 8: F (C)
+        - pos 9-10: 45 (NN)
         """
-        # This matches extraction regex: 1-A-C-2-D-5-M-F-G-4-5
-        text = "MBI: 1AC2D5MFG45"
+        text = "MBI: 1AC2DE5MF45"
         fields = parser.extract_fields(text)
 
         assert 'mbi' in fields
         assert fields['mbi'].phi_category == PHICategory.HEALTH_PLAN_ID
-        # Validation will fail due to regex/validation mismatch in source
-        # validated may be False due to position 7 conflict
+        assert fields['mbi'].validated is True  # Valid MBI format
 
     def test_extract_invalid_mbi(self, parser):
         """MBI with excluded character should be extracted but fail validation.
@@ -759,10 +764,10 @@ class TestMainAPIFunctions:
 
     def test_parse_document_auto_detect(self):
         """parse_document auto-detects type."""
-        # Use MBI that matches extraction regex pattern
+        # Use valid MBI format: N-C-AN-N-C-AN-N-C-C-NN
         text = """
         MEDICARE
-        MBI: 1AC2D5MFG45
+        MBI: 1AC2DE5MF45
         PART A: 01/01/2020
         """
         result = parse_document(text)
