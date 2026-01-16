@@ -1,22 +1,22 @@
 {
-  "total_missed": 3572,
+  "total_missed": 3488,
   "by_type": {
-    "NAME": 1105,
-    "BANK_ACCOUNT": 184,
-    "CREDIT_CARD": 442,
+    "BANK_ACCOUNT": 183,
+    "CREDIT_CARD": 408,
+    "NAME": 1063,
     "MRN": 283,
     "FACILITY": 320,
     "AGE": 77,
     "DRIVER_LICENSE": 139,
     "MEDICATION": 77,
-    "SSN": 277,
+    "SSN": 273,
     "ADDRESS": 102,
     "ZIP": 55,
     "HEALTH_PLAN_ID": 148,
     "GENDER": 1,
     "PHONE": 20,
     "DATE": 19,
-    "EMPLOYER": 51,
+    "EMPLOYER": 48,
     "COST": 14,
     "IDENTIFIER": 3,
     "": 6,
@@ -89,15 +89,6 @@
   "details": [
     {
       "sample_idx": 0,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out regard...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
-      "sample_idx": 0,
       "type": "BANK_ACCOUNT",
       "text": "987654321",
       "context": "...ly, my bank account number is 987654321, and my SSN is 123-45-6789. I...",
@@ -131,15 +122,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "operative note"
-    },
-    {
-      "sample_idx": 5,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...John Michael Smith\n123 Main Street\nAnytown, USA ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
     },
     {
       "sample_idx": 6,
@@ -404,15 +386,6 @@
     },
     {
       "sample_idx": 21,
-      "type": "CREDIT_CARD",
-      "text": "5555-4444-3333-2222",
-      "context": "...credit card number on file is 5555-4444-3333-2222. \nAlso, please provide your b...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 21,
       "type": "BANK_ACCOUNT",
       "text": "987654321",
       "context": "...bank account number, which is 987654321. \nAdditionally, ensure that w...",
@@ -599,15 +572,6 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "loan application"
-    },
-    {
-      "sample_idx": 33,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out to inq...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 33,
@@ -1258,15 +1222,6 @@
       "document_type": "emergency room triage note"
     },
     {
-      "sample_idx": 77,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out regard...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 78,
       "type": "CREDIT_CARD",
       "text": "4111 1111 1111 l111",
@@ -1710,15 +1665,6 @@
     {
       "sample_idx": 95,
       "type": "NAME",
-      "text": "John Smith",
-      "context": "...unnydale Hospital. My name is John Smith, and my date of birth is 07-1...",
-      "difficulty": "medium",
-      "category": "PHI",
-      "document_type": "insurance claim form"
-    },
-    {
-      "sample_idx": 95,
-      "type": "NAME",
       "text": "Mark Smith",
       "context": "...mation. Additionally, my son, Mark Smith, can be contacted at (555) 98...",
       "difficulty": "medium",
@@ -1895,15 +1841,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "nursing assessment"
-    },
-    {
-      "sample_idx": 108,
-      "type": "SSN",
-      "text": "SS: 1 2 3 - 4 5 - 6 7 8 9",
-      "context": "...ringfieldclinic.org.\n\nSocial: SS: 1 2 3 - 4 5 - 6 7 8 9. Age 61. Wife Elaine Wilson n...",
-      "difficulty": "adversarial",
-      "category": "PHI",
-      "document_type": "appointment reminder (SMS style)"
     },
     {
       "sample_idx": 109,
@@ -2536,15 +2473,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 143,
-      "type": "EMPLOYER",
-      "text": "Tech Innovations",
-      "context": "...\n\nCurrently, I am employed at Tech Innovations as a Senior Software Engineer...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
       "sample_idx": 144,
       "type": "FACILITY",
       "text": "Springfield Medical Center",
@@ -3040,15 +2968,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 168,
-      "type": "CREDIT_CARD",
-      "text": "4532 1118 3742 6154",
-      "context": "...45.67 on my Visa credit card (4532 1118 3742 6154), which concerns me deeply.\n\n...",
-      "difficulty": "broken",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
       "sample_idx": 169,
       "type": "NAME",
       "text": "John Smith",
@@ -3236,15 +3155,6 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 184,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...Customer Support,\n\nMy name is John Smith and I hope this message finds...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 184,
@@ -3464,15 +3374,6 @@
     },
     {
       "sample_idx": 194,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out regard...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 194,
       "type": "ADDRESS",
       "text": "Denver, Colorado",
       "context": "...85, and I currently reside in Denver, Colorado. My phone number is 303-555-1...",
@@ -3596,15 +3497,6 @@
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "operative note"
-    },
-    {
-      "sample_idx": 202,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...m It May Concern,\n\nMy name is John Smith, and I am applying for the da...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "job application"
     },
     {
       "sample_idx": 202,
@@ -3935,15 +3827,6 @@
       "type": "CREDIT_CARD",
       "text": "4321",
       "context": "...nal Bank, account number 987654321, and my credit card on file e...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 223,
-      "type": "EMPLOYER",
-      "text": "Tech Innovations",
-      "context": "...5,000, and I am employed with Tech Innovations, where I have worked for the ...",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -4759,15 +4642,6 @@
       "document_type": "financial advisor client notes"
     },
     {
-      "sample_idx": 284,
-      "type": "CREDIT_CARD",
-      "text": "3742 8901 2345 6104",
-      "context": "...ew credit card spending (AMEX 3742 8901 2345 6104)\n- Schedule follow-up in 2 we...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "financial advisor client notes"
-    },
-    {
       "sample_idx": 285,
       "type": "NAME",
       "text": "John Smith",
@@ -4883,15 +4757,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "radiology report (CT/MRI)"
-    },
-    {
-      "sample_idx": 293,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...Smith Enterprises. My name is John Smith, and my date of birth is Janu...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "loan application"
     },
     {
       "sample_idx": 294,
@@ -5381,15 +5246,6 @@
     },
     {
       "sample_idx": 325,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...ge finds you well. My name is John Michael Smith, and I am writing to inquire ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 325,
       "type": "CREDIT_CARD",
       "text": "4111-xxxx-xxxx-1234",
       "context": "...ses, my credit card number is 4111-xxxx-xxxx-1234, and my bank account number i...",
@@ -5429,15 +5285,6 @@
       "type": "CREDIT_CARD",
       "text": "1234",
       "context": "... credit card number ends with 1234, and I am currently employed ...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 327,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...Customer Service,\n\nMy name is John Smith, and I am writing to request ...",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "social media account recovery"
@@ -5813,15 +5660,6 @@
     },
     {
       "sample_idx": 352,
-      "type": "NAME",
-      "text": "William \"Bill\" Thompson",
-      "context": "...TechSolutions Inc. My name is William \"Bill\" Thompson, born on 05/17/1982. I recent...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 352,
       "type": "BANK_ACCOUNT",
       "text": "First National Bank",
       "context": "...ctivity on my bank account at First National Bank (Account #678-9012-3456) that...",
@@ -5864,15 +5702,6 @@
       "difficulty": "hard",
       "category": "PII",
       "document_type": "support ticket"
-    },
-    {
-      "sample_idx": 354,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...e to be erroneous. My name is John Smith, born on March 2, 1990, with ...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
     },
     {
       "sample_idx": 354,
@@ -6208,15 +6037,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 377,
-      "type": "CREDIT_CARD",
-      "text": "VISA 4532 8901 2345 6789",
-      "context": "...rgo #8876-542310\nCredit Card: VISA 4532 8901 2345 6789 (Exp 09/25)\nDriver's License:...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
       "sample_idx": 379,
       "type": "NAME",
       "text": "Jordan Riley Martinez",
@@ -6383,15 +6203,6 @@
       "type": "BANK_ACCOUNT",
       "text": "Wells Fargo",
       "context": "...5599\n\nBank Information:\nBank: Wells Fargo\nAccount Number: 7294615023\nRo...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "apartment rental application"
-    },
-    {
-      "sample_idx": 389,
-      "type": "CREDIT_CARD",
-      "text": "4916-3845-2201-6782",
-      "context": "...ee Payment:\nCredit Card: Visa 4916-3845-2201-6782\nExpiration: 03/2025\n\nIP Addre...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "apartment rental application"
@@ -7319,15 +7130,6 @@
       "type": "NAME",
       "text": "John Michael Smith",
       "context": "...\n\nDear Rental Management,\n\nI, John Michael Smith, am writing to formally submi...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "apartment rental application"
-    },
-    {
-      "sample_idx": 439,
-      "type": "CREDIT_CARD",
-      "text": "4123-4567-8910-1111",
-      "context": "...nce, my credit card number is 4123-4567-8910-1111 (partial provided), and my ba...",
       "difficulty": "easy",
       "category": "PII",
       "document_type": "apartment rental application"
@@ -8315,15 +8117,6 @@
     },
     {
       "sample_idx": 507,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...Hello,\n\nMy name is John Smith, and I am reaching out to inq...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 507,
       "type": "BANK_ACCOUNT",
       "text": "Bank of Springfield",
       "context": "...ssociated with the account to Bank of Springfield, and my new account number is...",
@@ -9011,15 +8804,6 @@
       "type": "DRIVER_LICENSE",
       "text": "CA 9876542",
       "context": "...gits): 6289\nDriver's License: CA 9876542\nPhone: (415) 627-3391\nEmail: ...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "account signup confirmation"
-    },
-    {
-      "sample_idx": 546,
-      "type": "CREDIT_CARD",
-      "text": "4532 0198 7654 3210",
-      "context": "...\n\nInitial Credit Card Linked: 4532 0198 7654 3210\nExpiration: 12/2026, CVV: 472...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "account signup confirmation"
@@ -9728,27 +9512,9 @@
     },
     {
       "sample_idx": 588,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "... your institution. My name is John Michael Smith, born on 03/15/1985. My curre...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 588,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
       "context": "...ast four digits are included: **** **** **** 1234. My bank account number is 98...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 588,
-      "type": "EMPLOYER",
-      "text": "ABC Manufacturing",
-      "context": "...\n\nCurrently, I am employed at ABC Manufacturing as a Production Supervisor. M...",
       "difficulty": "easy",
       "category": "PII",
       "document_type": "loan application"
@@ -9920,15 +9686,6 @@
       "type": "DRIVER_LICENSE",
       "text": "OR D-123456",
       "context": "...tification:\nDriver's License: OR D-123456\nPassport Number: K8763294\n\nPa...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 601,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "context": "... (for expense reimbursement): 4111 2222 3333 4444\nExpiration: 12/25\n\nAdditional...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "employee onboarding form"
@@ -10691,15 +10448,6 @@
     },
     {
       "sample_idx": 647,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am writing to verify m...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
-      "sample_idx": 647,
       "type": "BANK_ACCOUNT",
       "text": "987654321",
       "context": "...and my bank account number is 987654321. I've also attached a copy of...",
@@ -10784,15 +10532,6 @@
       "type": "SSN",
       "text": "9043",
       "context": "...: TX DL 4637892\nSSN (last 4): 9043\n\nCredit Card: VISA 4532-0192-...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 653,
-      "type": "CREDIT_CARD",
-      "text": "4532-0192-3456-7890",
-      "context": "...t 4): 9043\n\nCredit Card: VISA 4532-0192-3456-7890\n\nLoan Request:\nAmount: $285,0...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "loan application"
@@ -10924,15 +10663,6 @@
       "document_type": "social worker assessment"
     },
     {
-      "sample_idx": 660,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out to res...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 661,
       "type": "NAME",
       "text": "Thomas Riley",
@@ -11009,15 +10739,6 @@
       "type": "NAME",
       "text": "John Smith",
       "context": "...I, John Smith, born on Jan 5, 1985, hereby ...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "background check consent"
-    },
-    {
-      "sample_idx": 665,
-      "type": "CREDIT_CARD",
-      "text": "4111-11-1111-1111",
-      "context": "...lly, my credit card number is 4111-11-1111-1111, expiring 12/25. I understand...",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "background check consent"
@@ -11762,15 +11483,6 @@
     },
     {
       "sample_idx": 719,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...ge finds you well. My name is John Michael Smith, and I am writing to request ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 719,
       "type": "CREDIT_CARD",
       "text": "1234-5678-9012-3456",
       "context": "...partial credit card number is 1234-5678-9012-3456, and my bank account number i...",
@@ -12011,15 +11723,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "medical records request"
-    },
-    {
-      "sample_idx": 736,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I'm writing to address a...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 736,
@@ -12473,15 +12176,6 @@
     },
     {
       "sample_idx": 763,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out to upd...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 763,
       "type": "BANK_ACCOUNT",
       "text": "1234",
       "context": "...th the last four digits being 1234, and I'd like to ensure that ...",
@@ -12638,15 +12332,6 @@
       "type": "INCOME",
       "text": "124,500",
       "context": "...ware Engineer\nAnnual Income: $124,500\n\nFinancial Information:\nBank ...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 772,
-      "type": "CREDIT_CARD",
-      "text": "4532-1118-9900-4321",
-      "context": "...23-456-9012\nCredit Card: Visa 4532-1118-9900-4321 (exp 03/26)\nDriver's License:...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -12913,15 +12598,6 @@
       "document_type": "newsletter signup with profile"
     },
     {
-      "sample_idx": 796,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "context": "...6 5432 1Ol0 4321\nCredit Card: 4111 2222 3333 4444\nDriver's License: NC-987654-l...",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
       "sample_idx": 797,
       "type": "NAME",
       "text": "John Smith",
@@ -13091,15 +12767,6 @@
       "difficulty": "adversarial",
       "category": "PHI",
       "document_type": "billing statement with itemized charges"
-    },
-    {
-      "sample_idx": 809,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...mployment records. My name is John Smith, and I have been employed at ...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "employee contact update form"
     },
     {
       "sample_idx": 809,
@@ -13964,15 +13631,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "lab results with interpretation"
-    },
-    {
-      "sample_idx": 868,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...ge finds you well. My name is John Michael Smith, and I am writing to request ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
     },
     {
       "sample_idx": 868,
@@ -15100,15 +14758,6 @@
       "document_type": "mortgage application excerpt"
     },
     {
-      "sample_idx": 925,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am writing to inquire ...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 928,
       "type": "NAME",
       "text": "John Smith",
@@ -15244,15 +14893,6 @@
       "document_type": "newsletter signup with profile"
     },
     {
-      "sample_idx": 936,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "context": "...43 (Wells Fargo)\nCredit Card: 4111 2222 3333 4444 exp 12/25\n\nEmergency Contact:...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
       "sample_idx": 937,
       "type": "NAME",
       "text": "John Smith",
@@ -15287,15 +14927,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
-    },
-    {
-      "sample_idx": 939,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...ge finds you well. My name is John Michael Smith, and I am writing to express ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "job application"
     },
     {
       "sample_idx": 939,
@@ -15461,15 +15092,6 @@
     },
     {
       "sample_idx": 949,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out regard...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 949,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
       "context": "...y partial credit card number: **** **** **** 1234. As for my bank account, it i...",
@@ -15527,15 +15149,6 @@
       "type": "BANK_ACCOUNT",
       "text": "85,000",
       "context": "...artment: Engineering\nSalary: $85,000/year\n\nCredit Card (Corporate ...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 952,
-      "type": "CREDIT_CARD",
-      "text": "4111 2345 6789 1234",
-      "context": "...Credit Card (Corporate Card): 4111 2345 6789 1234\n\nSignature: _________________...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "employee onboarding form"
@@ -16513,15 +16126,6 @@
       "document_type": "loan application"
     },
     {
-      "sample_idx": 1021,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith and I am reaching out regardi...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
       "sample_idx": 1022,
       "type": "STATE",
       "text": "IL",
@@ -16640,15 +16244,6 @@
     },
     {
       "sample_idx": 1028,
-      "type": "CREDIT_CARD",
-      "text": "4532-8765-9012-3456",
-      "context": "...rtial): XXXX6547\nCredit Card: 4532-8765-9012-3456\nSSN (last 4): 4219\n\nIP Regist...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 1028,
       "type": "SSN",
       "text": "4219",
       "context": "...-8765-9012-3456\nSSN (last 4): 4219\n\nIP Registration: 192.168.1.1...",
@@ -16700,15 +16295,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "oncology treatment summary"
-    },
-    {
-      "sample_idx": 1030,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...John Michael Smith\n1234 Elm Street\nSpringfield, ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
     },
     {
       "sample_idx": 1030,
@@ -16787,15 +16373,6 @@
       "type": "SSN",
       "text": "9412",
       "context": "...4732-8901-245-6\nSSN (last 4): 9412\n\nPayment Method:\nBank Account...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "account signup confirmation"
-    },
-    {
-      "sample_idx": 1037,
-      "type": "CREDIT_CARD",
-      "text": "4532-1118-9907-2264",
-      "context": "...argo, *6789\nCredit Card: VISA 4532-1118-9907-2264 (Exp: 03/2026)\n\nIP Registrati...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "account signup confirmation"
@@ -16889,15 +16466,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "medical records request"
-    },
-    {
-      "sample_idx": 1043,
-      "type": "CREDIT_CARD",
-      "text": "4111 1111 4555 1234",
-      "context": "...ount: 2938475610\nCredit Card: 4111 1111 4555 1234\nDriver License: TX-1234567\nPa...",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "employee contact update form"
     },
     {
       "sample_idx": 1044,
@@ -17324,27 +16892,9 @@
     },
     {
       "sample_idx": 1066,
-      "type": "NAME",
-      "text": "John Michael Rodriguez",
-      "context": "...zed tech insights. My name is John Michael Rodriguez (employeed at Silicon Dynamic...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 1066,
       "type": "EMPLOYER",
       "text": "Silicon Dynamics",
       "context": "...chael Rodriguez (employeed at Silicon Dynamics, IP: 192.168.1.105), born 04/...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "newsletter signup with profile"
-    },
-    {
-      "sample_idx": 1066,
-      "type": "CREDIT_CARD",
-      "text": "4111-2222-3333-4444",
-      "context": "...o\nAccount: *6789\nCredit Card: 4111-2222-3333-4444 (Visa)\n\nDriver's License: TX ...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "newsletter signup with profile"
@@ -17474,15 +17024,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "OB/GYN prenatal visit note"
-    },
-    {
-      "sample_idx": 1075,
-      "type": "SSN",
-      "text": "SS: 1 2 3 - 4 5 - 6 7 8 9",
-      "context": "...olving employee J\u0430mes W\u0430lker (SS: 1 2 3 - 4 5 - 6 7 8 9) at TechnoCore Solutions, loc...",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "workplace incident report"
     },
     {
       "sample_idx": 1075,
@@ -17690,15 +17231,6 @@
       "difficulty": "medium",
       "category": "PII",
       "document_type": "termination paperwork"
-    },
-    {
-      "sample_idx": 1088,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ple discrepancies. My name is John Smith, and my account number ends w...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
     },
     {
       "sample_idx": 1089,
@@ -19115,15 +18647,6 @@
     },
     {
       "sample_idx": 1167,
-      "type": "CREDIT_CARD",
-      "text": "4716-2345-6789-0123",
-      "context": "...43210\nCredit Card (optional): 4716-2345-6789-0123 Exp: 04/25 CVV: 472\n\nEMERGENC...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "benefits enrollment form"
-    },
-    {
-      "sample_idx": 1167,
       "type": "NAME",
       "text": "Michael J. Rodriguez",
       "context": "...Number: M12345678\n\nSignature: Michael J. Rodriguez\nDate: 11/15/2023\nIP Address: ...",
@@ -19202,15 +18725,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
-    },
-    {
-      "sample_idx": 1174,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am writing to address ...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 1174,
@@ -19691,15 +19205,6 @@
     },
     {
       "sample_idx": 1206,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...em to be outdated. My name is John Smith, and my date of birth is Janu...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "employee contact update form"
-    },
-    {
-      "sample_idx": 1206,
       "type": "CREDIT_CARD",
       "text": "4321",
       "context": "...n has the account number 987654321. Additionally, my credit card...",
@@ -19778,15 +19283,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "referral letter between physicians"
-    },
-    {
-      "sample_idx": 1211,
-      "type": "CREDIT_CARD",
-      "text": "4098-1234-5678-9012",
-      "context": "...SS#: 123-45-6789\nCredit Card: 4098-1234-5678-9012 (last 4 digits)\nDriver's Lice...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "pay stub"
     },
     {
       "sample_idx": 1212,
@@ -20477,15 +19973,6 @@
       "type": "NAME",
       "text": "John Smith",
       "context": "...g our meeting on Jan 5, 2025, John Smith discussed his recent financia...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "financial advisor client notes"
-    },
-    {
-      "sample_idx": 1256,
-      "type": "CREDIT_CARD",
-      "text": "4142 1234 5678 9010",
-      "context": "...hat the credit card number is 4142 1234 5678 9010, expiring 09/26.\n\nDuring our ...",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "financial advisor client notes"
@@ -21418,15 +20905,6 @@
       "document_type": "support ticket"
     },
     {
-      "sample_idx": 1304,
-      "type": "CREDIT_CARD",
-      "text": "4532-7610-9874-3291",
-      "context": "...te: Customer uses credit card 4532-7610-9874-3291 for primary transactions....",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "support ticket"
-    },
-    {
       "sample_idx": 1305,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
@@ -21533,15 +21011,6 @@
       "difficulty": "broken",
       "category": "PII",
       "document_type": "investment account statement"
-    },
-    {
-      "sample_idx": 1314,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out regard...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
     },
     {
       "sample_idx": 1314,
@@ -22547,15 +22016,6 @@
       "type": "BANK_ACCOUNT",
       "text": "XX4579",
       "context": "...5,000\n- Bank Account (Chase): XX4579\n- Credit Card (Amex): 3782-45...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "financial advisor client notes"
-    },
-    {
-      "sample_idx": 1383,
-      "type": "CREDIT_CARD",
-      "text": "3782-456789-12345",
-      "context": "... XX4579\n- Credit Card (Amex): 3782-456789-12345\n- Driver's License: CA D45627...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "financial advisor client notes"
@@ -23615,15 +23075,6 @@
     },
     {
       "sample_idx": 1450,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...r a personal loan. My name is John Smith, born on 1-5-1985, and I am i...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 1450,
       "type": "CREDIT_CARD",
       "text": "1234-5678-9012-3456",
       "context": "...ion, my credit card number is 1234-5678-9012-3456, although it is only partiall...",
@@ -24047,15 +23498,6 @@
     },
     {
       "sample_idx": 1474,
-      "type": "SSN",
-      "text": "1 2 3 - 4 5 - 6 7 8 9",
-      "context": "...n Sm\u00edth, DOB: 03/15/1982, SS: 1 2 3 - 4 5 - 6 7 8 9, currently employed by TechNo...",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
-    },
-    {
-      "sample_idx": 1474,
       "type": "CREDIT_CARD",
       "text": "4l23",
       "context": "...it card charge on Visa ending 4l23 for $752.40\n2. Incorrect repo...",
@@ -24230,15 +23672,6 @@
       "type": "NAME",
       "text": "William \"Bill\" Rodriguez",
       "context": "...on - Confidential\n\nApplicant: William \"Bill\" Rodriguez\nDOB: 05/17/1982\nSSN: XXX-XX-6...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 1487,
-      "type": "CREDIT_CARD",
-      "text": "Visa 4532 1110 9876 5432",
-      "context": "...argo #8876-54321\nCredit Card: Visa 4532 1110 9876 5432 (exp 03/25)\n\nDriver's License...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -24487,15 +23920,6 @@
       "document_type": "support ticket"
     },
     {
-      "sample_idx": 1497,
-      "type": "CREDIT_CARD",
-      "text": "4532-7890-3456-7891",
-      "context": "...ity\n3. Potential credit card (4532-7890-3456-7891) fraud check\n\nPlease respond ...",
-      "difficulty": "broken",
-      "category": "PII",
-      "document_type": "support ticket"
-    },
-    {
       "sample_idx": 1498,
       "type": "NAME",
       "text": "Emily Smith",
@@ -24677,15 +24101,6 @@
     },
     {
       "sample_idx": 1511,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "context": "...Credit Card (Corporate Card): 4111 2222 3333 4444\nEmployee ID: ACM-2023-0742\n\nS...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 1511,
       "type": "NAME",
       "text": "Summer R. Mitchell",
       "context": "...ID: ACM-2023-0742\n\nSignature: Summer R. Mitchell\nDate: 09/05/2023...",
@@ -24779,15 +24194,6 @@
       "type": "NAME",
       "text": "E. Richardson",
       "context": "...-445529\n\nApplicant Signature: E. Richardson\nDate: 03/15/2024\n\nCredit Card...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "apartment rental application"
-    },
-    {
-      "sample_idx": 1518,
-      "type": "CREDIT_CARD",
-      "text": "4532 0198 6745 3210",
-      "context": "...d (for application fee): Visa 4532 0198 6745 3210 Exp: 09/27\n\nIP Address during...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "apartment rental application"
@@ -25031,15 +24437,6 @@
       "type": "NAME",
       "text": "John Smith",
       "context": "...I, John Smith, born on 1-5-1980, am applyin...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "mortgage application excerpt"
-    },
-    {
-      "sample_idx": 1542,
-      "type": "BANK_ACCOUNT",
-      "text": "102-00-12345678",
-      "context": "...ls: my bank account number is 102-00-12345678. I have a credit card issued ...",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "mortgage application excerpt"
@@ -25379,15 +24776,6 @@
     },
     {
       "sample_idx": 1568,
-      "type": "SSN",
-      "text": "1 2 3 - 4 5 - 6 7 8 9",
-      "context": "...Additional Notes: Patient SS: 1 2 3 - 4 5 - 6 7 8 9 continues Topamax per hospita...",
-      "difficulty": "adversarial",
-      "category": "PHI",
-      "document_type": "explanation of benefits (EOB)"
-    },
-    {
-      "sample_idx": 1568,
       "type": "NAME",
       "text": "Mary Smith",
       "context": "...ation adjustment with spouse, Mary Smith.\n\nContact: (555) 867-5309\nAdd...",
@@ -25580,15 +24968,6 @@
       "type": "NAME",
       "text": "John Smith",
       "context": "...tion related to our customer, John Smith, born on Jan 5, 1985. His det...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "support ticket"
-    },
-    {
-      "sample_idx": 1579,
-      "type": "CREDIT_CARD",
-      "text": "4111-1111-1111-1234",
-      "context": "...mith@email.com\n- Credit Card: 4111-1111-1111-1234\n- Bank Account: 987654321\n- D...",
       "difficulty": "medium",
       "category": "PII",
       "document_type": "support ticket"
@@ -26549,15 +25928,6 @@
     },
     {
       "sample_idx": 1641,
-      "type": "NAME",
-      "text": "John Michael Rodriguez",
-      "context": "...nking transaction. My name is John Michael Rodriguez (DOB: 05/22/1983), and I noti...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 1641,
       "type": "SSN",
       "text": "6789",
       "context": "...onal Details:\n- SSN (last 4): 6789\n- Home Address: 1742 Maple Gr...",
@@ -26726,15 +26096,6 @@
       "difficulty": "hard",
       "category": "PHI",
       "document_type": "HIPAA authorization form"
-    },
-    {
-      "sample_idx": 1652,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am writing to bring to...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
     },
     {
       "sample_idx": 1652,
@@ -26942,15 +26303,6 @@
       "difficulty": "medium",
       "category": "PHI",
       "document_type": "patient intake form (partially filled)"
-    },
-    {
-      "sample_idx": 1666,
-      "type": "CREDIT_CARD",
-      "text": "4111 2222 3333 4444",
-      "context": "...\n\nCredit Card (for expenses): 4111 2222 3333 4444\nExpiration: 12/25\nCVV: 789...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "employee onboarding form"
     },
     {
       "sample_idx": 1666,
@@ -27728,15 +27080,6 @@
     },
     {
       "sample_idx": 1717,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "... that have arisen. My name is John Michael Smith, and I was born on 03/15/1985...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
-    },
-    {
-      "sample_idx": 1717,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 1234",
       "context": "...rds, my credit card number is **** **** **** 1234, and my bank account number i...",
@@ -27863,15 +27206,6 @@
     },
     {
       "sample_idx": 1725,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...John Michael Smith\n1234 Elm St.\nSpringfield, IL ...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
-    },
-    {
-      "sample_idx": 1725,
       "type": "SSN",
       "text": "123-45-****",
       "context": "... My Social Security Number is 123-45-****. I recently reviewed my credi...",
@@ -27938,15 +27272,6 @@
       "type": "SSN",
       "text": "6789",
       "context": "...rth: 05/22/1982\nSSN (last 4): 6789\n\nI'm reaching out regarding m...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 1729,
-      "type": "CREDIT_CARD",
-      "text": "4111-2222-3333-4444",
-      "context": "...Credit Card for Verification: 4111-2222-3333-4444\n\nI'm seeking guidance on main...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "contact us form submission"
@@ -28645,15 +27970,6 @@
       "document_type": "tax form (W-2 style)"
     },
     {
-      "sample_idx": 1778,
-      "type": "CREDIT_CARD",
-      "text": "4532 1098 7654 3210",
-      "context": "...6-4321\nCredit Card (partial): 4532 1098 7654 3210\n\nDriver's License: TX-987654\n...",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "termination paperwork"
-    },
-    {
       "sample_idx": 1779,
       "type": "NAME",
       "text": "John Smith",
@@ -29204,15 +28520,6 @@
     },
     {
       "sample_idx": 1814,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I'm reaching out regardi...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "email thread (customer service)"
-    },
-    {
-      "sample_idx": 1814,
       "type": "CREDIT_CARD",
       "text": "6789",
       "context": "... digits of my credit card are 6789 linked to my account. If nece...",
@@ -29246,15 +28553,6 @@
       "difficulty": "adversarial",
       "category": "PII",
       "document_type": "bank statement"
-    },
-    {
-      "sample_idx": 1817,
-      "type": "NAME",
-      "text": "John Michael Smith",
-      "context": "...r a personal loan. My name is John Michael Smith, and I was born on 02/15/1985...",
-      "difficulty": "easy",
-      "category": "PII",
-      "document_type": "loan application"
     },
     {
       "sample_idx": 1817,
@@ -29555,15 +28853,6 @@
     },
     {
       "sample_idx": 1835,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith, and I am reaching out regard...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "social media account recovery"
-    },
-    {
-      "sample_idx": 1835,
       "type": "BANK_ACCOUNT",
       "text": "Bank of America",
       "context": "... 1234 and a bank account with Bank of America. The last transaction I made ...",
@@ -29648,15 +28937,6 @@
       "type": "SSN",
       "text": "8392",
       "context": "...chael Rodriguez\nSSN (last 4): 8392\n\nTo Whom It May Concern,\n\nI a...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "credit report dispute letter"
-    },
-    {
-      "sample_idx": 1842,
-      "type": "CREDIT_CARD",
-      "text": "4532-7651-9023-4410",
-      "context": "...redit Card Charge\n   Account #4532-7651-9023-4410 shows a $1,275 charge from Se...",
       "difficulty": "hard",
       "category": "PII",
       "document_type": "credit report dispute letter"
@@ -30670,15 +29950,6 @@
       "document_type": "credit card application"
     },
     {
-      "sample_idx": 1912,
-      "type": "CREDIT_CARD",
-      "text": "4532 8901 2345 6789",
-      "context": "...\nPayment Method:\nCredit Card: 4532 8901 2345 6789\nBank Account: 987654321\n\nGove...",
-      "difficulty": "adversarial",
-      "category": "PII",
-      "document_type": "warranty registration"
-    },
-    {
       "sample_idx": 1913,
       "type": "NAME",
       "text": "John Smith",
@@ -30713,15 +29984,6 @@
       "difficulty": "adversarial",
       "category": "PII",
       "document_type": "employee contact update form"
-    },
-    {
-      "sample_idx": 1919,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...ge finds you well. My name is John Smith and I am reaching out regardi...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "contact us form submission"
     },
     {
       "sample_idx": 1919,
@@ -31163,15 +30425,6 @@
       "difficulty": "easy",
       "category": "PHI",
       "document_type": "telehealth visit summary"
-    },
-    {
-      "sample_idx": 1938,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "... esteemed company. My name is John Smith, and I have a strong backgrou...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "job application"
     },
     {
       "sample_idx": 1938,
@@ -31715,15 +30968,6 @@
     },
     {
       "sample_idx": 1970,
-      "type": "CREDIT_CARD",
-      "text": "4532-7721-9004-3210",
-      "context": "...ed a laptop using credit card 4532-7721-9004-3210 (exp 09/25). However, an unau...",
-      "difficulty": "hard",
-      "category": "PII",
-      "document_type": "contact us form submission"
-    },
-    {
-      "sample_idx": 1970,
       "type": "DATE",
       "text": "09/25",
       "context": "...card 4532-7721-9004-3210 (exp 09/25). However, an unauthorized ch...",
@@ -32182,6 +31426,15 @@
       "document_type": "social worker assessment"
     },
     {
+      "sample_idx": 1996,
+      "type": "NAME",
+      "text": "Michael Thompson",
+      "context": "...e: PHI Detection Referral for Michael Thompson\nMRN: 782-394\n\nDear Dr. Rodrig...",
+      "difficulty": "hard",
+      "category": "PHI",
+      "document_type": "referral letter between physicians"
+    },
+    {
       "sample_idx": 1997,
       "type": "CREDIT_CARD",
       "text": "**** **** **** 4O62",
@@ -32216,15 +31469,6 @@
       "difficulty": "broken",
       "category": "PII",
       "document_type": "employee onboarding form"
-    },
-    {
-      "sample_idx": 1999,
-      "type": "NAME",
-      "text": "John Smith",
-      "context": "...formation updates. My name is John Smith, and I was born on January 5,...",
-      "difficulty": "medium",
-      "category": "PII",
-      "document_type": "support ticket"
     },
     {
       "sample_idx": 1999,
