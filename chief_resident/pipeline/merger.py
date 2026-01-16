@@ -294,6 +294,8 @@ def filter_tracking_numbers(spans: List[Span], text: str) -> List[Span]:
     to ML models trained on clinical notes. This filter removes MRN detections
     that match tracking number patterns when carrier context is present.
 
+    Also filters out carrier name prefixes (USPS, UPS, FedEx, DHL) detected as MRN.
+
     Args:
         spans: Spans to filter
         text: Original text for context checking
@@ -303,9 +305,17 @@ def filter_tracking_numbers(spans: List[Span], text: str) -> List[Span]:
     """
     result = []
     ml_detectors = ("phi_bert", "pii_bert", "phi_bert_onnx", "pii_bert_onnx", "ml")
+    carrier_names = ("usps", "ups", "fedex", "dhl")
+
     for span in spans:
         # Only filter MRN from ML detectors
         if span.entity_type == "MRN" and span.detector in ml_detectors:
+            span_text_clean = span.text.strip().rstrip(':').lower()
+
+            # Filter carrier name prefixes detected as MRN (e.g., "USPS:" or "UPS")
+            if span_text_clean in carrier_names:
+                continue
+
             # Get context before the span (up to 30 chars)
             context_start = max(0, span.start - 30)
             context_before = text[context_start:span.start]
