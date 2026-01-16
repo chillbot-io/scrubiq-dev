@@ -356,13 +356,14 @@ def get_cors_origins() -> list[str]:
     ]
 
 
-def create_app(config: "Config | None" = None) -> FastAPI:
+def create_app(config: "Config | None" = None, enable_spa: bool = True) -> FastAPI:
     """
     Create FastAPI application with security hardening.
-    
+
     Args:
         config: Optional config override
-    
+        enable_spa: Enable SPA static file serving (disable for tests)
+
     Returns:
         FastAPI app ready to run
     """
@@ -498,10 +499,10 @@ def create_app(config: "Config | None" = None) -> FastAPI:
         _limiter._exempt_routes.add(exempt_name)
         logger.debug(f"Exempt routes: {_limiter._exempt_routes}")
 
-    # STATIC FILE SERVING (production only)
+    # STATIC FILE SERVING (production only, can be disabled for tests)
     ui_dist = Path(__file__).parent.parent.parent / "ui" / "dist"
-    
-    if ui_dist.exists():
+
+    if enable_spa and ui_dist.exists():
         logger.info(f"Serving static files from {ui_dist}")
         
         # Serve assets directory
