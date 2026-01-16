@@ -535,7 +535,7 @@ class TestDatabaseEncryption:
         from chief_resident.storage.database import _SQLCIPHER_AVAILABLE
 
         if _SQLCIPHER_AVAILABLE:
-            pytest.skip("SQLCipher is available - test not applicable")
+            pytest.skip("SQLCipher installed - cannot test 'without SQLCipher' behavior")
 
         # Create database with encryption key but no SQLCipher
         encryption_key = b"0123456789abcdef0123456789abcdef"
