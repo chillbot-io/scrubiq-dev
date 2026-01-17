@@ -111,34 +111,25 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             try:
                 cfg = config or Config()
 
-                print("[preload] Starting DetectorOrchestrator load...", flush=True)
                 logger.debug("Preloading DetectorOrchestrator...")
                 from .detectors.orchestrator import DetectorOrchestrator
                 cls._preloaded_detectors = DetectorOrchestrator(cfg)
-                print("[preload] DetectorOrchestrator loaded", flush=True)
 
-                print("[preload] Starting OCREngine load...", flush=True)
                 logger.debug("Preloading OCREngine...")
                 try:
                     from .files import OCREngine
                     cls._preloaded_ocr = OCREngine(cfg.models_dir)
                     if cls._preloaded_ocr and cls._preloaded_ocr.is_available:
-                        print("[preload] Warming up OCR...", flush=True)
                         cls._preloaded_ocr.warm_up()
-                        print("[preload] OCR warm-up complete", flush=True)
                 except Exception as e:
-                    print(f"[preload] OCR preload failed: {e}", flush=True)
                     logger.warning(f"OCR preload failed: {e}")
                     cls._preloaded_ocr = None
 
-                print("[preload] Model preloading complete", flush=True)
                 logger.info("Model preloading complete")
             except Exception as e:
-                print(f"[preload] FAILED: {e}", flush=True)
                 cls._preload_error = str(e)
                 logger.error(f"Model preloading failed: {e}", exc_info=True)
             finally:
-                print("[preload] Setting preload complete event", flush=True)
                 cls._preload_complete.set()
         
         thread = threading.Thread(target=_preload, daemon=True, name="model-preloader")
@@ -260,13 +251,7 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         return self._timeout.get_remaining_seconds()
 
     def is_models_ready(self) -> bool:
-        detectors_ok = self._detectors is not None
-        not_loading = not self._models_loading
-        result = detectors_ok and not_loading
-        # Debug: only print when not ready to avoid spam
-        if not result:
-            print(f"[is_models_ready] detectors={detectors_ok}, not_loading={not_loading}, result={result}", flush=True)
-        return result
+        return self._detectors is not None and not self._models_loading
 
     def is_models_loading(self) -> bool:
         return self._models_loading or self._llm_loading
@@ -496,8 +481,6 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
     def _load_detectors_background(self):
         try:
-            # Debug: log state at entry
-            print(f"[bg-detector] Entry: preloaded={ChiefResident._preloaded_detectors is not None}, started={ChiefResident._preload_started}, complete={ChiefResident._preload_complete.is_set()}", flush=True)
             logger.debug(
                 f"_load_detectors_background: preloaded={ChiefResident._preloaded_detectors is not None}, "
                 f"preload_started={ChiefResident._preload_started}, "
@@ -505,7 +488,6 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             )
 
             if ChiefResident._preloaded_detectors is not None:
-                print("[bg-detector] Using preloaded detectors", flush=True)
                 self._detectors = ChiefResident._preloaded_detectors
                 self._models_loading = False
                 logger.debug("Using preloaded detectors")
@@ -514,19 +496,16 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             # Preload was started but detectors not available - wait or check event
             if ChiefResident._preload_started:
                 if not ChiefResident._preload_complete.is_set():
-                    print("[bg-detector] Waiting for preload event...", flush=True)
                     logger.debug("Waiting for preload to complete...")
                     ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT)
 
                 # Check again after event is set
                 if ChiefResident._preloaded_detectors is not None:
-                    print("[bg-detector] Using preloaded detectors after wait", flush=True)
                     self._detectors = ChiefResident._preloaded_detectors
                     self._models_loading = False
                     logger.debug("Using preloaded detectors after wait")
                     return
                 else:
-                    print(f"[bg-detector] Preload complete but detectors None! Error: {ChiefResident._preload_error}", flush=True)
                     logger.warning(
                         f"Preload complete but _preloaded_detectors is None. "
                         f"Error: {ChiefResident._preload_error}"
@@ -534,7 +513,6 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
 
             # Try to acquire semaphore with timeout to avoid deadlock
             SEMAPHORE_TIMEOUT = 60.0  # 60 seconds max wait
-            print("[bg-detector] Attempting fresh detector load...", flush=True)
             logger.debug("Attempting fresh detector load (no preload available)...")
             acquired = self._model_load_semaphore.acquire(blocking=True, timeout=SEMAPHORE_TIMEOUT)
             if not acquired:

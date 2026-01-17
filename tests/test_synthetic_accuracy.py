@@ -96,28 +96,21 @@ def redactor(samples, preload_ml_models):
         f"These tests measure ML accuracy and require actual models."
     )
 
-    print(f"[redactor] DATA_DIR={DATA_DIR}, MODELS_DIR={MODELS_DIR}", flush=True)
-
     # Wait for preload to complete (conftest should have started it)
-    print("[redactor] Waiting for preload...", flush=True)
     if not ChiefResident.wait_for_preload(timeout=120.0):
         assert False, (
             f"Model preload did not complete. Check conftest preload_ml_models fixture. "
             f"MODELS_DIR={MODELS_DIR}"
         )
-    print("[redactor] Preload complete", flush=True)
 
     # Verify preload actually succeeded
     assert ChiefResident._preloaded_detectors is not None, (
         f"Preload completed but _preloaded_detectors is None. "
         f"Preload error: {ChiefResident._preload_error}"
     )
-    print("[redactor] Preloaded detectors verified", flush=True)
 
     config = Config(data_dir=DATA_DIR)
-    print("[redactor] Creating ChiefResident...", flush=True)
     cr = ChiefResident(config, pin="642864")
-    print(f"[redactor] ChiefResident created, is_unlocked={cr.is_unlocked}", flush=True)
 
     # Verify unlock succeeded
     assert cr.is_unlocked, (
@@ -127,19 +120,10 @@ def redactor(samples, preload_ml_models):
 
     # Wait for instance to pick up preloaded models
     import time
-    print("[redactor] Waiting for models to be ready...", flush=True)
-    print(f"[redactor] Initial state: detectors={cr._detectors is not None}, models_loading={cr._models_loading}", flush=True)
     wait_start = time.time()
     wait_timeout = 30.0
-    check_count = 0
-    print("[redactor] Entering wait loop...", flush=True)
     while not cr.is_models_ready() and (time.time() - wait_start) < wait_timeout:
-        check_count += 1
-        if check_count % 50 == 0:  # Print every 5 seconds
-            elapsed = time.time() - wait_start
-            print(f"[redactor] Still waiting... elapsed={elapsed:.1f}s, detectors={cr._detectors is not None}, models_loading={cr._models_loading}", flush=True)
         time.sleep(0.1)
-    print(f"[redactor] Wait loop exited after {check_count} checks, {time.time() - wait_start:.1f}s", flush=True)
 
     # If background thread didn't pick up preloaded detectors, assign directly
     # This handles race conditions between threads
