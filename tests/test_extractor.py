@@ -1,5 +1,5 @@
 """
-Tests for chief_resident.files.extractor module.
+Tests for scrubiq.files.extractor module.
 
 Tests cover:
 - PageInfo dataclass
@@ -32,7 +32,7 @@ from PIL import Image, ImageDraw
 import numpy as np
 from striprtf.striprtf import rtf_to_text
 
-from chief_resident.files.extractor import (
+from scrubiq.files.extractor import (
     PageInfo,
     ExtractionResult,
     BaseExtractor,
@@ -43,8 +43,8 @@ from chief_resident.files.extractor import (
     TextExtractor,
     RTFExtractor,
 )
-from chief_resident.files.ocr import OCRBlock, OCRResult, OCREngine
-from chief_resident.files.temp_storage import SecureTempDir
+from scrubiq.files.ocr import OCRBlock, OCRResult, OCREngine
+from scrubiq.files.temp_storage import SecureTempDir
 
 
 # =============================================================================

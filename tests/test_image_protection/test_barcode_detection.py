@@ -27,7 +27,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from chief_resident.image_protection.barcode_detection import (
+from scrubiq.image_protection.barcode_detection import (
     BarcodeDetector,
     BarcodeDetection,
     BarcodeDetectionResult,
@@ -780,7 +780,7 @@ class TestHighRiskBarcodesExtended:
 
     def test_all_high_risk_types(self):
         """All high-risk types should be properly identified."""
-        from chief_resident.image_protection.barcode_detection import is_high_risk_barcode
+        from scrubiq.image_protection.barcode_detection import is_high_risk_barcode
 
         # These are the actual high-risk types defined in PHI_HIGH_RISK_TYPES
         high_risk_types = [BarcodeType.QRCODE, BarcodeType.PDF417, BarcodeType.CODE128]
@@ -795,7 +795,7 @@ class TestHighRiskBarcodesExtended:
 
     def test_low_risk_types(self):
         """Low-risk types should not be flagged."""
-        from chief_resident.image_protection.barcode_detection import is_high_risk_barcode
+        from scrubiq.image_protection.barcode_detection import is_high_risk_barcode
 
         low_risk_types = [BarcodeType.EAN13, BarcodeType.EAN8, BarcodeType.UPCA, BarcodeType.UPCE]
 

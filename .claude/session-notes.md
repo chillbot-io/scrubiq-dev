@@ -4,7 +4,7 @@
 
 ### What We Accomplished
 
-Built comprehensive test suite for `chief_resident/image_protection/` module (~3,063 lines, previously zero tests):
+Built comprehensive test suite for `scrubiq/image_protection/` module (~3,063 lines, previously zero tests):
 
 **Test Files Created:**
 - `tests/test_image_protection/test_metadata_stripper.py` - 55 tests
@@ -27,8 +27,8 @@ Built comprehensive test suite for `chief_resident/image_protection/` module (~3
 ## User's Workflow & Preferences
 
 ### Development Setup
-- **Local:** Windows/WSL at `/mnt/d/chief_resident/` - uses `python3`
-- **Server:** `scrubiq` at `/root/chief-resident/` - uses `python` (in `.venv`)
+- **Local:** Windows/WSL at `/mnt/d/scrubiq/` - uses `python3`
+- **Server:** `scrubiq` at `/root/scrubiq/` - uses `python` (in `.venv`)
 - **Sync method:** Prefers rsync for quick iterations, git for commits
 - **Watch out:** Server may be on different git branch than expected!
 
@@ -38,9 +38,9 @@ Built comprehensive test suite for `chief_resident/image_protection/` module (~3
 - Always verify branch with `git branch` before assuming code is synced
 
 ### Models Location
-Models are at **project root** in `.chief_resident/models/` (NOT inside package):
+Models are at **project root** in `.scrubiq/models/` (NOT inside package):
 ```
-chief-resident/.chief_resident/models/
+scrubiq/.scrubiq/models/
 ├── face_detection_yunet_2023mar.onnx  # YuNet face detection (228KB)
 ├── yolox_signature.onnx               # Signature detection (8.8MB)
 ├── phi_bert.onnx                      # PHI detection
@@ -61,9 +61,9 @@ chief-resident/.chief_resident/models/
 ## Key File Locations
 
 ```
-chief-resident/
-├── .chief_resident/models/          # ONNX models (gitignored)
-├── chief_resident/image_protection/ # Production code
+scrubiq/
+├── .scrubiq/models/          # ONNX models (gitignored)
+├── scrubiq/image_protection/ # Production code
 │   ├── metadata_stripper.py         # EXIF/PNG/PDF/Office metadata
 │   ├── barcode_detection.py         # pyzbar QR/barcode detection
 │   ├── face_detection.py            # YuNet face detection
@@ -98,7 +98,7 @@ chief-resident/
 
 ### "dubious ownership" git error on server
 ```bash
-git config --global --add safe.directory /root/chief-resident
+git config --global --add safe.directory /root/scrubiq
 ```
 
 ### pyzbar not detecting QR codes
@@ -108,7 +108,7 @@ git config --global --add safe.directory /root/chief-resident
 
 ### Tests skipping unexpectedly
 - Check if dependencies installed: `cv2`, `pyzbar`, `pikepdf`
-- Check if models present in `.chief_resident/models/`
+- Check if models present in `.scrubiq/models/`
 - Run fixture generator if images missing
 
 ### Server on wrong branch

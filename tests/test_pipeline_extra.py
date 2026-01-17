@@ -20,23 +20,23 @@ from pathlib import Path
 import tempfile
 import os
 
-from chief_resident.types import Span, Tier
-from chief_resident.pipeline.coref import resolve_coreferences
-from chief_resident.pipeline.geo_signals import (
+from scrubiq.types import Span, Tier
+from scrubiq.pipeline.coref import resolve_coreferences
+from scrubiq.pipeline.geo_signals import (
     load_geo_signals,
     facility_has_geo_signal,
     should_redact_facility,
     facility_near_address_span,
     get_geo_bigrams,
 )
-from chief_resident.pipeline.runner import (
+from scrubiq.pipeline.runner import (
     PipelineConfig,
     run_detection,
     run_post_processing,
     run_full_pipeline,
     filter_spans,
 )
-from chief_resident.config import Config
+from scrubiq.config import Config
 
 
 # =============================================================================
@@ -590,7 +590,7 @@ class TestLoadGeoSignals:
     def test_returns_frozenset(self, temp_geo_dir):
         """Should return a frozenset."""
         # Clear cached signals
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -600,7 +600,7 @@ class TestLoadGeoSignals:
     
     def test_loads_cities(self, temp_geo_dir):
         """Should load city names."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -612,7 +612,7 @@ class TestLoadGeoSignals:
     
     def test_loads_states(self, temp_geo_dir):
         """Should load state names."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -623,7 +623,7 @@ class TestLoadGeoSignals:
     
     def test_skips_comments(self, temp_geo_dir):
         """Should skip comment lines."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -635,7 +635,7 @@ class TestLoadGeoSignals:
     
     def test_missing_directory_returns_empty(self):
         """Missing geo directory should return empty frozenset."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -645,7 +645,7 @@ class TestLoadGeoSignals:
     
     def test_caches_results(self, temp_geo_dir):
         """Should cache results after first load."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -661,7 +661,7 @@ class TestGetGeoBigrams:
     
     def test_returns_frozenset(self, temp_geo_dir):
         """Should return frozenset of bigrams."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -672,7 +672,7 @@ class TestGetGeoBigrams:
     
     def test_contains_bigrams(self, temp_geo_dir):
         """Should contain multi-word geo terms."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -684,7 +684,7 @@ class TestGetGeoBigrams:
     
     def test_empty_without_load(self):
         """Should return empty if not loaded."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -698,7 +698,7 @@ class TestFacilityHasGeoSignal:
     
     def test_detects_city_name(self, temp_geo_dir):
         """Should detect city names in facility."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -710,7 +710,7 @@ class TestFacilityHasGeoSignal:
     
     def test_detects_state_name(self, temp_geo_dir):
         """Should detect state names in facility."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -722,7 +722,7 @@ class TestFacilityHasGeoSignal:
     
     def test_detects_bigram(self, temp_geo_dir):
         """Should detect multi-word geo terms."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -734,7 +734,7 @@ class TestFacilityHasGeoSignal:
     
     def test_no_signal_returns_false(self, temp_geo_dir):
         """Facility without geo signal should return False."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -746,7 +746,7 @@ class TestFacilityHasGeoSignal:
     
     def test_case_insensitive(self, temp_geo_dir):
         """Should be case-insensitive."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -835,7 +835,7 @@ class TestShouldRedactFacility:
     
     def test_geo_signal_triggers_redaction(self, temp_geo_dir):
         """Facility with geo signal should be redacted."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -853,7 +853,7 @@ class TestShouldRedactFacility:
     
     def test_near_address_triggers_redaction(self, temp_geo_dir):
         """Facility near address should be redacted even without geo signal."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -872,7 +872,7 @@ class TestShouldRedactFacility:
     
     def test_no_signal_no_address_not_redacted(self, temp_geo_dir):
         """Facility without geo signal and far from address should not be redacted."""
-        import chief_resident.pipeline.geo_signals as geo_module
+        import scrubiq.pipeline.geo_signals as geo_module
         geo_module._GEO_SIGNALS = None
         geo_module._GEO_BIGRAMS = None
         
@@ -899,7 +899,7 @@ class TestPipelineIntegration:
     
     def test_normalizer_to_detector_flow(self, mock_detector):
         """Normalizer output should feed into detector correctly."""
-        from chief_resident.pipeline.normalizer import normalize_text
+        from scrubiq.pipeline.normalizer import normalize_text
         
         text = "Patient: John Smith"
         normalized = normalize_text(text)
@@ -913,7 +913,7 @@ class TestPipelineIntegration:
     
     def test_detector_to_merger_flow(self, span_factory):
         """Detector output should feed into merger correctly."""
-        from chief_resident.pipeline.merger import merge_spans
+        from scrubiq.pipeline.merger import merge_spans
         
         spans = [
             span_factory(0, 10, "John Smith", "NAME"),
@@ -927,8 +927,8 @@ class TestPipelineIntegration:
     
     def test_full_pipeline_flow(self, mock_detector_with_results):
         """Full pipeline should process text correctly."""
-        from chief_resident.pipeline.normalizer import normalize_text
-        from chief_resident.pipeline.merger import merge_spans
+        from scrubiq.pipeline.normalizer import normalize_text
+        from scrubiq.pipeline.merger import merge_spans
         
         text = "John Smith was admitted."
         

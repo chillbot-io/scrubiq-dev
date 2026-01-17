@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-# Load env from chief_resident
+# Load env from scrubiq
 from dotenv import load_dotenv
 load_dotenv()
 

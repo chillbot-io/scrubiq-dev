@@ -1,7 +1,7 @@
-# Chief Resident Code Review Report
+# ScrubIQ Code Review Report
 **Date:** January 3, 2026  
 **Reviewer:** Claude  
-**Scope:** chief_resident/ directory (68 Python files after cleanup)
+**Scope:** scrubiq/ directory (68 Python files after cleanup)
 
 ---
 
@@ -24,7 +24,7 @@ The codebase is generally well-structured with good separation of concerns. Issu
 ## ✅ FIXES APPLIED
 
 ### 1. Undefined Name Bug in ocr.py
-**File:** `chief_resident/files/ocr.py`  
+**File:** `scrubiq/files/ocr.py`  
 **Lines:** 260, 313, 352
 
 ```python
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 ```
 
 ### 2. AGPL-Licensed Model Reference
-**File:** `chief_resident/image_protection/signature_detection.py`
+**File:** `scrubiq/image_protection/signature_detection.py`
 
 The file still references the AGPL-licensed YOLOv8 model:
 ```python
@@ -57,10 +57,10 @@ MODEL_FILENAME = "yolov8s_signature_detection.onnx"
 ### Files to Delete
 | File | Size | Reason |
 |------|------|--------|
-| `chief_resident/pipeline_coref.py` | 29KB | Duplicate of pipeline/coref.py, never imported |
-| `chief_resident/pipeline_tokenizer.py` | 8KB | Duplicate of pipeline/tokenizer.py, never imported |
-| `chief_resident/storage_tokens.py` | 11KB | Duplicate of storage/tokens.py, never imported |
-| `chief_resident/diagnose_entity_tracking.py` | 22KB | Debug script, move to tools/ or delete |
+| `scrubiq/pipeline_coref.py` | 29KB | Duplicate of pipeline/coref.py, never imported |
+| `scrubiq/pipeline_tokenizer.py` | 8KB | Duplicate of pipeline/tokenizer.py, never imported |
+| `scrubiq/storage_tokens.py` | 11KB | Duplicate of storage/tokens.py, never imported |
+| `scrubiq/diagnose_entity_tracking.py` | 22KB | Debug script, move to tools/ or delete |
 
 **Total waste:** ~70KB
 
@@ -262,17 +262,17 @@ Multiple f-strings without placeholders (wasteful, should be regular strings):
 
 ### Files to Delete
 ```bash
-rm chief_resident/pipeline_coref.py
-rm chief_resident/pipeline_tokenizer.py
-rm chief_resident/storage_tokens.py
-rm chief_resident/diagnose_entity_tracking.py  # or move to tools/
+rm scrubiq/pipeline_coref.py
+rm scrubiq/pipeline_tokenizer.py
+rm scrubiq/storage_tokens.py
+rm scrubiq/diagnose_entity_tracking.py  # or move to tools/
 ```
 
 ### Files to Replace
 ```bash
 # Replace AGPL signature detector with Apache-licensed YOLOX version
-mv chief_resident/image_protection/signature_detection.py \
-   chief_resident/image_protection/signature_detection_agpl_backup.py
+mv scrubiq/image_protection/signature_detection.py \
+   scrubiq/image_protection/signature_detection_agpl_backup.py
 # Copy in the new signature_detection_yolox.py as signature_detection.py
 ```
 

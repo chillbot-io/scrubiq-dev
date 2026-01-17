@@ -2,7 +2,7 @@
 Storage Memory Tests - Comprehensive Coverage
 =============================================
 
-Tests for chief_resident/storage/memory.py - memory storage and retrieval.
+Tests for scrubiq/storage/memory.py - memory storage and retrieval.
 
 Key functionality tested:
 - PHI validation helpers
@@ -18,7 +18,7 @@ import pytest
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-from chief_resident.storage.memory import (
+from scrubiq.storage.memory import (
     Memory,
     SearchResult,
     MemoryStore,

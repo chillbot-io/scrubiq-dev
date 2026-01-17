@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import numpy as np
 
-from chief_resident.files.ocr import (
+from scrubiq.files.ocr import (
     OCREngine,
     OCRBlock,
     OCRResult,

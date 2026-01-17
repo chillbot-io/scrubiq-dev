@@ -22,12 +22,12 @@ import time
 from pathlib import Path
 from typing import List
 
-from chief_resident.types import Span, Tier
-from chief_resident.config import Config
-from chief_resident.detectors.ml_onnx import ONNXDetector, PHIBertONNXDetector, PIIBertONNXDetector
-from chief_resident.detectors.ml import MLDetector, PHIBertDetector, PIIBertDetector
-from chief_resident.detectors.dictionaries import DictionaryDetector
-from chief_resident.detectors.labels import PHI_BERT_LABELS, PII_BERT_LABELS
+from scrubiq.types import Span, Tier
+from scrubiq.config import Config
+from scrubiq.detectors.ml_onnx import ONNXDetector, PHIBertONNXDetector, PIIBertONNXDetector
+from scrubiq.detectors.ml import MLDetector, PHIBertDetector, PIIBertDetector
+from scrubiq.detectors.dictionaries import DictionaryDetector
+from scrubiq.detectors.labels import PHI_BERT_LABELS, PII_BERT_LABELS
 
 
 # =============================================================================

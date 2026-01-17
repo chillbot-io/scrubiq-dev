@@ -1,4 +1,4 @@
-# Chief Resident - Fix Summary
+# ScrubIQ - Fix Summary
 
 ## Changes Made (December 27, 2025)
 
@@ -6,13 +6,13 @@
 
 #### 1.1 PHI Debug Logging Removed ✅
 **Files changed:**
-- `chief_resident/core.py` - Replaced direct PHI logging with PHI-safe logger
-- `chief_resident/api/routes.py` - Removed timing debug prints from unlock endpoint
+- `scrubiq/core.py` - Replaced direct PHI logging with PHI-safe logger
+- `scrubiq/api/routes.py` - Removed timing debug prints from unlock endpoint
 - `ui/src/App.tsx` - Removed `[DEBUG]` console.logs
 - `ui/src/components/Sidebar.tsx` - Removed `[DEBUG]` console.logs
 
 **New file:**
-- `chief_resident/logging_utils.py` - PHI-safe logging utilities
+- `scrubiq/logging_utils.py` - PHI-safe logging utilities
 
 The new `PHISafeLogger` class automatically sanitizes potential PHI patterns before logging:
 ```python
@@ -29,7 +29,7 @@ logger.info_safe("Stats", tokens_created=5)  # Known-safe data
 - Browser couldn't read error body
 - Frontend showed generic "Upload failed"
 
-**Fix in `chief_resident/api/routes.py`:**
+**Fix in `scrubiq/api/routes.py`:**
 ```python
 try:
     job_id = cr.process_file_async(...)
@@ -40,7 +40,7 @@ except RuntimeError as e:
         raise HTTPException(503, "File processor not available...")
 ```
 
-**Fix in `chief_resident/api/app.py`:**
+**Fix in `scrubiq/api/app.py`:**
 - Added global exception handler that returns proper JSON with CORS
 - Added origins for localhost:8741 (production mode)
 - Added PATCH to allowed methods
@@ -55,7 +55,7 @@ The bug was already fixed (word boundary `\b` after street suffix). Added regres
 ### Phase 2: Production Build
 
 #### 2.1 Static File Serving ✅
-**File changed:** `chief_resident/api/app.py`
+**File changed:** `scrubiq/api/app.py`
 
 FastAPI now serves static files from `ui/dist/` when it exists:
 ```python
@@ -70,7 +70,7 @@ if ui_dist.exists():
 #### 2.2 API Path Consistency ✅
 **Files changed:**
 - `ui/vite.config.ts` - Removed rewrite rule, `/api/*` proxies directly
-- `chief_resident/api/app.py` - Routes mounted at `/api` prefix only
+- `scrubiq/api/app.py` - Routes mounted at `/api` prefix only
 
 Both dev and prod now use `/api/*` endpoints consistently.
 
@@ -96,10 +96,10 @@ Template with all configuration options documented.
 
 | File | Change Type |
 |------|-------------|
-| `chief_resident/logging_utils.py` | **NEW** - PHI-safe logging |
-| `chief_resident/core.py` | Modified - Safe logging |
-| `chief_resident/api/app.py` | Modified - Exception handler, static files, CORS |
-| `chief_resident/api/routes.py` | Modified - Upload error handling, timing removed |
+| `scrubiq/logging_utils.py` | **NEW** - PHI-safe logging |
+| `scrubiq/core.py` | Modified - Safe logging |
+| `scrubiq/api/app.py` | Modified - Exception handler, static files, CORS |
+| `scrubiq/api/routes.py` | Modified - Upload error handling, timing removed |
 | `ui/src/App.tsx` | Modified - Debug logs removed |
 | `ui/src/api.ts` | Modified - Updated comments |
 | `ui/src/components/Sidebar.tsx` | Modified - Debug logs removed |

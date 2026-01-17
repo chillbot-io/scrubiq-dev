@@ -16,8 +16,8 @@ from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 
-from chief_resident.api.app import create_app, get_cors_origins
-from chief_resident.config import Config
+from scrubiq.api.app import create_app, get_cors_origins
+from scrubiq.config import Config
 
 
 # =============================================================================
@@ -27,12 +27,12 @@ from chief_resident.config import Config
 @pytest.fixture
 def app(temp_config):
     """Create fresh app instance for testing with isolated temp directory."""
-    from chief_resident.api.dependencies import set_chief_resident
+    from scrubiq.api.dependencies import set_scrubiq
     
     # Ensure clean state before creating app
-    set_chief_resident(None)
+    set_scrubiq(None)
     
-    # Use temp directory to avoid any environment pollution (e.g., CHIEF_RESIDENT_HOME)
+    # Use temp directory to avoid any environment pollution (e.g., SCRUBIQ_HOME)
     return create_app(config=temp_config)
 
 
@@ -40,13 +40,13 @@ def app(temp_config):
 def client(app):
     """Create test client with exception handling disabled for accurate status codes.
     
-    Uses context manager to ensure lifespan runs (initializes ChiefResident).
+    Uses context manager to ensure lifespan runs (initializes ScrubIQ).
     """
-    from chief_resident.api.dependencies import set_chief_resident
+    from scrubiq.api.dependencies import set_scrubiq
     with TestClient(app, raise_server_exceptions=False) as c:
         yield c
     # Clean up after test
-    set_chief_resident(None)
+    set_scrubiq(None)
 
 
 @pytest.fixture
@@ -76,7 +76,7 @@ class TestAppFactory:
         app = create_app()
         
         # NOTE: Update this when rebranding to SieveSafe
-        assert app.title == "Chief Resident"
+        assert app.title == "ScrubIQ"
     
     def test_create_app_has_version(self):
         """App must have version set."""
@@ -341,22 +341,22 @@ class TestSchemas:
     
     def test_redact_request_accepts_text(self):
         """RedactRequest must accept text field."""
-        from chief_resident.api.routes.schemas import RedactRequest
+        from scrubiq.api.routes.schemas import RedactRequest
         
         req = RedactRequest(text="Patient John Smith")
         assert req.text == "Patient John Smith"
     
     def test_redact_request_accepts_empty_text(self):
         """RedactRequest must accept empty text."""
-        from chief_resident.api.routes.schemas import RedactRequest
+        from scrubiq.api.routes.schemas import RedactRequest
         
         req = RedactRequest(text="")
         assert req.text == ""
     
     def test_redact_request_rejects_too_long(self):
         """RedactRequest must reject text over max length."""
-        from chief_resident.api.routes.schemas import RedactRequest
-        from chief_resident.constants import MAX_TEXT_LENGTH
+        from scrubiq.api.routes.schemas import RedactRequest
+        from scrubiq.constants import MAX_TEXT_LENGTH
         from pydantic import ValidationError
         
         with pytest.raises(ValidationError):
@@ -364,7 +364,7 @@ class TestSchemas:
     
     def test_redact_response_fields(self):
         """RedactResponse must have correct field types."""
-        from chief_resident.api.routes.schemas import RedactResponse
+        from scrubiq.api.routes.schemas import RedactResponse
         
         resp = RedactResponse(
             redacted_text="[NAME_1] was seen",
@@ -381,7 +381,7 @@ class TestSchemas:
     
     def test_restore_request_valid_modes(self):
         """RestoreRequest must accept all valid modes."""
-        from chief_resident.api.routes.schemas import RestoreRequest
+        from scrubiq.api.routes.schemas import RestoreRequest
         
         for mode in ["research", "safe_harbor", "redacted"]:
             req = RestoreRequest(text="[NAME_1]", mode=mode)
@@ -389,7 +389,7 @@ class TestSchemas:
     
     def test_restore_request_rejects_invalid_mode(self):
         """RestoreRequest must reject invalid mode."""
-        from chief_resident.api.routes.schemas import RestoreRequest
+        from scrubiq.api.routes.schemas import RestoreRequest
         from pydantic import ValidationError
         
         with pytest.raises(ValidationError):
@@ -397,7 +397,7 @@ class TestSchemas:
     
     def test_span_info_confidence_bounds(self):
         """SpanInfo must validate confidence in [0.0, 1.0]."""
-        from chief_resident.api.routes.schemas import SpanInfo
+        from scrubiq.api.routes.schemas import SpanInfo
         from pydantic import ValidationError
         
         # Valid: exactly 0.0
@@ -430,7 +430,7 @@ class TestSchemas:
     
     def test_span_info_start_end_non_negative(self):
         """SpanInfo start/end must be non-negative."""
-        from chief_resident.api.routes.schemas import SpanInfo
+        from scrubiq.api.routes.schemas import SpanInfo
         from pydantic import ValidationError
         
         # Valid
@@ -449,7 +449,7 @@ class TestSchemas:
     
     def test_token_info_required_fields(self):
         """TokenInfo must require token, type, safe_harbor."""
-        from chief_resident.api.routes.schemas import TokenInfo
+        from scrubiq.api.routes.schemas import TokenInfo
         from pydantic import ValidationError
         
         # Valid
@@ -462,7 +462,7 @@ class TestSchemas:
     
     def test_unlock_request_pin_length(self):
         """UnlockRequest must validate PIN length."""
-        from chief_resident.api.routes.schemas import UnlockRequest
+        from scrubiq.api.routes.schemas import UnlockRequest
         from pydantic import ValidationError
         
         # Valid: 4 chars

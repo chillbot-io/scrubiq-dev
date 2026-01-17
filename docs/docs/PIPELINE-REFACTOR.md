@@ -47,19 +47,19 @@ Then at **chat time**, the pre-tokenized text was combined with user's query and
 
 | File | Changes |
 |------|---------|
-| `chief_resident/core.py` | Added `detect_for_visual_redaction()` method |
-| `chief_resident/files/processor.py` | Use detection-only for visual redaction, store raw text |
-| `chief_resident/files/jobs.py` | Added `extracted_text` to result dict |
-| `chief_resident/api/routes.py` | Use raw `extracted_text`, run pipeline once |
+| `scrubiq/core.py` | Added `detect_for_visual_redaction()` method |
+| `scrubiq/files/processor.py` | Use detection-only for visual redaction, store raw text |
+| `scrubiq/files/jobs.py` | Added `extracted_text` to result dict |
+| `scrubiq/api/routes.py` | Use raw `extracted_text`, run pipeline once |
 
 ### Additional (from earlier session)
 
 | File | Changes |
 |------|---------|
-| `chief_resident/detectors/patterns.py` | ID card address patterns, signature detection |
-| `chief_resident/pipeline/coref.py` | `_link_partial_names()` for same-message linking |
-| `chief_resident/pipeline/tokenizer.py` | NAME token pre-loading |
-| `chief_resident/storage/tokens.py` | `get_name_token_mappings()` |
+| `scrubiq/detectors/patterns.py` | ID card address patterns, signature detection |
+| `scrubiq/pipeline/coref.py` | `_link_partial_names()` for same-message linking |
+| `scrubiq/pipeline/tokenizer.py` | NAME token pre-loading |
+| `scrubiq/storage/tokens.py` | `get_name_token_mappings()` |
 | `tests/conftest.py` | Containment matching for ADDRESS recall |
 | `tests/accuracy/*.py` | Module-scoped fixtures (OOM fix) |
 
@@ -79,14 +79,14 @@ Then at **chat time**, the pre-tokenized text was combined with user's query and
 
 ```bash
 # Backend
-cp backend/chief_resident/api/routes.py /path/to/chief_resident/api/
-cp backend/chief_resident/core.py /path/to/chief_resident/
-cp backend/chief_resident/files/processor.py /path/to/chief_resident/files/
-cp backend/chief_resident/files/jobs.py /path/to/chief_resident/files/
-cp backend/chief_resident/detectors/patterns.py /path/to/chief_resident/detectors/
-cp backend/chief_resident/pipeline/coref.py /path/to/chief_resident/pipeline/
-cp backend/chief_resident/pipeline/tokenizer.py /path/to/chief_resident/pipeline/
-cp backend/chief_resident/storage/tokens.py /path/to/chief_resident/storage/
+cp backend/scrubiq/api/routes.py /path/to/scrubiq/api/
+cp backend/scrubiq/core.py /path/to/scrubiq/
+cp backend/scrubiq/files/processor.py /path/to/scrubiq/files/
+cp backend/scrubiq/files/jobs.py /path/to/scrubiq/files/
+cp backend/scrubiq/detectors/patterns.py /path/to/scrubiq/detectors/
+cp backend/scrubiq/pipeline/coref.py /path/to/scrubiq/pipeline/
+cp backend/scrubiq/pipeline/tokenizer.py /path/to/scrubiq/pipeline/
+cp backend/scrubiq/storage/tokens.py /path/to/scrubiq/storage/
 
 # Tests
 cp backend/tests/conftest.py /path/to/tests/

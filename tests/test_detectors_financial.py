@@ -17,7 +17,7 @@ Tests cover:
 import pytest
 import hashlib
 
-from chief_resident.detectors.financial import (
+from scrubiq.detectors.financial import (
     FinancialDetector,
     _validate_cusip,
     _validate_isin,

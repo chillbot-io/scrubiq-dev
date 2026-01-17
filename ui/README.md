@@ -1,4 +1,4 @@
-# Chief Resident UI
+# ScrubIQ UI
 
 **Healthcare AI Privacy Infrastructure - Desktop Interface**
 
@@ -11,13 +11,13 @@ Detect and redact PHI/PII from clinical text before sending to LLMs. Local-first
 ### Prerequisites
 
 - **Node.js 18+** ([download](https://nodejs.org/))
-- **Python 3.11+** with the Chief Resident backend running
+- **Python 3.11+** with the ScrubIQ backend running
 
 ### 1. Start the Backend
 
 ```bash
-cd /path/to/chief_resident
-python -m uvicorn chief_resident.api.app:app --host 127.0.0.1 --port 8741
+cd /path/to/scrubiq
+python -m uvicorn scrubiq.api.app:app --host 127.0.0.1 --port 8741
 ```
 
 Wait for: `Uvicorn running on http://127.0.0.1:8741`
@@ -27,7 +27,7 @@ Wait for: `Uvicorn running on http://127.0.0.1:8741`
 ### 2. Start the Frontend
 
 ```bash
-cd /path/to/chief_resident/ui
+cd /path/to/scrubiq/ui
 npm install
 npm run dev
 ```
@@ -147,4 +147,4 @@ Found a bug? Something confusing?
 
 ---
 
-**Chief Resident v1.0-beta** | December 2024
+**ScrubIQ v1.0-beta** | December 2024

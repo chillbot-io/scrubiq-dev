@@ -1,8 +1,8 @@
 """
-Chief Resident Exceptions Tests - Comprehensive Coverage
+ScrubIQ Exceptions Tests - Comprehensive Coverage
 =========================================================
 
-Tests for chief_resident/exceptions.py - custom exception hierarchy.
+Tests for scrubiq/exceptions.py - custom exception hierarchy.
 
 Key functionality tested:
 - Exception inheritance hierarchy
@@ -15,9 +15,9 @@ Run with: pytest tests/test_exceptions.py -v
 
 import pytest
 
-from chief_resident.exceptions import (
+from scrubiq.exceptions import (
     # Base
-    ChiefResidentError,
+    ScrubIQError,
     # Configuration
     ConfigurationError,
     ModelNotFoundError,
@@ -50,29 +50,29 @@ from chief_resident.exceptions import (
 # BASE EXCEPTION TESTS
 # =============================================================================
 
-class TestChiefResidentError:
-    """Test base ChiefResidentError exception."""
+class TestScrubIQError:
+    """Test base ScrubIQError exception."""
 
     def test_is_exception(self):
         """Should be an Exception subclass."""
-        assert issubclass(ChiefResidentError, Exception)
+        assert issubclass(ScrubIQError, Exception)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
-        with pytest.raises(ChiefResidentError):
-            raise ChiefResidentError("test error")
+        with pytest.raises(ScrubIQError):
+            raise ScrubIQError("test error")
 
     def test_message_preserved(self):
         """Message should be preserved."""
         try:
-            raise ChiefResidentError("specific message")
-        except ChiefResidentError as e:
+            raise ScrubIQError("specific message")
+        except ScrubIQError as e:
             assert str(e) == "specific message"
 
     def test_can_be_caught_as_exception(self):
         """Should be catchable as generic Exception."""
         with pytest.raises(Exception):
-            raise ChiefResidentError("test")
+            raise ScrubIQError("test")
 
 
 # =============================================================================
@@ -82,9 +82,9 @@ class TestChiefResidentError:
 class TestConfigurationError:
     """Test ConfigurationError exception."""
 
-    def test_inherits_from_chief_resident_error(self):
-        """Should inherit from ChiefResidentError."""
-        assert issubclass(ConfigurationError, ChiefResidentError)
+    def test_inherits_from_scrubiq_error(self):
+        """Should inherit from ScrubIQError."""
+        assert issubclass(ConfigurationError, ScrubIQError)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
@@ -93,7 +93,7 @@ class TestConfigurationError:
 
     def test_caught_by_base_class(self):
         """Should be catchable by base class."""
-        with pytest.raises(ChiefResidentError):
+        with pytest.raises(ScrubIQError):
             raise ConfigurationError("config issue")
 
 
@@ -130,7 +130,7 @@ class TestModelNotFoundError:
         with pytest.raises(ConfigurationError):
             raise ModelNotFoundError("model")
 
-        with pytest.raises(ChiefResidentError):
+        with pytest.raises(ScrubIQError):
             raise ModelNotFoundError("model")
 
 
@@ -141,9 +141,9 @@ class TestModelNotFoundError:
 class TestDetectionError:
     """Test DetectionError exception."""
 
-    def test_inherits_from_chief_resident_error(self):
-        """Should inherit from ChiefResidentError."""
-        assert issubclass(DetectionError, ChiefResidentError)
+    def test_inherits_from_scrubiq_error(self):
+        """Should inherit from ScrubIQError."""
+        assert issubclass(DetectionError, ScrubIQError)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
@@ -195,9 +195,9 @@ class TestDetectorLoadError:
 class TestStorageError:
     """Test StorageError exception."""
 
-    def test_inherits_from_chief_resident_error(self):
-        """Should inherit from ChiefResidentError."""
-        assert issubclass(StorageError, ChiefResidentError)
+    def test_inherits_from_scrubiq_error(self):
+        """Should inherit from ScrubIQError."""
+        assert issubclass(StorageError, ScrubIQError)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
@@ -251,9 +251,9 @@ class TestTokenStoreError:
 class TestProcessingError:
     """Test ProcessingError exception."""
 
-    def test_inherits_from_chief_resident_error(self):
-        """Should inherit from ChiefResidentError."""
-        assert issubclass(ProcessingError, ChiefResidentError)
+    def test_inherits_from_scrubiq_error(self):
+        """Should inherit from ScrubIQError."""
+        assert issubclass(ProcessingError, ScrubIQError)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
@@ -288,7 +288,7 @@ class TestFileValidationError:
         with pytest.raises(ProcessingError):
             raise FileValidationError("invalid")
 
-        with pytest.raises(ChiefResidentError):
+        with pytest.raises(ScrubIQError):
             raise FileValidationError("invalid")
 
 
@@ -312,9 +312,9 @@ class TestOCRError:
 class TestAuthenticationError:
     """Test AuthenticationError exception."""
 
-    def test_inherits_from_chief_resident_error(self):
-        """Should inherit from ChiefResidentError."""
-        assert issubclass(AuthenticationError, ChiefResidentError)
+    def test_inherits_from_scrubiq_error(self):
+        """Should inherit from ScrubIQError."""
+        assert issubclass(AuthenticationError, ScrubIQError)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
@@ -376,9 +376,9 @@ class TestSessionExpiredError:
 class TestGatewayError:
     """Test GatewayError exception."""
 
-    def test_inherits_from_chief_resident_error(self):
-        """Should inherit from ChiefResidentError."""
-        assert issubclass(GatewayError, ChiefResidentError)
+    def test_inherits_from_scrubiq_error(self):
+        """Should inherit from ScrubIQError."""
+        assert issubclass(GatewayError, ScrubIQError)
 
     def test_can_be_raised(self):
         """Should be raiseable."""
@@ -449,7 +449,7 @@ class TestExceptionHierarchy:
     """Test the complete exception hierarchy."""
 
     def test_all_exceptions_inherit_from_base(self):
-        """All exceptions should inherit from ChiefResidentError."""
+        """All exceptions should inherit from ScrubIQError."""
         exceptions = [
             ConfigurationError,
             ModelNotFoundError,
@@ -473,8 +473,8 @@ class TestExceptionHierarchy:
         ]
 
         for exc_class in exceptions:
-            assert issubclass(exc_class, ChiefResidentError), \
-                f"{exc_class.__name__} should inherit from ChiefResidentError"
+            assert issubclass(exc_class, ScrubIQError), \
+                f"{exc_class.__name__} should inherit from ScrubIQError"
 
     def test_configuration_subtypes(self):
         """Configuration exceptions should have correct hierarchy."""
@@ -515,10 +515,10 @@ class TestExceptionHierarchy:
 class TestExceptionHandlingPatterns:
     """Test common exception handling patterns."""
 
-    def test_catch_all_chief_resident_errors(self):
+    def test_catch_all_scrubiq_errors(self):
         """Should be able to catch all custom errors."""
         errors = [
-            ChiefResidentError("base"),
+            ScrubIQError("base"),
             ConfigurationError("config"),
             DetectionError("detection"),
             StorageError("storage"),
@@ -530,10 +530,10 @@ class TestExceptionHandlingPatterns:
         for error in errors:
             try:
                 raise error
-            except ChiefResidentError as e:
+            except ScrubIQError as e:
                 # HARDCORE: Verify we caught the exact exception we raised
                 assert e is error, f"Caught different exception: {e} vs {error}"
-                assert isinstance(e, ChiefResidentError), f"Not a ChiefResidentError: {type(e)}"
+                assert isinstance(e, ScrubIQError), f"Not a ScrubIQError: {type(e)}"
             except Exception:
                 pytest.fail(f"Failed to catch {type(error).__name__}")
 
@@ -593,23 +593,23 @@ class TestEdgeCases:
 
     def test_empty_message(self):
         """Should handle empty messages."""
-        error = ChiefResidentError("")
+        error = ScrubIQError("")
         assert str(error) == ""
 
     def test_none_message(self):
         """Should handle None-like scenarios gracefully."""
-        error = ChiefResidentError(None)
+        error = ScrubIQError(None)
         # Should not crash
 
     def test_unicode_message(self):
         """Should handle unicode messages."""
-        error = ChiefResidentError("Error with unicode: ")
+        error = ScrubIQError("Error with unicode: ")
         assert "" in str(error)
 
     def test_multiline_message(self):
         """Should handle multiline messages."""
         message = "Line 1\nLine 2\nLine 3"
-        error = ChiefResidentError(message)
+        error = ScrubIQError(message)
         assert str(error) == message
 
     def test_exception_attributes_accessible(self):
@@ -630,5 +630,5 @@ class TestEdgeCases:
 
     def test_exception_args(self):
         """Exception args should be accessible."""
-        error = ChiefResidentError("test message")
+        error = ScrubIQError("test message")
         assert error.args == ("test message",)

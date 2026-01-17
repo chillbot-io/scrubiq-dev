@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chief Resident - Hardening Test Suite - COMBINED & HARDENED
+ScrubIQ - Hardening Test Suite - COMBINED & HARDENED
 ============================================================
 
 Pre-release validation tests. HARDENED - NO SILENT FAILURES.
@@ -84,10 +84,10 @@ CHAOS_CONFIG = {
 # =============================================================================
 
 @pytest.fixture(scope="session")
-def chief_resident_class():
-    """Import ChiefResident class."""
-    from chief_resident.core import ChiefResident
-    return ChiefResident
+def scrubiq_class():
+    """Import ScrubIQ class."""
+    from scrubiq.core import ScrubIQ
+    return ScrubIQ
 
 
 @pytest.fixture(scope="function")
@@ -100,12 +100,12 @@ def temp_data_dir():
 
 
 @pytest.fixture(scope="function")
-def chief_resident(chief_resident_class, temp_data_dir):
-    """Create unlocked ChiefResident instance."""
-    from chief_resident.config import Config
+def scrubiq(scrubiq_class, temp_data_dir):
+    """Create unlocked ScrubIQ instance."""
+    from scrubiq.config import Config
 
     config = Config(data_dir=temp_data_dir)
-    cr = chief_resident_class(config=config, pin=TEST_PIN)
+    cr = scrubiq_class(config=config, pin=TEST_PIN)
 
     start = time.time()
     while time.time() - start < MODELS_TIMEOUT:
@@ -115,8 +115,8 @@ def chief_resident(chief_resident_class, temp_data_dir):
 
     # If background thread didn't pick up preloaded detectors, assign directly
     # This handles race conditions between threads
-    if not cr.is_models_ready() and chief_resident_class._preloaded_detectors is not None:
-        cr._detectors = chief_resident_class._preloaded_detectors
+    if not cr.is_models_ready() and scrubiq_class._preloaded_detectors is not None:
+        cr._detectors = scrubiq_class._preloaded_detectors
         cr._models_loading = False
 
     assert cr.is_models_ready(), "ML models not available within timeout"
@@ -174,7 +174,7 @@ Date/Time: 12/27/2025 14:32
 class TestInjectionAttacks:
     """Test resistance to injection attacks."""
     
-    def test_sql_injection_in_text(self, chief_resident):
+    def test_sql_injection_in_text(self, scrubiq):
         """SQL injection payloads should be handled safely."""
         payloads = [
             "Patient: Robert'); DROP TABLE tokens;--",
@@ -185,16 +185,16 @@ class TestInjectionAttacks:
         ]
         
         for payload in payloads:
-            result = chief_resident.redact(payload)
+            result = scrubiq.redact(payload)
             assert isinstance(result.redacted, str), f"Failed on payload: {payload}"
             
             # Verify system still works after injection attempt
-            test_result = chief_resident.redact("Patient John Smith SSN 111-22-3333")
+            test_result = scrubiq.redact("Patient John Smith SSN 111-22-3333")
             assert "111-22-3333" not in test_result.redacted, (
                 "SSN not redacted after injection attempt"
             )
     
-    def test_command_injection_in_text(self, chief_resident):
+    def test_command_injection_in_text(self, scrubiq):
         """Command injection payloads should not execute."""
         payloads = [
             "Patient: $(whoami)",
@@ -205,13 +205,13 @@ class TestInjectionAttacks:
         ]
         
         for payload in payloads:
-            result = chief_resident.redact(payload)
+            result = scrubiq.redact(payload)
             assert isinstance(result.redacted, str)
         
         # Verify system is still responsive after all injection attempts
-        assert chief_resident.is_models_ready(), "System became unresponsive after injection attempts"
+        assert scrubiq.is_models_ready(), "System became unresponsive after injection attempts"
     
-    def test_path_traversal_attempts(self, chief_resident, temp_data_dir):
+    def test_path_traversal_attempts(self, scrubiq, temp_data_dir):
         """Path traversal should not escape vault."""
         payloads = [
             "../../../etc/passwd",
@@ -226,7 +226,7 @@ class TestInjectionAttacks:
         
         for payload in payloads:
             text = f"Patient file: {payload}"
-            result = chief_resident.redact(text)
+            result = scrubiq.redact(text)
             assert isinstance(result.redacted, str)
         
         # Verify data directory wasn't escaped - marker should still exist only in vault
@@ -234,7 +234,7 @@ class TestInjectionAttacks:
         
         # Also verify we didn't create any files outside the temp dir
         # by checking the redact operation completed normally
-        test_result = chief_resident.redact("Patient John Smith")
+        test_result = scrubiq.redact("Patient John Smith")
         assert "John Smith" not in test_result.redacted
 
 
@@ -242,12 +242,12 @@ class TestInjectionAttacks:
 class TestAuthSecurity:
     """Test authentication security - CRITICAL."""
     
-    def test_wrong_pin_rejected_with_false(self, chief_resident_class, temp_data_dir):
+    def test_wrong_pin_rejected_with_false(self, scrubiq_class, temp_data_dir):
         """Wrong PIN MUST return False, not raise or succeed."""
-        from chief_resident.config import Config
+        from scrubiq.config import Config
         
         config = Config(data_dir=temp_data_dir)
-        cr = chief_resident_class(config=config, pin=TEST_PIN)
+        cr = scrubiq_class(config=config, pin=TEST_PIN)
         cr.lock()
         
         # These are valid format PINs that are simply incorrect
@@ -260,12 +260,12 @@ class TestAuthSecurity:
         
         cr.lock()
     
-    def test_weak_pins_rejected_at_setup(self, chief_resident_class, temp_data_dir):
+    def test_weak_pins_rejected_at_setup(self, scrubiq_class, temp_data_dir):
         """Weak PINs should be rejected during initial unlock (first-time setup)."""
-        from chief_resident.config import Config
+        from scrubiq.config import Config
         
         config = Config(data_dir=temp_data_dir)
-        cr = chief_resident_class(config=config)
+        cr = scrubiq_class(config=config)
         
         weak_pins = ["000000", "123456", "111111", "654321"]
         
@@ -285,12 +285,12 @@ class TestAuthSecurity:
             f"Only {rejected_count}/{len(weak_pins)} weak PINs rejected"
         )
     
-    def test_brute_force_has_consequence(self, chief_resident_class, temp_data_dir):
+    def test_brute_force_has_consequence(self, scrubiq_class, temp_data_dir):
         """Multiple wrong attempts should have consequences."""
-        from chief_resident.config import Config
+        from scrubiq.config import Config
         
         config = Config(data_dir=temp_data_dir)
-        cr = chief_resident_class(config=config, pin=TEST_PIN)
+        cr = scrubiq_class(config=config, pin=TEST_PIN)
         cr.lock()
         
         wrong_count = 0
@@ -313,13 +313,13 @@ class TestAuthSecurity:
         assert cr.is_unlocked is False
         cr.lock()
     
-    def test_operations_require_unlock(self, chief_resident_class, temp_data_dir):
+    def test_operations_require_unlock(self, scrubiq_class, temp_data_dir):
         """Operations MUST fail when locked."""
-        from chief_resident.config import Config
-        from chief_resident.exceptions import AuthenticationError
+        from scrubiq.config import Config
+        from scrubiq.exceptions import AuthenticationError
         
         config = Config(data_dir=temp_data_dir)
-        cr = chief_resident_class(config=config)
+        cr = scrubiq_class(config=config)
         
         # Should NOT be unlocked
         assert cr.is_unlocked is False, "Should start locked"
@@ -344,18 +344,18 @@ class TestAuthSecurity:
 class TestTokenSecurity:
     """Test token generation and storage security."""
     
-    def test_tokens_are_consistent_within_session(self, chief_resident):
+    def test_tokens_are_consistent_within_session(self, scrubiq):
         """Same entity should get same token within a conversation."""
-        r1 = chief_resident.redact("Patient John Smith visited the clinic")
-        r2 = chief_resident.redact("John Smith returned for follow-up")
+        r1 = scrubiq.redact("Patient John Smith visited the clinic")
+        r2 = scrubiq.redact("John Smith returned for follow-up")
         
         # Both should have tokens
         token_pattern = re.compile(r'\[[A-Z_]+_\d+\]')
         assert token_pattern.search(r1.redacted), f"No token in: {r1.redacted}"
     
-    def test_token_format_is_predictable(self, chief_resident):
+    def test_token_format_is_predictable(self, scrubiq):
         """Token format should follow [TYPE_N] pattern."""
-        result = chief_resident.redact("Patient John Smith, SSN 123-45-6789")
+        result = scrubiq.redact("Patient John Smith, SSN 123-45-6789")
         
         for span in result.spans:
             if hasattr(span, 'token') and span.token:
@@ -363,12 +363,12 @@ class TestTokenSecurity:
                     f"Token format unexpected: {span.token}"
                 )
     
-    def test_fake_tokens_dont_restore_phi(self, chief_resident):
+    def test_fake_tokens_dont_restore_phi(self, scrubiq):
         """Guessed tokens should NOT reveal actual PHI."""
-        from chief_resident.types import PrivacyMode
+        from scrubiq.types import PrivacyMode
         
         # Create real tokens
-        result = chief_resident.redact("Patient John Smith SSN 123-45-6789")
+        result = scrubiq.redact("Patient John Smith SSN 123-45-6789")
         
         # Try to restore with fake/guessed tokens
         guessed_tokens = [
@@ -378,7 +378,7 @@ class TestTokenSecurity:
         
         for guess in guessed_tokens:
             fake_redacted = f"Patient {guess} SSN {guess}"
-            restored = chief_resident.restore(fake_redacted, mode=PrivacyMode.RESEARCH)
+            restored = scrubiq.restore(fake_redacted, mode=PrivacyMode.RESEARCH)
             
             # Fake tokens should NOT reveal actual PHI
             assert "John Smith" not in restored.restored, (
@@ -393,9 +393,9 @@ class TestTokenSecurity:
 class TestDataProtection:
     """Test PHI/PII protection."""
     
-    def test_all_phi_redacted(self, chief_resident, sample_clinical_note):
+    def test_all_phi_redacted(self, scrubiq, sample_clinical_note):
         """ALL PHI must be redacted from clinical note."""
-        result = chief_resident.redact(sample_clinical_note)
+        result = scrubiq.redact(sample_clinical_note)
         
         phi_values = [
             "Maria Elena Garcia-Rodriguez",
@@ -411,9 +411,9 @@ class TestDataProtection:
         for phi in phi_values:
             assert phi not in result.redacted, f"PHI LEAKED: {phi}"
     
-    def test_tokens_present_where_phi_was(self, chief_resident):
+    def test_tokens_present_where_phi_was(self, scrubiq):
         """Tokens must replace PHI locations."""
-        result = chief_resident.redact("Patient John Smith, SSN 123-45-6789")
+        result = scrubiq.redact("Patient John Smith, SSN 123-45-6789")
         
         # Must have tokens (not just removed)
         assert re.search(r'\[[A-Z_]+_\d+\]', result.redacted), (
@@ -422,13 +422,13 @@ class TestDataProtection:
         assert "John Smith" not in result.redacted
         assert "123-45-6789" not in result.redacted
     
-    def test_audit_log_exists(self, chief_resident):
+    def test_audit_log_exists(self, scrubiq):
         """Audit log must record operations."""
         # Perform some operations
-        chief_resident.redact("Patient John Smith")
-        chief_resident.redact("SSN 123-45-6789")
+        scrubiq.redact("Patient John Smith")
+        scrubiq.redact("SSN 123-45-6789")
         
-        entries = chief_resident.get_audit_entries(limit=10)
+        entries = scrubiq.get_audit_entries(limit=10)
         assert entries is not None, "get_audit_entries returned None"
         assert isinstance(entries, (list, tuple)), f"Expected list, got {type(entries)}"
 
@@ -441,7 +441,7 @@ class TestDataProtection:
 class TestConcurrency:
     """Test concurrent access."""
     
-    def test_concurrent_redactions_no_errors(self, chief_resident):
+    def test_concurrent_redactions_no_errors(self, scrubiq):
         """Multiple threads must redact without errors."""
         results = []
         errors = []
@@ -449,7 +449,7 @@ class TestConcurrency:
         def redact_task(i: int):
             try:
                 text = f"Patient John Smith #{i}, SSN {i:03d}-45-6789"
-                result = chief_resident.redact(text)
+                result = scrubiq.redact(text)
                 results.append(result)
             except Exception as e:
                 errors.append((i, e))
@@ -466,18 +466,18 @@ class TestConcurrency:
         assert len(errors) == 0, f"Concurrent errors: {errors}"
         assert len(results) == CHAOS_CONFIG["concurrent_requests"]
     
-    def test_concurrent_restore_no_errors(self, chief_resident):
+    def test_concurrent_restore_no_errors(self, scrubiq):
         """Multiple threads must restore without errors."""
-        from chief_resident.types import PrivacyMode
+        from scrubiq.types import PrivacyMode
         
-        redacted = chief_resident.redact("Patient John Smith SSN 123-45-6789")
+        redacted = scrubiq.redact("Patient John Smith SSN 123-45-6789")
         
         results = []
         errors = []
         
         def restore_task(i: int):
             try:
-                result = chief_resident.restore(redacted.redacted, mode=PrivacyMode.RESEARCH)
+                result = scrubiq.restore(redacted.redacted, mode=PrivacyMode.RESEARCH)
                 results.append(result)
             except Exception as e:
                 errors.append((i, e))
@@ -499,7 +499,7 @@ class TestConcurrency:
 class TestFuzzing:
     """Fuzzing tests with malformed/random input."""
     
-    def test_random_binary_input_handled(self, chief_resident):
+    def test_random_binary_input_handled(self, scrubiq):
         """Random binary data must not crash the system."""
         crash_count = 0
         validation_errors = 0
@@ -509,7 +509,7 @@ class TestFuzzing:
             text = random_bytes.decode('utf-8', errors='replace')
             
             try:
-                result = chief_resident.redact(text)
+                result = scrubiq.redact(text)
                 assert isinstance(result.redacted, str)
             except ValueError:
                 validation_errors += 1  # Track but allow validation errors
@@ -520,7 +520,7 @@ class TestFuzzing:
         # Allow some validation errors but not too many
         assert validation_errors < 25, f"Too many validation errors: {validation_errors}/50"
     
-    def test_unicode_edge_cases_handled(self, chief_resident):
+    def test_unicode_edge_cases_handled(self, scrubiq):
         """Unicode edge cases must not crash."""
         edge_cases = [
             "",
@@ -536,7 +536,7 @@ class TestFuzzing:
         validation_errors = 0
         for text in edge_cases:
             try:
-                result = chief_resident.redact(text)
+                result = scrubiq.redact(text)
                 assert isinstance(result.redacted, str)
             except ValueError:
                 validation_errors += 1
@@ -544,7 +544,7 @@ class TestFuzzing:
         # Most unicode should be handled - allow at most 2 failures
         assert validation_errors <= 2, f"Too many unicode failures: {validation_errors}/{len(edge_cases)}"
     
-    def test_long_input_completes(self, chief_resident):
+    def test_long_input_completes(self, scrubiq):
         """Long input must complete in reasonable time."""
         paragraphs = []
         for i in range(500):
@@ -556,7 +556,7 @@ class TestFuzzing:
         long_text = "\n".join(paragraphs)
         
         start = time.time()
-        result = chief_resident.redact(long_text)
+        result = scrubiq.redact(long_text)
         elapsed = time.time() - start
         
         assert isinstance(result.redacted, str)
@@ -567,7 +567,7 @@ class TestFuzzing:
 class TestRecovery:
     """Test recovery from errors."""
     
-    def test_continues_after_invalid_input(self, chief_resident):
+    def test_continues_after_invalid_input(self, scrubiq):
         """System must work after invalid input."""
         # Try invalid input types
         invalid_inputs = [None, 123, [], {}]
@@ -575,7 +575,7 @@ class TestRecovery:
         rejections = 0
         for invalid in invalid_inputs:
             try:
-                chief_resident.redact(invalid)
+                scrubiq.redact(invalid)
             except (TypeError, ValueError, AttributeError):
                 rejections += 1  # Expected rejection
         
@@ -585,18 +585,18 @@ class TestRecovery:
         )
         
         # System should still work after rejections
-        result = chief_resident.redact("Patient John Smith")
+        result = scrubiq.redact("Patient John Smith")
         assert isinstance(result.redacted, str)
         assert "John Smith" not in result.redacted
     
-    def test_survives_repeated_lock_unlock(self, chief_resident_class, temp_data_dir):
+    def test_survives_repeated_lock_unlock(self, scrubiq_class, temp_data_dir):
         """Repeated lock/unlock must not corrupt state."""
-        from chief_resident.config import Config
+        from scrubiq.config import Config
 
         config = Config(data_dir=temp_data_dir)
 
         for i in range(5):
-            cr = chief_resident_class(config=config, pin=TEST_PIN)
+            cr = scrubiq_class(config=config, pin=TEST_PIN)
 
             start = time.time()
             while time.time() - start < 30:
@@ -605,8 +605,8 @@ class TestRecovery:
                 time.sleep(0.5)
 
             # If background thread didn't pick up preloaded detectors, assign directly
-            if not cr.is_models_ready() and chief_resident_class._preloaded_detectors is not None:
-                cr._detectors = chief_resident_class._preloaded_detectors
+            if not cr.is_models_ready() and scrubiq_class._preloaded_detectors is not None:
+                cr._detectors = scrubiq_class._preloaded_detectors
                 cr._models_loading = False
 
             assert cr.is_models_ready(), f"ML models not available on iteration {i}"
@@ -626,7 +626,7 @@ class TestRecovery:
 class TestLatency:
     """Latency benchmarks."""
 
-    def test_redaction_latency_1kb(self, chief_resident):
+    def test_redaction_latency_1kb(self, scrubiq):
         """1KB text redaction latency (real redaction, bypasses cache)."""
         base_text = """
         PROGRESS NOTE
@@ -639,12 +639,12 @@ class TestLatency:
 
         # Warmup with unique texts (real redaction, no cache benefit)
         for i in range(5):
-            chief_resident.redact(f"{base_text}\nWarmup {i}")
+            scrubiq.redact(f"{base_text}\nWarmup {i}")
 
         # Measure with unique texts - each is a cache miss
         for i in range(100):
             start = time.perf_counter()
-            chief_resident.redact(f"{base_text}\nIteration {i}")
+            scrubiq.redact(f"{base_text}\nIteration {i}")
             elapsed = (time.perf_counter() - start) * 1000
             latencies.append(elapsed)
 
@@ -662,13 +662,13 @@ class TestLatency:
 class TestThroughput:
     """Throughput benchmarks."""
 
-    def test_texts_per_second(self, chief_resident):
+    def test_texts_per_second(self, scrubiq):
         """Measure throughput in texts/second (actual redaction, not cache)."""
         base_text = "Patient John Smith, DOB 01/15/1985, SSN 123-45-6789. " * 20
 
         # Warmup with unique texts
         for i in range(10):
-            chief_resident.redact(f"{base_text} Warmup {i}")
+            scrubiq.redact(f"{base_text} Warmup {i}")
 
         start = time.perf_counter()
         count = 0
@@ -676,7 +676,7 @@ class TestThroughput:
 
         # Use unique text each iteration to bypass cache
         while time.perf_counter() - start < duration:
-            chief_resident.redact(f"{base_text} Iteration {count}")
+            scrubiq.redact(f"{base_text} Iteration {count}")
             count += 1
 
         elapsed = time.perf_counter() - start
@@ -698,7 +698,7 @@ class TestMemory:
         except ImportError:
             return 0.0
     
-    def test_no_memory_leak(self, chief_resident):
+    def test_no_memory_leak(self, scrubiq):
         """Memory should not leak over iterations."""
         gc.collect()
         baseline = self._get_memory_mb()
@@ -707,8 +707,8 @@ class TestMemory:
         
         for iteration in range(CHAOS_CONFIG["stress_iterations"]):
             text = f"Patient John Smith #{iteration}, SSN 123-45-{iteration:04d}"
-            result = chief_resident.redact(text)
-            _ = chief_resident.restore(result.redacted)
+            result = scrubiq.redact(text)
+            _ = scrubiq.restore(result.redacted)
         
         gc.collect()
         final = self._get_memory_mb()
@@ -727,7 +727,7 @@ class TestMemory:
 class TestPartialCorruptionDetection:
     """Test detection under partial data corruption scenarios."""
 
-    def test_truncated_ssn_patterns(self, chief_resident):
+    def test_truncated_ssn_patterns(self, scrubiq):
         """Truncated SSNs should still trigger detection or be flagged."""
         truncated_ssns = [
             "123-45-678",   # Missing last digit
@@ -740,7 +740,7 @@ class TestPartialCorruptionDetection:
         detected_count = 0
         undetected = []
         for ssn in truncated_ssns:
-            result = chief_resident.redact(f"SSN: {ssn}")
+            result = scrubiq.redact(f"SSN: {ssn}")
 
             if ssn not in result.redacted:
                 detected_count += 1
@@ -757,7 +757,7 @@ class TestPartialCorruptionDetection:
             f"Undetected: {undetected}"
         )
 
-    def test_ocr_corrupted_text(self, chief_resident):
+    def test_ocr_corrupted_text(self, scrubiq):
         """Common OCR errors should not prevent detection."""
         ocr_corrupted = [
             ("l23-45-6789", "SSN"),     # 1 -> l
@@ -768,7 +768,7 @@ class TestPartialCorruptionDetection:
 
         detected_count = 0
         for corrupted, expected_type in ocr_corrupted:
-            result = chief_resident.redact(f"Data: {corrupted}")
+            result = scrubiq.redact(f"Data: {corrupted}")
 
             assert result is not None
             assert isinstance(result.redacted, str)
@@ -790,7 +790,7 @@ class TestMisconfigurationHandling:
 
     def test_corrupted_database_file(self, temp_data_dir):
         """Corrupted database should be detected and handled."""
-        from chief_resident.storage.database import Database
+        from scrubiq.storage.database import Database
 
         db_path = temp_data_dir / "corrupted.db"
 
@@ -817,19 +817,19 @@ class TestMisconfigurationHandling:
 class TestErrorPaths:
     """Test failure modes and error handling."""
 
-    def test_redact_with_none_input(self, chief_resident):
+    def test_redact_with_none_input(self, scrubiq):
         """None input should raise clear error."""
         with pytest.raises((TypeError, ValueError)):
-            chief_resident.redact(None)
+            scrubiq.redact(None)
 
-    def test_restore_with_invalid_text_type(self, chief_resident):
+    def test_restore_with_invalid_text_type(self, scrubiq):
         """Invalid text type should be handled gracefully."""
         invalid_texts = [None, 123, [], {}]
 
         rejection_count = 0
         for invalid in invalid_texts:
             try:
-                chief_resident.restore(invalid)
+                scrubiq.restore(invalid)
             except (TypeError, ValueError, AttributeError):
                 rejection_count += 1
 
@@ -844,7 +844,7 @@ class TestErrorPaths:
 class TestBoundaryConditions:
     """Test boundary conditions and edge cases."""
 
-    def test_exact_boundary_lengths(self, chief_resident):
+    def test_exact_boundary_lengths(self, scrubiq):
         """Test PHI at exact boundary lengths."""
         ssn_tests = [
             ("123456789", True),      # 9 digits, no dashes
@@ -854,26 +854,26 @@ class TestBoundaryConditions:
         ]
 
         for ssn, should_detect in ssn_tests:
-            result = chief_resident.redact(f"SSN: {ssn}")
+            result = scrubiq.redact(f"SSN: {ssn}")
             was_detected = ssn not in result.redacted
             if should_detect:
                 assert was_detected, f"Should detect valid SSN: {ssn}"
 
-    def test_minimum_input_length(self, chief_resident):
+    def test_minimum_input_length(self, scrubiq):
         """Minimum length inputs should be handled."""
         min_inputs = ["", "a", "ab", "123"]
 
         for inp in min_inputs:
-            result = chief_resident.redact(inp)
+            result = scrubiq.redact(inp)
             assert result is not None
             assert result.redacted is not None
 
-    def test_repeated_pattern_limits(self, chief_resident):
+    def test_repeated_pattern_limits(self, scrubiq):
         """Repeated patterns should not cause exponential behavior."""
         repeated = "123-45-6789 " * 100
 
         start = time.time()
-        result = chief_resident.redact(repeated)
+        result = scrubiq.redact(repeated)
         elapsed = time.time() - start
 
         assert elapsed < 30, f"Took {elapsed:.2f}s for repeated patterns"
@@ -888,40 +888,40 @@ class TestBoundaryConditions:
 class TestRegressionPrevention:
     """Tests for known issues that should never regress."""
 
-    def test_empty_string_not_detected_as_phi(self, chief_resident):
+    def test_empty_string_not_detected_as_phi(self, scrubiq):
         """Empty strings should not be detected as PHI."""
-        result = chief_resident.redact("")
+        result = scrubiq.redact("")
         assert result.redacted == ""
         assert len(result.spans) == 0
 
-    def test_whitespace_only_not_detected(self, chief_resident):
+    def test_whitespace_only_not_detected(self, scrubiq):
         """Whitespace-only strings should not be detected as PHI."""
         whitespace_tests = ["   ", "\t\t\t", "\n\n\n"]
 
         for ws in whitespace_tests:
-            result = chief_resident.redact(ws)
+            result = scrubiq.redact(ws)
             assert len(result.spans) == 0
 
-    def test_common_words_not_false_positive(self, chief_resident):
+    def test_common_words_not_false_positive(self, scrubiq):
         """Common words should not trigger false positives."""
         common_text = """
         The patient was seen today. The doctor examined the patient.
         Treatment was prescribed. Follow up in two weeks.
         """
 
-        result = chief_resident.redact(common_text)
+        result = scrubiq.redact(common_text)
 
         safe_words = ["patient", "doctor", "treatment"]
         for word in safe_words:
             if word in common_text.lower():
                 assert word in result.redacted.lower()
 
-    def test_medication_names_not_person_names(self, chief_resident):
+    def test_medication_names_not_person_names(self, scrubiq):
         """Medication names should not be detected as person names."""
         medications = ["Lisinopril", "Metformin", "Atorvastatin"]
 
         for med in medications:
-            result = chief_resident.redact(f"Prescribed {med} 10mg daily")
+            result = scrubiq.redact(f"Prescribed {med} 10mg daily")
             name_spans = [s for s in result.spans if "NAME" in s.entity_type and s.text == med]
             assert len(name_spans) == 0, f"Medication '{med}' incorrectly detected as NAME"
 

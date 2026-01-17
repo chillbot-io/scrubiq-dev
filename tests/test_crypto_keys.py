@@ -9,8 +9,8 @@ Tests follow hardcore principle:
 import base64
 import pytest
 
-from chief_resident.crypto.keys import KeyManager
-from chief_resident.crypto.aes import CryptoError
+from scrubiq.crypto.keys import KeyManager
+from scrubiq.crypto.aes import CryptoError
 
 
 class TestKeyManagerInit:

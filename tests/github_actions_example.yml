@@ -30,25 +30,25 @@ jobs:
       - name: Download models
         run: |
           # Your model download script here
-          # python -m chief_resident.download_models
+          # python -m scrubiq.download_models
           echo "Models would be downloaded here"
       
       # Run tests in order of importance
       # Security first - if PHI leaks, everything else is moot
       - name: Security Tests
-        run: pytest tests/test_chief_resident.py -m security -v --tb=short --timeout=60
+        run: pytest tests/test_scrubiq.py -m security -v --tb=short --timeout=60
       
       # Recall second - must catch PHI
       - name: Recall Tests  
-        run: pytest tests/test_chief_resident.py -m recall -v --tb=short --timeout=300
+        run: pytest tests/test_scrubiq.py -m recall -v --tb=short --timeout=300
       
       # Roundtrip third - must restore correctly
       - name: Roundtrip Tests
-        run: pytest tests/test_chief_resident.py -m roundtrip -v --tb=short --timeout=120
+        run: pytest tests/test_scrubiq.py -m roundtrip -v --tb=short --timeout=120
       
       # Unit tests last - component checks
       - name: Unit Tests
-        run: pytest tests/test_chief_resident.py -m unit -v --tb=short --timeout=60
+        run: pytest tests/test_scrubiq.py -m unit -v --tb=short --timeout=60
 
   # Optional: run full accuracy benchmark on main only
   benchmark:
@@ -69,7 +69,7 @@ jobs:
       
       - name: Run benchmark
         run: |
-          pytest tests/test_chief_resident.py -m "recall or precision" -v \
+          pytest tests/test_scrubiq.py -m "recall or precision" -v \
             --tb=short --timeout=600 | tee benchmark_results.txt
       
       - name: Upload results

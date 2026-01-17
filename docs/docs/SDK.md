@@ -1,23 +1,23 @@
-# Chief Resident SDK
+# ScrubIQ SDK
 
 > Privacy Infrastructure That Just Works
 
 ## Installation
 
 ```bash
-pip install chief-resident
+pip install scrubiq
 
 # With ML models (recommended)
-pip install chief-resident[ml]
+pip install scrubiq[ml]
 
 # Everything
-pip install chief-resident[all]
+pip install scrubiq[all]
 ```
 
 ## Quick Start
 
 ```python
-from chief_resident import redact
+from scrubiq import redact
 
 result = redact("Patient John Smith, SSN 123-45-6789")
 print(result.text)  # "Patient [NAME_1], SSN [SSN_1]"
@@ -38,14 +38,14 @@ That's it. Zero config. It just works.
 
 ### Level 0: Just works
 ```python
-from chief_resident import redact
+from scrubiq import redact
 
 safe_text = redact("Patient John Smith")
 ```
 
 ### Level 1: I want control
 ```python
-from chief_resident import Redactor
+from scrubiq import Redactor
 
 r = Redactor(confidence_threshold=0.9)
 result = r.redact(text)
@@ -53,7 +53,7 @@ result = r.redact(text)
 
 ### Level 2: I want everything
 ```python
-from chief_resident import Redactor
+from scrubiq import Redactor
 
 r = Redactor(
     confidence_threshold=0.85,
@@ -87,7 +87,7 @@ result.to_json()
 ## Scanning Without Tokenization
 
 ```python
-from chief_resident import scan
+from scrubiq import scan
 
 result = scan("Patient John Smith")
 
@@ -100,7 +100,7 @@ if result.has_phi:
 ## Chat with LLM
 
 ```python
-from chief_resident import chat
+from scrubiq import chat
 
 # Automatically: redact → send to LLM → restore
 result = chat("Summarize John Smith's condition")
@@ -112,9 +112,9 @@ print(result.response)  # Response with "John Smith" restored
 ### Via Environment Variables
 
 ```bash
-export CHIEF_RESIDENT_THRESHOLD=0.9
-export CHIEF_RESIDENT_DEVICE=cuda
-export CHIEF_RESIDENT_ALLOWLIST="Mayo Clinic,Tylenol"
+export SCRUBIQ_THRESHOLD=0.9
+export SCRUBIQ_DEVICE=cuda
+export SCRUBIQ_ALLOWLIST="Mayo Clinic,Tylenol"
 ```
 
 ### Via Constructor
@@ -167,13 +167,13 @@ result = await r.achat(message)
 
 ```bash
 # Start headless server
-chief-resident-server
+scrubiq-server
 
 # With options
-chief-resident-server --host 0.0.0.0 --port 8080 --workers 4
+scrubiq-server --host 0.0.0.0 --port 8080 --workers 4
 
 # Via environment
-CHIEF_RESIDENT_WORKERS=4 chief-resident-server
+SCRUBIQ_WORKERS=4 scrubiq-server
 ```
 
 ## API Reference
@@ -229,7 +229,7 @@ result = redact(weird_input)
 Use `ChiefResident` for token persistence and audit logging:
 
 ```python
-from chief_resident import ChiefResident
+from scrubiq import ChiefResident
 
 with ChiefResident(pin="1234") as cr:
     result = cr.redact(text)
@@ -241,12 +241,12 @@ with ChiefResident(pin="1234") as cr:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `CHIEF_RESIDENT_THRESHOLD` | `0.85` | Confidence threshold |
-| `CHIEF_RESIDENT_DEVICE` | `auto` | `auto`, `cuda`, `cpu` |
-| `CHIEF_RESIDENT_WORKERS` | `1` | Parallel workers |
-| `CHIEF_RESIDENT_SAFE_HARBOR` | `true` | HIPAA Safe Harbor |
-| `CHIEF_RESIDENT_COREFERENCE` | `true` | Resolve pronouns |
-| `CHIEF_RESIDENT_ALLOWLIST` | | Comma-separated values |
-| `CHIEF_RESIDENT_ENTITY_TYPES` | | Types to detect |
-| `CHIEF_RESIDENT_EXCLUDE_TYPES` | | Types to skip |
+| `SCRUBIQ_THRESHOLD` | `0.85` | Confidence threshold |
+| `SCRUBIQ_DEVICE` | `auto` | `auto`, `cuda`, `cpu` |
+| `SCRUBIQ_WORKERS` | `1` | Parallel workers |
+| `SCRUBIQ_SAFE_HARBOR` | `true` | HIPAA Safe Harbor |
+| `SCRUBIQ_COREFERENCE` | `true` | Resolve pronouns |
+| `SCRUBIQ_ALLOWLIST` | | Comma-separated values |
+| `SCRUBIQ_ENTITY_TYPES` | | Types to detect |
+| `SCRUBIQ_EXCLUDE_TYPES` | | Types to skip |
 | `ANTHROPIC_API_KEY` | | For chat() function |

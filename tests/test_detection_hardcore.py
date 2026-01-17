@@ -23,21 +23,21 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 # Preferred: SDK Redactor (no unlock required, simple API)
 try:
-    from chief_resident.sdk import Redactor
+    from scrubiq.sdk import Redactor
     HAS_SDK = True
 except ImportError:
     HAS_SDK = False
 
 # Fallback: DetectorOrchestrator (detection only, no tokenization)
 try:
-    from chief_resident.detectors.orchestrator import DetectorOrchestrator
+    from scrubiq.detectors.orchestrator import DetectorOrchestrator
     HAS_ORCHESTRATOR = True
 except ImportError:
     HAS_ORCHESTRATOR = False
 
-# Last resort: ChiefResident (requires unlock)
+# Last resort: ScrubIQ (requires unlock)
 try:
-    from chief_resident.core import ChiefResident
+    from scrubiq.core import ScrubIQ
     HAS_CORE = True
 except ImportError:
     HAS_CORE = False
@@ -45,7 +45,7 @@ except ImportError:
 if not any([HAS_SDK, HAS_ORCHESTRATOR, HAS_CORE]):
     raise ImportError(
         "Cannot import detection code.\n"
-        "Tried: Redactor (SDK), DetectorOrchestrator, ChiefResident\n"
+        "Tried: Redactor (SDK), DetectorOrchestrator, ScrubIQ\n"
         "Install the package: pip install -e ."
     )
 
@@ -62,18 +62,18 @@ def detector():
 
     HARDCORE: Asserts models are ready - fails if not.
     """
-    from chief_resident.core import ChiefResident
+    from scrubiq.core import ScrubIQ
 
     # HARDCORE: Wait for preloaded models before creating detector
-    if ChiefResident._preload_started:
-        loaded = ChiefResident.wait_for_preload(timeout=180.0)
+    if ScrubIQ._preload_started:
+        loaded = ScrubIQ.wait_for_preload(timeout=180.0)
         assert loaded, "Model preloading failed or timed out after 180s"
-        assert ChiefResident._preloaded_detectors is not None, \
+        assert ScrubIQ._preloaded_detectors is not None, \
             "Preloaded detectors are None - models failed to load"
 
     import tempfile
     if HAS_SDK:
-        # Use explicit temp dir to avoid conflicts with conftest's CHIEF_RESIDENT_HOME
+        # Use explicit temp dir to avoid conflicts with conftest's SCRUBIQ_HOME
         tmp = tempfile.mkdtemp(prefix="hardcore_test_")
         r = Redactor(data_dir=tmp, pin="283746")
         # HARDCORE: Verify models are actually ready
@@ -82,10 +82,10 @@ def detector():
     elif HAS_ORCHESTRATOR:
         return DetectorOrchestrator()
     elif HAS_CORE:
-        # ChiefResident requires unlock - use temp dir and PIN
+        # ScrubIQ requires unlock - use temp dir and PIN
         import tempfile
         tmp = tempfile.mkdtemp()
-        cr = ChiefResident(data_dir=tmp, pin="283746")
+        cr = ScrubIQ(data_dir=tmp, pin="283746")
         cr.unlock("283746")
         return cr
     else:

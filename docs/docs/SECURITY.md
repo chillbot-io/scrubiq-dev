@@ -1,4 +1,4 @@
-# Chief Resident Security Documentation
+# ScrubIQ Security Documentation
 
 This document describes security features, known limitations, and recommendations for secure deployment.
 
@@ -6,7 +6,7 @@ This document describes security features, known limitations, and recommendation
 
 ### Encryption
 
-Chief Resident uses a two-tier key hierarchy:
+ScrubIQ uses a two-tier key hierarchy:
 
 - **KEK (Key Encryption Key)**: Derived from user PIN using Scrypt (n=32768, r=8, p=1)
 - **DEK (Data Encryption Key)**: Random 256-bit key encrypted by KEK
@@ -138,7 +138,7 @@ This design enables:
 
 ```dockerfile
 # Run as non-root user
-USER chief-resident
+USER scrubiq
 
 # Read-only root filesystem
 --read-only

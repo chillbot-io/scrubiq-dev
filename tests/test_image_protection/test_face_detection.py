@@ -32,7 +32,7 @@ from PIL import Image
 # Required import - if not available, tests FAIL (not skip)
 import cv2  # OpenCV is required for face detection
 
-from chief_resident.image_protection.face_detection import (
+from scrubiq.image_protection.face_detection import (
     FaceDetector,
     FaceDetection,
     FaceDetectionResult,
@@ -56,7 +56,7 @@ FACES_DIR = FIXTURES_DIR / "images" / "faces"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
 # YuNet model path - MUST exist for tests to work
-YUNET_MODEL_PATH = Path(__file__).parent.parent.parent / ".chief_resident" / "models" / "face_detection_yunet_2023mar.onnx"
+YUNET_MODEL_PATH = Path(__file__).parent.parent.parent / ".scrubiq" / "models" / "face_detection_yunet_2023mar.onnx"
 if not YUNET_MODEL_PATH.exists():
     # Fallback to DEFAULT_MODEL_PATH from production code
     YUNET_MODEL_PATH = DEFAULT_MODEL_PATH

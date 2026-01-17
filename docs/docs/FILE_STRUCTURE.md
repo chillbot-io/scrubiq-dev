@@ -1,10 +1,10 @@
-# Chief Resident - File Structure
+# ScrubIQ - File Structure
 
 ```
-chief-resident-main/
+scrubiq-main/
 ├── check_vault.py                     # ✏️ NEW: Vault diagnostic/reset script
 │
-├── chief_resident/                    # Python backend
+├── scrubiq/                    # Python backend
 │   ├── api/
 │   │   └── routes.py                  # ✏️ MODIFIED: Added /chat/stream SSE endpoint
 │   │
@@ -41,6 +41,6 @@ chief-resident-main/
 python check_vault.py --reset
 
 # Then start normally:
-uvicorn chief_resident.api.app:app --port 8741
+uvicorn scrubiq.api.app:app --port 8741
 cd ui && npm run dev
 ```

@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "chief-resident"
+name = "scrubiq"
 version = "2.8.0"
 description = "PHI/PII Detection & Redaction Pipeline for Healthcare AI"
 readme = "README.md"
@@ -67,20 +67,20 @@ dev = [
     "mypy>=1.5.0",
 ]
 all = [
-    "chief-resident[security,coref,ml,image,perf,dev]",
+    "scrubiq[security,coref,ml,image,perf,dev]",
 ]
 
 [project.scripts]
-chief-resident = "chief_resident.cli:main"
+scrubiq = "scrubiq.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/privplay/chief-resident"
-Documentation = "https://docs.privplay.com/chief-resident"
-Repository = "https://github.com/privplay/chief-resident"
+Homepage = "https://github.com/privplay/scrubiq"
+Documentation = "https://docs.privplay.com/scrubiq"
+Repository = "https://github.com/privplay/scrubiq"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["chief_resident*"]
+include = ["scrubiq*"]
 
 [tool.ruff]
 line-length = 100

@@ -14,7 +14,7 @@ Tests cover:
 
 import pytest
 
-from chief_resident.detectors.structured import (
+from scrubiq.detectors.structured import (
     looks_like_prose,
     clean_field_value,
     post_process_ocr,
@@ -31,7 +31,7 @@ from chief_resident.detectors.structured import (
     DetectedLabel,
     LABEL_TO_PHI_TYPE,
 )
-from chief_resident.types import Span
+from scrubiq.types import Span
 
 
 # =============================================================================
@@ -783,7 +783,7 @@ class TestBuildCharMap:
 
     def test_identical_strings(self):
         """Identical strings should return identity mapping."""
-        from chief_resident.detectors.structured import _build_char_map
+        from scrubiq.detectors.structured import _build_char_map
 
         text = "Hello World"
         result = _build_char_map(text, text)
@@ -791,7 +791,7 @@ class TestBuildCharMap:
 
     def test_space_inserted(self):
         """Space insertions should be handled (line 643-646)."""
-        from chief_resident.detectors.structured import _build_char_map
+        from scrubiq.detectors.structured import _build_char_map
 
         # "2ANDREW" -> "2 ANDREW" (space inserted after "2")
         original = "2ANDREW"
@@ -807,7 +807,7 @@ class TestBuildCharMap:
 
     def test_space_replacement(self):
         """Space replacements should be handled (line 648-651)."""
-        from chief_resident.detectors.structured import _build_char_map
+        from scrubiq.detectors.structured import _build_char_map
 
         # When both have space in different positions
         original = "DOB: 1980"
@@ -818,7 +818,7 @@ class TestBuildCharMap:
 
     def test_lookahead_skip(self):
         """Lookahead character skipping should work (line 656-662)."""
-        from chief_resident.detectors.structured import _build_char_map
+        from scrubiq.detectors.structured import _build_char_map
 
         # Character mismatch requiring lookahead
         original = "D0B"  # Zero instead of O
@@ -829,7 +829,7 @@ class TestBuildCharMap:
 
     def test_no_match_insertion(self):
         """No-match insertion should be handled (line 664-667)."""
-        from chief_resident.detectors.structured import _build_char_map
+        from scrubiq.detectors.structured import _build_char_map
 
         # Processed has characters not in original nearby
         original = "AB"
@@ -842,7 +842,7 @@ class TestBuildCharMap:
 
     def test_original_exhausted(self):
         """Original text exhaustion should be handled (line 669-671)."""
-        from chief_resident.detectors.structured import _build_char_map
+        from scrubiq.detectors.structured import _build_char_map
 
         # Processed is longer than original
         original = "AB"
@@ -859,14 +859,14 @@ class TestMapProcessedToOriginal:
 
     def test_empty_char_map(self):
         """Empty char_map should return original position (line 688)."""
-        from chief_resident.detectors.structured import map_processed_to_original
+        from scrubiq.detectors.structured import map_processed_to_original
 
         result = map_processed_to_original(5, [])
         assert result == 5
 
     def test_negative_position(self):
         """Negative position should return 0 (line 691)."""
-        from chief_resident.detectors.structured import map_processed_to_original
+        from scrubiq.detectors.structured import map_processed_to_original
 
         char_map = [0, 1, 2, 3, 4]
         result = map_processed_to_original(-1, char_map)
@@ -874,7 +874,7 @@ class TestMapProcessedToOriginal:
 
     def test_beyond_char_map(self):
         """Position beyond char_map should use last position offset (line 697)."""
-        from chief_resident.detectors.structured import map_processed_to_original
+        from scrubiq.detectors.structured import map_processed_to_original
 
         char_map = [0, 1, 2, 3, 4]  # Last is 4
         # Position 7 is 2 beyond end (7 - 5 = 2), so should be 4 + 2 + 1 = 7
@@ -887,7 +887,7 @@ class TestMapSpanToOriginalAdditional:
 
     def test_span_end_zero(self):
         """Span with end=0 should be handled (line 733)."""
-        from chief_resident.detectors.structured import map_span_to_original
+        from scrubiq.detectors.structured import map_span_to_original
 
         char_map = [0, 1, 2, 3, 4]
         original_text = "Hello"
@@ -896,7 +896,7 @@ class TestMapSpanToOriginalAdditional:
 
     def test_exact_match_fallback(self):
         """When texts don't match, find exact match (line 752)."""
-        from chief_resident.detectors.structured import map_span_to_original
+        from scrubiq.detectors.structured import map_span_to_original
 
         # Simulated scenario where mapping is off but text exists nearby
         original_text = "Name: John Smith"
@@ -909,7 +909,7 @@ class TestMapSpanToOriginalAdditional:
 
     def test_compact_match_fallback(self):
         """When exact match fails, try compacted version (lines 759-765)."""
-        from chief_resident.detectors.structured import map_span_to_original
+        from scrubiq.detectors.structured import map_span_to_original
 
         # Original has no spaces where processed has spaces
         original_text = "2ANDREW SAMPLE"
@@ -977,7 +977,7 @@ class TestExtractValueAdditional:
 
     def test_empty_value_after_label(self):
         """Empty values should return None (lines 1100, 1106)."""
-        from chief_resident.detectors.structured import extract_value, DetectedLabel
+        from scrubiq.detectors.structured import extract_value, DetectedLabel
 
         text = "Name:   \nDOB: 1980-01-15"
         label = DetectedLabel(
@@ -1094,7 +1094,7 @@ class TestDetectUnlabeledAddresses:
 
     def test_overlap_check(self):
         """Overlapping addresses should not be duplicated (line 1288)."""
-        from chief_resident.detectors.structured import detect_unlabeled_addresses, Span
+        from scrubiq.detectors.structured import detect_unlabeled_addresses, Span
 
         text = "123 Main Street, Springfield, IL 62701"
 
@@ -1116,7 +1116,7 @@ class TestDetectUnlabeledAddresses:
 
     def test_street_address_detection(self):
         """Street addresses should be detected (lines 1293-1294)."""
-        from chief_resident.detectors.structured import detect_unlabeled_addresses
+        from scrubiq.detectors.structured import detect_unlabeled_addresses
 
         # Use a clearly formatted street address
         text = "Located at 456 Oak Avenue"
@@ -1130,7 +1130,7 @@ class TestDetectUnlabeledAddresses:
 
     def test_city_state_zip_detection(self):
         """City, state, zip should be detected (line 1307)."""
-        from chief_resident.detectors.structured import detect_unlabeled_addresses
+        from scrubiq.detectors.structured import detect_unlabeled_addresses
 
         text = "Mailing address ends with Chicago, IL 60601"
         result = detect_unlabeled_addresses(text, [])
@@ -1147,20 +1147,20 @@ class TestTextsSimilar:
 
     def test_identical_texts(self):
         """Identical texts should be similar."""
-        from chief_resident.detectors.structured import _texts_similar
+        from scrubiq.detectors.structured import _texts_similar
 
         assert _texts_similar("Hello", "Hello") is True
 
     def test_case_insensitive(self):
         """Comparison should be case-insensitive."""
-        from chief_resident.detectors.structured import _texts_similar
+        from scrubiq.detectors.structured import _texts_similar
 
         assert _texts_similar("HELLO", "hello") is True
         assert _texts_similar("JohnSmith", "johnsmith") is True
 
     def test_space_insensitive(self):
         """Comparison should ignore spaces."""
-        from chief_resident.detectors.structured import _texts_similar
+        from scrubiq.detectors.structured import _texts_similar
 
         assert _texts_similar("John Smith", "JohnSmith") is True
         assert _texts_similar("2 ANDREW", "2ANDREW") is True

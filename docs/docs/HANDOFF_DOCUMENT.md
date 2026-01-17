@@ -1,11 +1,11 @@
-# Chief Resident - Session Handoff Document
+# ScrubIQ - Session Handoff Document
 ## December 25, 2025
 
 ---
 
 ## PROJECT OVERVIEW
 
-Chief Resident is a HIPAA-compliant PHI/PII detection and redaction system for healthcare AI applications. Desktop app using Tauri/Electron with React frontend and FastAPI Python backend.
+ScrubIQ is a HIPAA-compliant PHI/PII detection and redaction system for healthcare AI applications. Desktop app using Tauri/Electron with React frontend and FastAPI Python backend.
 
 **Stack:**
 - Frontend: React + TypeScript + Vite (port 5173 dev)
@@ -16,8 +16,8 @@ Chief Resident is a HIPAA-compliant PHI/PII detection and redaction system for h
 
 **Key Directories:**
 ```
-/mnt/d/chief_resident/
-├── chief_resident/          # Python backend
+/mnt/d/scrubiq/
+├── scrubiq/          # Python backend
 │   ├── api/                 # FastAPI routes
 │   │   ├── app.py          # App factory, lifespan
 │   │   ├── routes.py       # All endpoints
@@ -67,7 +67,7 @@ Chief Resident is a HIPAA-compliant PHI/PII detection and redaction system for h
 
 ### 4. Lazy `__init__.py`
 - Changed from eager imports to `__getattr__` lazy loading
-- `from chief_resident.config import Config` no longer loads entire package
+- `from scrubiq.config import Config` no longer loads entire package
 
 ---
 
@@ -143,7 +143,7 @@ def _load_detectors_background(self):
     # Import FileProcessor after OCR ready
     from .files import FileProcessor
     self._file_processor = FileProcessor(
-        chief_resident=self,
+        scrubiq=self,
         ocr_engine=self._ocr_engine,
     )
     
@@ -377,7 +377,7 @@ import asyncio
 @router.post("/chat/stream")
 async def chat_stream(
     req: ChatRequest, 
-    cr: ChiefResident = Depends(get_chief_resident)
+    cr: ChiefResident = Depends(get_scrubiq)
 ):
     """Streaming chat - returns SSE."""
     if not cr.is_unlocked:
@@ -465,9 +465,9 @@ async function handleSubmitStreaming() {
 
 | File | Changes |
 |------|---------|
-| `chief_resident/core.py` | Lazy imports, move OCR/FileProcessor init to background |
-| `chief_resident/api/routes.py` | Add `/chat/stream` endpoint (if streaming) |
-| `chief_resident/llm_client.py` | Add streaming method for Anthropic |
+| `scrubiq/core.py` | Lazy imports, move OCR/FileProcessor init to background |
+| `scrubiq/api/routes.py` | Add `/chat/stream` endpoint (if streaming) |
+| `scrubiq/llm_client.py` | Add streaming method for Anthropic |
 | `ui/src/styles.css` | Fix chat input alignment |
 | `ui/src/components/ChatArea.tsx` | User-side loading state, streaming consumption, remove provider selector |
 | `ui/src/components/VaultScreen.tsx` | Remove provider selector |
@@ -479,9 +479,9 @@ async function handleSubmitStreaming() {
 
 These were delivered and should be in place:
 
-1. **`chief_resident/__init__.py`** - Lazy imports via `__getattr__`
-2. **`chief_resident/pipeline/allowlist.py`** - CLINICAL_LABELS filter
-3. **`chief_resident/api/routes.py`** - file_ids support in /chat
+1. **`scrubiq/__init__.py`** - Lazy imports via `__getattr__`
+2. **`scrubiq/pipeline/allowlist.py`** - CLINICAL_LABELS filter
+3. **`scrubiq/api/routes.py`** - file_ids support in /chat
 4. **`ui/src/api.ts`** - fileIds parameter in chat()
 5. **`ui/src/components/ChatArea.tsx`** - Passes file_ids instead of concatenating
 
@@ -494,7 +494,7 @@ These were delivered and should be in place:
 source venv/bin/activate
 
 # Start backend
-uvicorn chief_resident.api.app:app --host 127.0.0.1 --port 8741 --reload
+uvicorn scrubiq.api.app:app --host 127.0.0.1 --port 8741 --reload
 
 # Start frontend (separate terminal)
 cd ui && npm run dev
@@ -502,7 +502,7 @@ cd ui && npm run dev
 # Test unlock timing
 python -c "
 import time
-from chief_resident.core import ChiefResident
+from scrubiq.core import ChiefResident
 t0 = time.time()
 cr = ChiefResident()
 print(f'Import+Create: {time.time()-t0:.2f}s')
@@ -517,7 +517,7 @@ curl -X POST -H "Content-Type: application/json" -d '{"pin":"642864"}' -w "\nTim
 
 # Test redaction
 python -c "
-from chief_resident.core import ChiefResident
+from scrubiq.core import ChiefResident
 cr = ChiefResident()
 cr.unlock('642864')
 result = cr.redact('Patient John Smith, SSN 123-45-6789')

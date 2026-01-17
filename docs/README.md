@@ -16,13 +16,13 @@
 ### Step 1: Add new detector (EMPLOYER, AGE, HEALTH_PLAN_ID)
 
 ```bash
-cp additional_patterns.py /path/to/chief_resident/detectors/
+cp additional_patterns.py /path/to/scrubiq/detectors/
 ```
 
 ### Step 2: Replace dictionaries.py (geo folder + min_length)
 
 ```bash
-cp dictionaries.py /path/to/chief_resident/detectors/
+cp dictionaries.py /path/to/scrubiq/detectors/
 ```
 
 ### Step 3: Patch merger.py
@@ -90,7 +90,7 @@ AdditionalPatternDetector(),
 
 ```bash
 python3 -c "
-from chief_resident.detectors.additional_patterns import AdditionalPatternDetector
+from scrubiq.detectors.additional_patterns import AdditionalPatternDetector
 
 d = AdditionalPatternDetector()
 

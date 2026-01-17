@@ -16,9 +16,9 @@ import threading
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from chief_resident.crypto import KeyManager
-from chief_resident.crypto.aes import AESCipher, CryptoError
-from chief_resident.storage.database import Database
+from scrubiq.crypto import KeyManager
+from scrubiq.crypto.aes import AESCipher, CryptoError
+from scrubiq.storage.database import Database
 
 
 # =============================================================================
@@ -407,7 +407,7 @@ class TestPinManager:
     @pytest.fixture
     def pin_manager(self, db):
         """Create PIN manager."""
-        from chief_resident.auth.pin import PinManager
+        from scrubiq.auth.pin import PinManager
         return PinManager(db)
     
     def test_validate_format_correct_pin(self, pin_manager):
@@ -527,7 +527,7 @@ class TestSessionTimeout:
     @pytest.fixture
     def timeout(self, db):
         """Create timeout manager with 5 minute timeout."""
-        from chief_resident.auth.timeout import SessionTimeout
+        from scrubiq.auth.timeout import SessionTimeout
         return SessionTimeout(db, timeout_minutes=5)
     
     def test_touch_creates_activity(self, timeout):
@@ -709,7 +709,7 @@ class TestCryptoAuthIntegration:
     def test_pin_manager_lockout_integration(self):
         """Test that lockout prevents further attempts."""
         with tempfile.TemporaryDirectory() as td:
-            from chief_resident.auth.pin import PinManager
+            from scrubiq.auth.pin import PinManager
             
             db_path = Path(td) / "test.db"
             db = Database(db_path)

@@ -12,7 +12,7 @@ Tests cover:
 
 import pytest
 
-from chief_resident.detectors.patterns import (
+from scrubiq.detectors.patterns import (
     PatternDetector,
     _is_false_positive_name,
     _validate_ip,
@@ -441,7 +441,7 @@ class TestPerformance:
 # =============================================================================
 
 # HARDCORE: Direct import - tests FAIL if function not available
-from chief_resident.detectors.patterns import _validate_ssn_context
+from scrubiq.detectors.patterns import _validate_ssn_context
 
 
 class TestSSNContextValidation:

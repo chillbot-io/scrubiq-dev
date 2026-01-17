@@ -2,7 +2,7 @@
 Additional Patterns Detector Tests - Comprehensive Coverage
 ==========================================================
 
-Tests for chief_resident/detectors/additional_patterns.py - extra entity patterns.
+Tests for scrubiq/detectors/additional_patterns.py - extra entity patterns.
 
 Key functionality tested:
 - Employer patterns
@@ -17,11 +17,11 @@ Run with: pytest tests/test_detectors_additional.py -v
 import pytest
 import re
 
-from chief_resident.detectors.additional_patterns import (
+from scrubiq.detectors.additional_patterns import (
     AdditionalPatternDetector,
     ADDITIONAL_PATTERNS,
 )
-from chief_resident.types import Span
+from scrubiq.types import Span
 
 
 # =============================================================================

@@ -18,15 +18,15 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 from datetime import datetime
 
-from chief_resident.storage.tokens import (
+from scrubiq.storage.tokens import (
     TokenStore,
     TOKEN_PREFIX,
     FUZZY_MATCH_TYPES,
     NAME_PREFIXES,
 )
-from chief_resident.storage.database import Database
-from chief_resident.crypto import KeyManager
-from chief_resident.constants import MAX_TOKEN_COUNT
+from scrubiq.storage.database import Database
+from scrubiq.crypto import KeyManager
+from scrubiq.constants import MAX_TOKEN_COUNT
 
 
 # =============================================================================

@@ -21,7 +21,7 @@ Tests cover:
 import pytest
 from datetime import datetime
 
-from chief_resident.files.document_templates import (
+from scrubiq.files.document_templates import (
     # Enums
     DocumentType,
     PHICategory,

@@ -3,8 +3,8 @@ SDK Tests - Tests for the public API that developers will pip install (HARDENED)
 
 This is the highest priority test file for HN launch since it covers
 what developers will actually use:
-    from chief_resident import redact, restore, scan, chat
-    from chief_resident import Redactor, RedactionResult, ScanResult, ChatResult
+    from scrubiq import redact, restore, scan, chat
+    from scrubiq import Redactor, RedactionResult, ScanResult, ChatResult
 
 CRITICAL ADDITIONS from original:
 - chat() function and ChatResult tests
@@ -25,7 +25,7 @@ from unittest.mock import MagicMock, patch
 import json
 
 # Import the public API
-from chief_resident import (
+from scrubiq import (
     redact,
     restore,
     scan,
@@ -37,7 +37,7 @@ from chief_resident import (
     Span,
     RedactorConfig,
 )
-from chief_resident.sdk import (
+from scrubiq.sdk import (
     _env_bool,
     _env_float,
     _env_int,
@@ -103,16 +103,16 @@ class TestPublicAPIExports:
     def test_imports_work(self):
         """All exports should be importable."""
         # These imports should not raise
-        from chief_resident import redact
-        from chief_resident import restore
-        from chief_resident import scan
-        from chief_resident import chat
-        from chief_resident import Redactor
-        from chief_resident import RedactionResult
-        from chief_resident import ScanResult
-        from chief_resident import ChatResult
-        from chief_resident import Span
-        from chief_resident import RedactorConfig
+        from scrubiq import redact
+        from scrubiq import restore
+        from scrubiq import scan
+        from scrubiq import chat
+        from scrubiq import Redactor
+        from scrubiq import RedactionResult
+        from scrubiq import ScanResult
+        from scrubiq import ChatResult
+        from scrubiq import Span
+        from scrubiq import RedactorConfig
         
         # All should be defined
         assert callable(redact)
@@ -139,13 +139,13 @@ def ensure_models_ready_for_sdk():
     Tests FAIL if models aren't ready - no degraded mode allowed.
     This runs once at the start of the test_sdk module.
     """
-    from chief_resident.core import ChiefResident
+    from scrubiq.core import ScrubIQ
 
     # Wait for preloading to complete (session-level fixture should have started this)
-    if ChiefResident._preload_started:
-        loaded = ChiefResident.wait_for_preload(timeout=180.0)
+    if ScrubIQ._preload_started:
+        loaded = ScrubIQ.wait_for_preload(timeout=180.0)
         assert loaded, "Model preloading failed or timed out after 180s"
-        assert ChiefResident._preloaded_detectors is not None, \
+        assert ScrubIQ._preloaded_detectors is not None, \
             "Preloaded detectors are None - models failed to load"
     else:
         pytest.fail("Model preloading was never started - check conftest.py")
@@ -431,7 +431,7 @@ class TestRestoreFunction:
 class TestChatFunction:
     """Test the top-level chat() function."""
     
-    @patch('chief_resident.sdk.Redactor.chat')
+    @patch('scrubiq.sdk.Redactor.chat')
     def test_chat_basic(self, mock_chat):
         """Chat function should work."""
         mock_chat.return_value = ChatResult(
@@ -789,11 +789,11 @@ class TestRedactorConfig:
     
     def test_config_from_env(self):
         """Config should load from environment."""
-        os.environ["CHIEF_RESIDENT_THRESHOLD"] = "0.9"
-        os.environ["CHIEF_RESIDENT_SAFE_HARBOR"] = "false"
-        os.environ["CHIEF_RESIDENT_COREFERENCE"] = "false"
-        os.environ["CHIEF_RESIDENT_DEVICE"] = "cpu"
-        os.environ["CHIEF_RESIDENT_WORKERS"] = "4"
+        os.environ["SCRUBIQ_THRESHOLD"] = "0.9"
+        os.environ["SCRUBIQ_SAFE_HARBOR"] = "false"
+        os.environ["SCRUBIQ_COREFERENCE"] = "false"
+        os.environ["SCRUBIQ_DEVICE"] = "cpu"
+        os.environ["SCRUBIQ_WORKERS"] = "4"
         
         try:
             config = RedactorConfig.from_env()
@@ -804,31 +804,31 @@ class TestRedactorConfig:
             assert config.device == "cpu"
             assert config.workers == 4
         finally:
-            del os.environ["CHIEF_RESIDENT_THRESHOLD"]
-            del os.environ["CHIEF_RESIDENT_SAFE_HARBOR"]
-            del os.environ["CHIEF_RESIDENT_COREFERENCE"]
-            del os.environ["CHIEF_RESIDENT_DEVICE"]
-            del os.environ["CHIEF_RESIDENT_WORKERS"]
+            del os.environ["SCRUBIQ_THRESHOLD"]
+            del os.environ["SCRUBIQ_SAFE_HARBOR"]
+            del os.environ["SCRUBIQ_COREFERENCE"]
+            del os.environ["SCRUBIQ_DEVICE"]
+            del os.environ["SCRUBIQ_WORKERS"]
     
     def test_config_env_allowlist(self):
         """Allowlist should load from env."""
-        os.environ["CHIEF_RESIDENT_ALLOWLIST"] = "Mayo Clinic, Cleveland Clinic"
+        os.environ["SCRUBIQ_ALLOWLIST"] = "Mayo Clinic, Cleveland Clinic"
         
         try:
             config = RedactorConfig.from_env()
             assert config.allowlist == ["Mayo Clinic", "Cleveland Clinic"]
         finally:
-            del os.environ["CHIEF_RESIDENT_ALLOWLIST"]
+            del os.environ["SCRUBIQ_ALLOWLIST"]
     
     def test_config_env_entity_types(self):
         """Entity types should load from env."""
-        os.environ["CHIEF_RESIDENT_ENTITY_TYPES"] = "NAME, SSN, EMAIL"
+        os.environ["SCRUBIQ_ENTITY_TYPES"] = "NAME, SSN, EMAIL"
         
         try:
             config = RedactorConfig.from_env()
             assert config.entity_types == ["NAME", "SSN", "EMAIL"]
         finally:
-            del os.environ["CHIEF_RESIDENT_ENTITY_TYPES"]
+            del os.environ["SCRUBIQ_ENTITY_TYPES"]
 
 
 class TestEnvParsing:

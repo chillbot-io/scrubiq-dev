@@ -1,4 +1,4 @@
-# Image Protection for Chief Resident
+# Image Protection for ScrubIQ
 
 This module provides HIPAA Safe Harbor compliant image protection through:
 
@@ -100,7 +100,7 @@ Ultralight fallback. ~1MB.
 ### Basic Metadata Stripping
 
 ```python
-from chief_resident.files import MetadataStripper
+from scrubiq.files import MetadataStripper
 
 stripper = MetadataStripper()
 
@@ -124,14 +124,14 @@ with open("patient_photo_clean.jpg", "wb") as f:
 ### Face Detection and Redaction
 
 ```python
-from chief_resident.files import FaceProtector
+from scrubiq.files import FaceProtector
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
 # Initialize with models directory
 protector = FaceProtector(
-    models_dir=Path("~/.chief_resident/models").expanduser(),
+    models_dir=Path("~/.scrubiq/models").expanduser(),
     method="blur",  # or "pixelate" or "fill"
 )
 
@@ -153,7 +153,7 @@ redacted_img.save("patient_photo_redacted.jpg")
 ### Full Pipeline (Recommended)
 
 ```python
-from chief_resident.files import MetadataStripper, FaceProtector
+from scrubiq.files import MetadataStripper, FaceProtector
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -204,7 +204,7 @@ with open("patient_photo.jpg", "rb") as f:
 protected = protect_image(
     original, 
     "patient_photo.jpg",
-    Path("~/.chief_resident/models").expanduser()
+    Path("~/.scrubiq/models").expanduser()
 )
 
 with open("patient_photo_protected.jpg", "wb") as f:

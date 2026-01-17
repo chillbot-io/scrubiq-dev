@@ -14,12 +14,12 @@ which is just as important as recall (catching true positives).
 import pytest
 import os
 
-from chief_resident.detectors.checksum import ChecksumDetector
-from chief_resident.detectors.patterns import PatternDetector
-from chief_resident.detectors.secrets import SecretsDetector
-from chief_resident.detectors.financial import FinancialDetector
-from chief_resident.detectors.government import GovernmentDetector
-from chief_resident.detectors.orchestrator import DetectorOrchestrator
+from scrubiq.detectors.checksum import ChecksumDetector
+from scrubiq.detectors.patterns import PatternDetector
+from scrubiq.detectors.secrets import SecretsDetector
+from scrubiq.detectors.financial import FinancialDetector
+from scrubiq.detectors.government import GovernmentDetector
+from scrubiq.detectors.orchestrator import DetectorOrchestrator
 
 
 # =============================================================================

@@ -2,7 +2,7 @@
 File Processor Tests - Comprehensive Coverage
 =============================================
 
-Tests for chief_resident/files/processor.py - the core file processing engine.
+Tests for scrubiq/files/processor.py - the core file processing engine.
 
 Key functionality tested:
 - phi_fields_to_spans() conversion
@@ -27,17 +27,17 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 # Core imports
-from chief_resident.config import Config
-from chief_resident.files.processor import (
+from scrubiq.config import Config
+from scrubiq.files.processor import (
     FileProcessor,
     phi_fields_to_spans,
     IMAGE_MIME_TYPES,
     VISUAL_REDACTION_MIME_TYPES,
     PHI_CATEGORY_TO_ENTITY_TYPE,
 )
-from chief_resident.files.jobs import JobManager, JobStatus, FileJob
-from chief_resident.files.ocr import OCREngine, OCRResult, OCRBlock
-from chief_resident.types import Span, Tier
+from scrubiq.files.jobs import JobManager, JobStatus, FileJob
+from scrubiq.files.ocr import OCREngine, OCRResult, OCRBlock
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================
@@ -62,8 +62,8 @@ def test_config(temp_data_dir):
 
 
 @pytest.fixture
-def mock_chief_resident(test_config):
-    """Create a mock ChiefResident for testing FileProcessor."""
+def mock_scrubiq(test_config):
+    """Create a mock ScrubIQ for testing FileProcessor."""
     mock_cr = MagicMock()
     mock_cr.config = test_config
     mock_cr.is_unlocked = False
@@ -79,10 +79,10 @@ def mock_chief_resident(test_config):
 
 
 @pytest.fixture
-def file_processor(mock_chief_resident):
+def file_processor(mock_scrubiq):
     """Create a FileProcessor instance for testing."""
     processor = FileProcessor(
-        chief_resident=mock_chief_resident,
+        scrubiq=mock_scrubiq,
         enable_face_detection=False,  # Disable for basic tests
         enable_signature_detection=False,
         enable_metadata_stripping=False,
@@ -344,26 +344,26 @@ class TestPhiFieldsToSpans:
 class TestFileProcessorInit:
     """Test FileProcessor initialization."""
 
-    def test_processor_creation(self, mock_chief_resident):
+    def test_processor_creation(self, mock_scrubiq):
         """FileProcessor should be creatable."""
-        processor = FileProcessor(mock_chief_resident)
+        processor = FileProcessor(mock_scrubiq)
 
         assert processor is not None
-        assert processor.cr == mock_chief_resident
+        assert processor.cr == mock_scrubiq
 
-    def test_processor_default_features_enabled(self, mock_chief_resident):
+    def test_processor_default_features_enabled(self, mock_scrubiq):
         """Default features should be enabled."""
-        processor = FileProcessor(mock_chief_resident)
+        processor = FileProcessor(mock_scrubiq)
 
         assert processor.enable_face_detection is True
         assert processor.enable_signature_detection is True
         assert processor.enable_metadata_stripping is True
         assert processor.enable_image_redaction is True
 
-    def test_processor_features_can_be_disabled(self, mock_chief_resident):
+    def test_processor_features_can_be_disabled(self, mock_scrubiq):
         """Features should be configurable."""
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             enable_face_detection=False,
             enable_signature_detection=False,
             enable_metadata_stripping=False,
@@ -375,10 +375,10 @@ class TestFileProcessorInit:
         assert processor.enable_metadata_stripping is False
         assert processor.enable_image_redaction is False
 
-    def test_processor_custom_redaction_method(self, mock_chief_resident):
+    def test_processor_custom_redaction_method(self, mock_scrubiq):
         """Redaction method should be configurable."""
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             face_redaction_method="pixelate",
         )
 
@@ -770,10 +770,10 @@ class TestProcessorConstants:
 class TestLazyLoading:
     """Test lazy loading of processor components."""
 
-    def test_metadata_stripper_lazy_loaded(self, mock_chief_resident):
+    def test_metadata_stripper_lazy_loaded(self, mock_scrubiq):
         """Metadata stripper should be lazy loaded."""
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             enable_metadata_stripping=True,
         )
 
@@ -784,42 +784,42 @@ class TestLazyLoading:
         # May be None if module not available, but should not crash
         _ = processor.metadata_stripper
 
-    def test_face_protector_lazy_loaded(self, mock_chief_resident):
+    def test_face_protector_lazy_loaded(self, mock_scrubiq):
         """Face protector should be lazy loaded."""
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             enable_face_detection=True,
         )
 
         # Should not be loaded initially
         assert processor._face_protector is None
 
-    def test_signature_protector_lazy_loaded(self, mock_chief_resident):
+    def test_signature_protector_lazy_loaded(self, mock_scrubiq):
         """Signature protector should be lazy loaded."""
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             enable_signature_detection=True,
         )
 
         # Should not be loaded initially
         assert processor._signature_protector is None
 
-    def test_image_store_lazy_loaded(self, mock_chief_resident):
+    def test_image_store_lazy_loaded(self, mock_scrubiq):
         """Image store should be lazy loaded."""
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             enable_image_redaction=True,
         )
 
         # Should not be loaded initially
         assert processor._image_store is None
 
-    def test_image_store_requires_unlock(self, mock_chief_resident):
+    def test_image_store_requires_unlock(self, mock_scrubiq):
         """Image store should require unlocked vault."""
-        mock_chief_resident.is_unlocked = False
+        mock_scrubiq.is_unlocked = False
 
         processor = FileProcessor(
-            mock_chief_resident,
+            mock_scrubiq,
             enable_image_redaction=True,
         )
 
@@ -902,7 +902,7 @@ class TestExtractorCreation:
 
     def test_create_extractors_with_temp_dir(self, file_processor, temp_data_dir):
         """Should create extractors with temp dir."""
-        from chief_resident.files.temp_storage import SecureTempDir
+        from scrubiq.files.temp_storage import SecureTempDir
 
         with SecureTempDir("test-job") as temp_path:
             temp_dir = SecureTempDir("test-job")

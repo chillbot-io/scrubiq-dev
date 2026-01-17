@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes how to implement visual PHI redaction for images in Chief Resident. The goal is Safe Harbor compliance for images — redacting PHI not just from extracted text, but burning redactions into the image itself so users can view/export de-identified images.
+This document describes how to implement visual PHI redaction for images in ScrubIQ. The goal is Safe Harbor compliance for images — redacting PHI not just from extracted text, but burning redactions into the image itself so users can view/export de-identified images.
 
 ## Current State (The Problem)
 
@@ -42,7 +42,7 @@ Image
 Represents a single text block detected by OCR with its location.
 
 ```python
-# In chief_resident/files/ocr.py
+# In scrubiq/files/ocr.py
 
 @dataclass
 class OCRBlock:
@@ -63,7 +63,7 @@ class OCRBlock:
 Contains the full text, original blocks, and the critical offset map that links character positions back to blocks.
 
 ```python
-# In chief_resident/files/ocr.py
+# In scrubiq/files/ocr.py
 
 @dataclass
 class OCRResult:
@@ -365,7 +365,7 @@ from fastapi.responses import Response
 @router.get("/uploads/{job_id}/image")
 def get_upload_image(
     job_id: str,
-    cr: ChiefResident = Depends(get_chief_resident),
+    cr: ChiefResident = Depends(get_scrubiq),
 ):
     """
     Get redacted image for completed upload.

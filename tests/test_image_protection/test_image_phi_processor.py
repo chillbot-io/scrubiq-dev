@@ -34,7 +34,7 @@ import pytest
 # Required imports - if not available, tests FAIL (not skip)
 import cv2  # OpenCV is required for image processing
 
-from chief_resident.image_protection.image_phi_processor import (
+from scrubiq.image_protection.image_phi_processor import (
     PHIRegion,
     ImagePHIResult,
     ImagePHIProcessor,
@@ -362,7 +362,7 @@ class TestImagePHIProcessorWithMocks:
     def test_process_with_mock_face_detector(self, test_image):
         """Test face detection integration with mock."""
         # Create mock face detection result
-        from chief_resident.image_protection.face_detection import (
+        from scrubiq.image_protection.face_detection import (
             FaceDetection, FaceDetectionResult
         )
 
@@ -399,7 +399,7 @@ class TestImagePHIProcessorWithMocks:
 
     def test_process_with_mock_barcode_detector(self, test_image):
         """Test barcode detection integration with mock."""
-        from chief_resident.image_protection.barcode_detection import (
+        from scrubiq.image_protection.barcode_detection import (
             BarcodeDetection, BarcodeDetectionResult, BarcodeType
         )
 
@@ -460,10 +460,10 @@ class TestImagePHIProcessorWithMocks:
 
     def test_process_multiple_detectors(self, test_image):
         """Test with multiple detectors enabled."""
-        from chief_resident.image_protection.face_detection import (
+        from scrubiq.image_protection.face_detection import (
             FaceDetection, FaceDetectionResult
         )
-        from chief_resident.image_protection.barcode_detection import (
+        from scrubiq.image_protection.barcode_detection import (
             BarcodeDetection, BarcodeDetectionResult, BarcodeType
         )
 
@@ -711,7 +711,7 @@ class TestSingletonBehavior:
     def test_get_processor_returns_instance(self):
         """get_processor should return ImagePHIProcessor instance."""
         # Reset singleton for test
-        import chief_resident.image_protection.image_phi_processor as module
+        import scrubiq.image_protection.image_phi_processor as module
         module._default_processor = None
 
         processor = get_processor()
@@ -720,7 +720,7 @@ class TestSingletonBehavior:
 
     def test_get_processor_returns_same_instance(self):
         """Multiple calls should return same instance."""
-        import chief_resident.image_protection.image_phi_processor as module
+        import scrubiq.image_protection.image_phi_processor as module
         module._default_processor = None
 
         proc1 = get_processor()
@@ -730,7 +730,7 @@ class TestSingletonBehavior:
 
     def test_process_image_uses_default(self, test_image):
         """process_image should use default processor."""
-        import chief_resident.image_protection.image_phi_processor as module
+        import scrubiq.image_protection.image_phi_processor as module
         module._default_processor = None
 
         result = process_image(test_image)
@@ -836,8 +836,8 @@ class TestBarcodeIntegration:
 # FACE DETECTION INTEGRATION TESTS (requires YuNet model)
 # =============================================================================
 
-# Models dir - .chief_resident/models/ at project root
-MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
+# Models dir - .scrubiq/models/ at project root
+MODELS_DIR = Path(__file__).parent.parent.parent / ".scrubiq" / "models"
 YUNET_MODEL = MODELS_DIR / "face_detection_yunet_2023mar.onnx"
 
 

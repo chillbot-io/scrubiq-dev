@@ -13,7 +13,7 @@ import pytest
 import tempfile
 from pathlib import Path
 
-from chief_resident.detectors.dictionaries import DictionaryDetector
+from scrubiq.detectors.dictionaries import DictionaryDetector
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ class TestDictionaryDetectorInit:
         """Detector should have correct name and tier."""
         detector = DictionaryDetector()
         assert detector.name == "dictionary"
-        from chief_resident.types import Tier
+        from scrubiq.types import Tier
         assert detector.tier == Tier.ML
 
 

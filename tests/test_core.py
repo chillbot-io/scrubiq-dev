@@ -2,7 +2,7 @@
 Core Tests - HARDENED for Release
 ==================================
 
-Tests for ChiefResident main class.
+Tests for ScrubIQ main class.
 CRITICAL: Auth tests must verify ACTUAL rejection, not just "no crash".
 
 Run with: pytest test_core.py -v --tb=short
@@ -15,9 +15,9 @@ import re
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from chief_resident.core import ChiefResident, SYSTEM_PROMPT
-from chief_resident.config import Config
-from chief_resident.types import PrivacyMode
+from scrubiq.core import ScrubIQ, SYSTEM_PROMPT
+from scrubiq.config import Config
+from scrubiq.types import PrivacyMode
 
 
 # =============================================================================
@@ -43,9 +43,9 @@ def config(temp_dir):
 
 @pytest.fixture
 def unlocked_cr(temp_dir):
-    """Create unlocked ChiefResident for tests."""
+    """Create unlocked ScrubIQ for tests."""
     config = Config(data_dir=temp_dir)
-    cr = ChiefResident(config, pin=TEST_PIN)
+    cr = ScrubIQ(config, pin=TEST_PIN)
     yield cr
     try:
         cr.lock()
@@ -55,9 +55,9 @@ def unlocked_cr(temp_dir):
 
 @pytest.fixture
 def locked_cr(temp_dir):
-    """Create LOCKED ChiefResident for auth tests."""
+    """Create LOCKED ScrubIQ for auth tests."""
     config = Config(data_dir=temp_dir)
-    cr = ChiefResident(config)  # No PIN = locked
+    cr = ScrubIQ(config)  # No PIN = locked
     yield cr
 
 
@@ -65,31 +65,31 @@ def locked_cr(temp_dir):
 # INITIALIZATION TESTS
 # =============================================================================
 
-class TestChiefResidentInit:
-    """Test ChiefResident initialization."""
+class TestScrubIQInit:
+    """Test ScrubIQ initialization."""
     
     def test_create_instance(self, config):
-        """Should create ChiefResident instance."""
-        cr = ChiefResident(config)
+        """Should create ScrubIQ instance."""
+        cr = ScrubIQ(config)
         
         assert cr is not None
-        assert isinstance(cr, ChiefResident)
+        assert isinstance(cr, ScrubIQ)
     
     def test_create_with_pin_is_unlocked(self, config):
         """Creating with PIN must result in unlocked state."""
-        cr = ChiefResident(config, pin=TEST_PIN)
+        cr = ScrubIQ(config, pin=TEST_PIN)
         
         assert cr.is_unlocked is True, "Should be unlocked when created with PIN"
     
     def test_create_without_pin_is_locked(self, config):
         """Creating without PIN must result in locked state."""
-        cr = ChiefResident(config)
+        cr = ScrubIQ(config)
         
         assert cr.is_unlocked is False, "Should be locked when created without PIN"
     
     def test_context_manager_protocol(self, config):
-        """ChiefResident should work as context manager."""
-        with ChiefResident(config, pin=TEST_PIN) as cr:
+        """ScrubIQ should work as context manager."""
+        with ScrubIQ(config, pin=TEST_PIN) as cr:
             assert cr is not None
             assert cr.is_unlocked is True
         
@@ -98,7 +98,7 @@ class TestChiefResidentInit:
     def test_context_manager_locks_on_exit(self, config):
         """Context manager should lock on exit."""
         cr_ref = None
-        with ChiefResident(config, pin=TEST_PIN) as cr:
+        with ScrubIQ(config, pin=TEST_PIN) as cr:
             cr_ref = cr
             assert cr.is_unlocked is True
         
@@ -110,17 +110,17 @@ class TestChiefResidentInit:
 # PIN/AUTH TESTS - CRITICAL SECURITY
 # =============================================================================
 
-class TestChiefResidentAuth:
+class TestScrubIQAuth:
     """Test authentication - SECURITY CRITICAL.
     
-    Note: ChiefResident uses a unified unlock() method that handles both
+    Note: ScrubIQ uses a unified unlock() method that handles both
     first-time PIN setup (when no keys exist) and subsequent unlocks.
     There is no separate needs_pin_setup() or setup_pin() method.
     """
     
     def test_first_unlock_creates_keys(self, config):
         """First unlock on new vault should create keys."""
-        cr = ChiefResident(config)
+        cr = ScrubIQ(config)
         
         # Should be a new vault (no keys)
         assert cr.is_new_vault is True
@@ -137,11 +137,11 @@ class TestChiefResidentAuth:
         config = Config(data_dir=temp_dir)
         
         # Create keys with first unlock
-        cr1 = ChiefResident(config, pin=TEST_PIN)
+        cr1 = ScrubIQ(config, pin=TEST_PIN)
         cr1.lock()
         
         # Now test unlocking with correct PIN
-        cr2 = ChiefResident(config)
+        cr2 = ScrubIQ(config)
         result = cr2.unlock(TEST_PIN)
         
         assert cr2.is_unlocked is True, "Failed to unlock with correct PIN"
@@ -151,11 +151,11 @@ class TestChiefResidentAuth:
         config = Config(data_dir=temp_dir)
         
         # Create keys with first unlock
-        cr1 = ChiefResident(config, pin=TEST_PIN)
+        cr1 = ScrubIQ(config, pin=TEST_PIN)
         cr1.lock()
         
         # Try wrong PIN
-        cr2 = ChiefResident(config)
+        cr2 = ScrubIQ(config)
         result = cr2.unlock(WRONG_PIN)
         
         # unlock() returns False on wrong PIN
@@ -169,11 +169,11 @@ class TestChiefResidentAuth:
         config = Config(data_dir=temp_dir)
         
         # Create keys first
-        cr1 = ChiefResident(config, pin=TEST_PIN)
+        cr1 = ScrubIQ(config, pin=TEST_PIN)
         cr1.lock()
         
         # Try empty PIN - HARDCORE: Must raise ValueError
-        cr2 = ChiefResident(config)
+        cr2 = ScrubIQ(config)
         with pytest.raises(ValueError, match="(?i)(pin|empty|invalid)"):
             cr2.unlock("")
 
@@ -184,11 +184,11 @@ class TestChiefResidentAuth:
         config = Config(data_dir=temp_dir)
         
         # Create keys first
-        cr1 = ChiefResident(config, pin=TEST_PIN)
+        cr1 = ScrubIQ(config, pin=TEST_PIN)
         cr1.lock()
         
         # Try short PIN
-        cr2 = ChiefResident(config)
+        cr2 = ScrubIQ(config)
         try:
             result = cr2.unlock("123")  # Too short
             assert result is False, "Short PIN should fail"
@@ -215,7 +215,7 @@ class TestChiefResidentAuth:
     def test_double_unlock_is_safe(self, temp_dir):
         """Unlocking twice should not cause errors."""
         config = Config(data_dir=temp_dir)
-        cr = ChiefResident(config, pin=TEST_PIN)
+        cr = ScrubIQ(config, pin=TEST_PIN)
         
         # Already unlocked, try again
         try:
@@ -231,11 +231,11 @@ class TestChiefResidentAuth:
         config = Config(data_dir=temp_dir)
         
         # Create keys first
-        cr1 = ChiefResident(config, pin=TEST_PIN)
+        cr1 = ScrubIQ(config, pin=TEST_PIN)
         cr1.lock()
         
         # Try wrong PIN
-        cr2 = ChiefResident(config)
+        cr2 = ScrubIQ(config)
         try:
             cr2.unlock(WRONG_PIN)
         except Exception as e:
@@ -248,7 +248,7 @@ class TestChiefResidentAuth:
 # REDACTION TESTS
 # =============================================================================
 
-class TestChiefResidentRedact:
+class TestScrubIQRedact:
     """Test redaction functionality."""
     
     def test_redact_returns_result_object(self, unlocked_cr):
@@ -347,7 +347,7 @@ class TestChiefResidentRedact:
 # RESTORE TESTS
 # =============================================================================
 
-class TestChiefResidentRestore:
+class TestScrubIQRestore:
     """Test restoration functionality."""
     
     def test_restore_research_mode_returns_original(self, unlocked_cr):
@@ -446,7 +446,7 @@ class TestChiefResidentRestore:
 # CONVERSATION TESTS
 # =============================================================================
 
-class TestChiefResidentConversations:
+class TestScrubIQConversations:
     """Test conversation management.
     
     Note: create_conversation() returns a Conversation object, not a string ID.
@@ -521,7 +521,7 @@ class TestChiefResidentConversations:
 # TOKEN MANAGEMENT TESTS
 # =============================================================================
 
-class TestChiefResidentTokens:
+class TestScrubIQTokens:
     """Test token management."""
     
     def test_get_tokens_returns_list(self, unlocked_cr):
@@ -574,7 +574,7 @@ class TestChiefResidentTokens:
     def test_tokens_persist_across_lock_unlock(self, temp_dir):
         """Tokens should persist across lock/unlock cycle."""
         config = Config(data_dir=temp_dir)
-        cr = ChiefResident(config, pin=TEST_PIN)
+        cr = ScrubIQ(config, pin=TEST_PIN)
         
         # Create token
         cr.redact("John Smith")
@@ -593,28 +593,28 @@ class TestChiefResidentTokens:
 # CLEANUP TESTS
 # =============================================================================
 
-class TestChiefResidentCleanup:
+class TestScrubIQCleanup:
     """Test cleanup and resource management."""
     
     def test_close_works(self, config):
         """close() should not raise."""
-        cr = ChiefResident(config)
+        cr = ScrubIQ(config)
         cr.close()  # Should not raise
     
     def test_close_when_locked(self, config):
         """close() should work even when locked."""
-        cr = ChiefResident(config)
+        cr = ScrubIQ(config)
         cr.close()
     
     def test_close_when_unlocked(self, temp_dir):
         """close() should work when unlocked."""
         config = Config(data_dir=temp_dir)
-        cr = ChiefResident(config, pin=TEST_PIN)
+        cr = ScrubIQ(config, pin=TEST_PIN)
         cr.close()
     
     def test_close_idempotent(self, config):
         """close() should be safe to call multiple times."""
-        cr = ChiefResident(config)
+        cr = ScrubIQ(config)
         cr.close()
         cr.close()  # Should not raise
 
@@ -659,13 +659,13 @@ class TestPreloading:
     
     def test_preload_models_async_exists(self):
         """preload_models_async method must exist."""
-        assert hasattr(ChiefResident, 'preload_models_async')
-        assert callable(ChiefResident.preload_models_async)
+        assert hasattr(ScrubIQ, 'preload_models_async')
+        assert callable(ScrubIQ.preload_models_async)
     
     def test_preload_models_async_no_crash(self, config):
         """preload_models_async should not crash."""
         # Should not raise
-        ChiefResident.preload_models_async(config)
+        ScrubIQ.preload_models_async(config)
     
     def test_is_models_ready_method_exists(self, unlocked_cr):
         """is_models_ready method must exist."""

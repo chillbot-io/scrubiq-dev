@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from chief_resident.storage.tokens import TokenStore, FUZZY_MATCH_TYPES, TOKEN_PREFIX
-from chief_resident.storage.database import Database
-from chief_resident.crypto.keys import KeyManager
+from scrubiq.storage.tokens import TokenStore, FUZZY_MATCH_TYPES, TOKEN_PREFIX
+from scrubiq.storage.database import Database
+from scrubiq.crypto.keys import KeyManager
 
 
 @pytest.fixture

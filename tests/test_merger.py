@@ -10,7 +10,7 @@ Run with: pytest tests/test_merger.py -v
 """
 
 import pytest
-from chief_resident.pipeline.merger import (
+from scrubiq.pipeline.merger import (
     types_compatible,
     fix_misclassified_emails,
     trim_trailing_punctuation,
@@ -29,7 +29,7 @@ from chief_resident.pipeline.merger import (
     merge_spans,
     COMPATIBLE_TYPE_GROUPS,
 )
-from chief_resident.types import Span, Tier
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================

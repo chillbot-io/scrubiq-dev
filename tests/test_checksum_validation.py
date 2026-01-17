@@ -14,7 +14,7 @@ Tests cover:
 
 import pytest
 
-from chief_resident.detectors.checksum import (
+from scrubiq.detectors.checksum import (
     luhn_check,
     validate_ssn,
     validate_credit_card,
@@ -481,7 +481,7 @@ class TestPerformance:
 # TRACKING NUMBER VALIDATION TESTS
 # =============================================================================
 
-from chief_resident.detectors.checksum import (
+from scrubiq.detectors.checksum import (
     validate_ups_tracking,
     validate_fedex_tracking,
     validate_usps_tracking,

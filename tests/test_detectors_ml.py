@@ -2,7 +2,7 @@
 ML Detector Tests - Comprehensive Coverage
 ==========================================
 
-Tests for chief_resident/detectors/ml.py - ML-based detection infrastructure.
+Tests for scrubiq/detectors/ml.py - ML-based detection infrastructure.
 
 Key functionality tested:
 - Device detection (CPU/CUDA)
@@ -18,12 +18,12 @@ import os
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from chief_resident.detectors.ml import (
+from scrubiq.detectors.ml import (
     get_device,
     get_device_info,
     MLDetector,
 )
-from chief_resident.types import Tier
+from scrubiq.types import Tier
 
 
 # =============================================================================
@@ -38,7 +38,7 @@ class TestGetDevice:
         device = get_device(device_config="cpu")
         assert device == -1
 
-    @patch.dict(os.environ, {"CHIEF_RESIDENT_DEVICE": "cpu"})
+    @patch.dict(os.environ, {"SCRUBIQ_DEVICE": "cpu"})
     def test_env_override_cpu(self):
         """Environment variable should override config."""
         device = get_device(device_config="cuda")

@@ -2,7 +2,7 @@
 API Routes Schema Tests - Comprehensive Coverage
 ================================================
 
-Tests for chief_resident/api/routes/* - request/response schemas.
+Tests for scrubiq/api/routes/* - request/response schemas.
 
 Key functionality tested:
 - Request schemas (RedactRequest, RestoreRequest, ChatRequest)
@@ -15,7 +15,7 @@ Run with: pytest tests/test_api_routes.py -v
 import pytest
 from pydantic import ValidationError
 
-from chief_resident.api.routes.schemas import (
+from scrubiq.api.routes.schemas import (
     RedactRequest,
     RedactResponse,
     RestoreRequest,

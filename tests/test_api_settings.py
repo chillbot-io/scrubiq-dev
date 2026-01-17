@@ -2,7 +2,7 @@
 API Settings Tests - Comprehensive Coverage
 ===========================================
 
-Tests for chief_resident/api/settings.py - settings API endpoints.
+Tests for scrubiq/api/settings.py - settings API endpoints.
 
 Key functionality tested:
 - GET/PUT settings endpoints
@@ -19,7 +19,7 @@ import pytest
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
-from chief_resident.api.settings import (
+from scrubiq.api.settings import (
     router,
     SettingsResponse,
     SettingsUpdateRequest,
@@ -36,7 +36,7 @@ from chief_resident.api.settings import (
 
 @pytest.fixture
 def mock_cr():
-    """Create a mock ChiefResident instance."""
+    """Create a mock ScrubIQ instance."""
     cr = MagicMock()
     cr.is_unlocked = True
     cr.config = MagicMock()
@@ -57,12 +57,12 @@ def mock_cr():
 def client(mock_cr):
     """Create test client with mocked dependency."""
     from fastapi import FastAPI
-    from chief_resident.api.settings import router
-    from chief_resident.api.dependencies import get_chief_resident
+    from scrubiq.api.settings import router
+    from scrubiq.api.dependencies import get_scrubiq
 
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_chief_resident] = lambda: mock_cr
+    app.dependency_overrides[get_scrubiq] = lambda: mock_cr
 
     return TestClient(app)
 
@@ -292,8 +292,8 @@ class TestGetEntityTypes:
 class TestGetProviders:
     """Test GET /settings/providers endpoint."""
 
-    @patch('chief_resident.api.settings.AnthropicClient')
-    @patch('chief_resident.api.settings.OpenAIClient')
+    @patch('scrubiq.api.settings.AnthropicClient')
+    @patch('scrubiq.api.settings.OpenAIClient')
     def test_returns_providers(self, mock_openai_cls, mock_anthropic_cls, client):
         """Should return provider info."""
         mock_anthropic = MagicMock()
@@ -314,8 +314,8 @@ class TestGetProviders:
         assert "anthropic" in data["providers"]
         assert "openai" in data["providers"]
 
-    @patch('chief_resident.api.settings.AnthropicClient')
-    @patch('chief_resident.api.settings.OpenAIClient')
+    @patch('scrubiq.api.settings.AnthropicClient')
+    @patch('scrubiq.api.settings.OpenAIClient')
     def test_includes_provider_details(self, mock_openai_cls, mock_anthropic_cls, client):
         """Should include provider details."""
         mock_anthropic = MagicMock()

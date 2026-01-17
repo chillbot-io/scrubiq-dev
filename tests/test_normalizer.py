@@ -8,7 +8,7 @@ Tests follow hardcore principle:
 
 import pytest
 
-from chief_resident.pipeline.normalizer import (
+from scrubiq.pipeline.normalizer import (
     normalize_text,
     strip_zero_width,
     strip_control_chars,

@@ -1,14 +1,14 @@
-# Chief Resident v2.8.0 - Fixes Package
+# ScrubIQ v2.8.0 - Fixes Package
 # =====================================
 
 ## Files to DELETE (remove these from your repo):
 
 ```
-chief_resident/pipeline_coref.py        # Duplicate - using pipeline/coref.py
-chief_resident/pipeline_tokenizer.py    # Duplicate - using pipeline/tokenizer.py  
-chief_resident/storage_tokens.py        # Duplicate - using storage/tokens.py
-chief_resident/diagnose_entity_tracking.py  # Debug script - not for production
-chief_resident/canary.py                # Unused - never imported
+scrubiq/pipeline_coref.py        # Duplicate - using pipeline/coref.py
+scrubiq/pipeline_tokenizer.py    # Duplicate - using pipeline/tokenizer.py  
+scrubiq/storage_tokens.py        # Duplicate - using storage/tokens.py
+scrubiq/diagnose_entity_tracking.py  # Debug script - not for production
+scrubiq/canary.py                # Unused - never imported
 ```
 
 ## Files to REPLACE (copy from this package):
@@ -16,15 +16,15 @@ chief_resident/canary.py                # Unused - never imported
 ```
 requirements.txt                           # Added pyahocorasick, intervaltree
 pyproject.toml                             # Fixed version to 2.8.0, added deps
-chief_resident/detectors/dictionaries.py   # Aho-Corasick O(n) matching
-chief_resident/detectors/patterns.py       # NAME recall fix (95.5% → 99%+)
-chief_resident/pipeline/merger.py          # Interval tree O(n log n) overlap detection
+scrubiq/detectors/dictionaries.py   # Aho-Corasick O(n) matching
+scrubiq/detectors/patterns.py       # NAME recall fix (95.5% → 99%+)
+scrubiq/pipeline/merger.py          # Interval tree O(n log n) overlap detection
 tests/test_hardening.py                    # Fixed 4 failing tests
 ```
 
 ## Files to PATCH (small edits):
 
-### chief_resident/core.py
+### scrubiq/core.py
 Add `import hashlib` to the imports at top of file.
 
 Change line 3-7 from:

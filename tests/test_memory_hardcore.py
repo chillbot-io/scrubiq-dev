@@ -30,12 +30,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 # Don't use pytest.importorskip - we want hard failures
 try:
-    from chief_resident.storage.memory import MemoryStore, Memory
-    from chief_resident.storage.database import Database
+    from scrubiq.storage.memory import MemoryStore, Memory
+    from scrubiq.storage.database import Database
 except ImportError as e:
     raise ImportError(
         f"Cannot import memory module: {e}\n"
-        "These tests require the actual chief_resident package.\n"
+        "These tests require the actual scrubiq package.\n"
         "Run: pip install -e . from the project root"
     )
 

@@ -16,8 +16,8 @@ from pathlib import Path
 from dataclasses import fields
 from datetime import datetime
 
-from chief_resident.config import Config, validate_data_path, FORBIDDEN_PATHS
-from chief_resident.types import (
+from scrubiq.config import Config, validate_data_path, FORBIDDEN_PATHS
+from scrubiq.types import (
     Span,
     Tier,
     PrivacyMode,
@@ -106,7 +106,7 @@ class TestConfigCreation:
     def test_config_paths_computed_from_data_dir(self, monkeypatch):
         """db_path and models_dir must be computed from data_dir."""
         # Clear env var so models_dir is computed from data_dir
-        monkeypatch.delenv("CHIEF_RESIDENT_MODELS_DIR", raising=False)
+        monkeypatch.delenv("SCRUBIQ_MODELS_DIR", raising=False)
         
         with tempfile.TemporaryDirectory() as td:
             data_dir = Path(td)
@@ -261,7 +261,7 @@ class TestPathValidation:
     
     def test_system_subdirectories_rejected(self):
         """Subdirectories of system dirs must be rejected."""
-        result = validate_data_path(Path("/etc/chief_resident"))
+        result = validate_data_path(Path("/etc/scrubiq"))
         assert result is False
         
         result = validate_data_path(Path("/var/lib/data"))
@@ -271,16 +271,16 @@ class TestPathValidation:
         """/tmp must be rejected (security risk) in production mode."""
         # Temporarily disable testing mode to verify production behavior
         import os
-        old_val = os.environ.pop("CHIEF_RESIDENT_TESTING", None)
+        old_val = os.environ.pop("SCRUBIQ_TESTING", None)
         try:
             result = validate_data_path(Path("/tmp"))
             assert result is False
 
-            result = validate_data_path(Path("/tmp/chief_resident"))
+            result = validate_data_path(Path("/tmp/scrubiq"))
             assert result is False
         finally:
             if old_val is not None:
-                os.environ["CHIEF_RESIDENT_TESTING"] = old_val
+                os.environ["SCRUBIQ_TESTING"] = old_val
     
     def test_root_rejected(self):
         """Root directory must be rejected."""
@@ -290,7 +290,7 @@ class TestPathValidation:
     def test_user_home_allowed(self):
         """User home directories must be allowed."""
         home = Path.home()
-        result = validate_data_path(home / ".chief_resident")
+        result = validate_data_path(home / ".scrubiq")
         assert result is True
     
     def test_normal_user_paths_allowed(self):
@@ -326,7 +326,7 @@ class TestConfigPathValidation:
         """Config must reject forbidden data_dir paths."""
         # This should raise or be rejected somehow
         with pytest.raises((ValueError, PermissionError, OSError)):
-            config = Config(data_dir=Path("/etc/chief_resident"))
+            config = Config(data_dir=Path("/etc/scrubiq"))
             config.ensure_directories()  # Should fail here if not in constructor
 
 
