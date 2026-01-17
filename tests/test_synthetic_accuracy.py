@@ -96,21 +96,28 @@ def redactor(samples, preload_ml_models):
         f"These tests measure ML accuracy and require actual models."
     )
 
+    print(f"[redactor] DATA_DIR={DATA_DIR}, MODELS_DIR={MODELS_DIR}")
+
     # Wait for preload to complete (conftest should have started it)
+    print("[redactor] Waiting for preload...")
     if not ChiefResident.wait_for_preload(timeout=120.0):
         assert False, (
             f"Model preload did not complete. Check conftest preload_ml_models fixture. "
             f"MODELS_DIR={MODELS_DIR}"
         )
+    print("[redactor] Preload complete")
 
     # Verify preload actually succeeded
     assert ChiefResident._preloaded_detectors is not None, (
         f"Preload completed but _preloaded_detectors is None. "
         f"Preload error: {ChiefResident._preload_error}"
     )
+    print("[redactor] Preloaded detectors verified")
 
     config = Config(data_dir=DATA_DIR)
+    print("[redactor] Creating ChiefResident...")
     cr = ChiefResident(config, pin="642864")
+    print(f"[redactor] ChiefResident created, is_unlocked={cr.is_unlocked}")
 
     # Verify unlock succeeded
     assert cr.is_unlocked, (
@@ -120,6 +127,7 @@ def redactor(samples, preload_ml_models):
 
     # Wait for instance to pick up preloaded models
     import time
+    print("[redactor] Waiting for models to be ready...")
     wait_start = time.time()
     wait_timeout = 30.0
     while not cr.is_models_ready() and (time.time() - wait_start) < wait_timeout:
