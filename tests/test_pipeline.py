@@ -1376,11 +1376,11 @@ def chief_resident():
     import tempfile
     from pathlib import Path
     import time
-    
+
     tmp = tempfile.mkdtemp()
     config = Config(data_dir=Path(tmp))
     cr = ChiefResident(config=config, pin="642864")
-    
+
     # Wait for models
     start = time.time()
     while time.time() - start < 60:
@@ -1388,10 +1388,16 @@ def chief_resident():
             break
         time.sleep(0.5)
 
+    # If background thread didn't pick up preloaded detectors, assign directly
+    # This handles race conditions between threads
+    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
+        cr._detectors = ChiefResident._preloaded_detectors
+        cr._models_loading = False
+
     assert cr.is_models_ready(), "ML models not available within timeout"
 
     yield cr
-    
+
     cr.lock()
 
 

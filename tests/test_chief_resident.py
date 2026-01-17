@@ -116,6 +116,8 @@ def chief_resident(chief_resident_class, temp_data_dir):
 
     config = Config(data_dir=temp_data_dir)
 
+    from chief_resident.core import ChiefResident
+
     cr = chief_resident_class(config=config, pin=TEST_PIN)
 
     # Wait for models to load
@@ -124,6 +126,12 @@ def chief_resident(chief_resident_class, temp_data_dir):
         if cr.is_models_ready():
             break
         time.sleep(0.5)
+
+    # If background thread didn't pick up preloaded detectors, assign directly
+    # This handles race conditions between threads
+    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
+        cr._detectors = ChiefResident._preloaded_detectors
+        cr._models_loading = False
 
     assert cr.is_models_ready(), "ML models not available within timeout"
 

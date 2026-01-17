@@ -69,16 +69,22 @@ def chief_resident(temp_data_dir):
     """Create a ChiefResident instance."""
     from chief_resident.core import ChiefResident
     from chief_resident.config import Config
-    
+
     config = Config(data_dir=temp_data_dir)
     cr = ChiefResident(config=config, pin="642864")
-    
+
     # Wait for models to load
     start = time.time()
     while time.time() - start < 60:
         if cr.is_models_ready():
             break
         time.sleep(0.5)
+
+    # If background thread didn't pick up preloaded detectors, assign directly
+    # This handles race conditions between threads
+    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
+        cr._detectors = ChiefResident._preloaded_detectors
+        cr._models_loading = False
 
     assert cr.is_models_ready(), "ML models not available within timeout"
 

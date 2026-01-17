@@ -480,60 +480,65 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._llm_loading = False
 
     def _load_detectors_background(self):
-        # Debug: log state at entry
-        logger.debug(
-            f"_load_detectors_background: preloaded={ChiefResident._preloaded_detectors is not None}, "
-            f"preload_started={ChiefResident._preload_started}, "
-            f"preload_complete={ChiefResident._preload_complete.is_set()}"
-        )
+        try:
+            # Debug: log state at entry
+            logger.debug(
+                f"_load_detectors_background: preloaded={ChiefResident._preloaded_detectors is not None}, "
+                f"preload_started={ChiefResident._preload_started}, "
+                f"preload_complete={ChiefResident._preload_complete.is_set()}"
+            )
 
-        if ChiefResident._preloaded_detectors is not None:
-            self._detectors = ChiefResident._preloaded_detectors
-            self._models_loading = False
-            logger.debug("Using preloaded detectors")
-            return
-
-        # Preload was started but detectors not available - wait or check event
-        if ChiefResident._preload_started:
-            if not ChiefResident._preload_complete.is_set():
-                logger.debug("Waiting for preload to complete...")
-                ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT)
-
-            # Check again after event is set
             if ChiefResident._preloaded_detectors is not None:
                 self._detectors = ChiefResident._preloaded_detectors
                 self._models_loading = False
-                logger.debug("Using preloaded detectors after wait")
+                logger.debug("Using preloaded detectors")
                 return
-            else:
+
+            # Preload was started but detectors not available - wait or check event
+            if ChiefResident._preload_started:
+                if not ChiefResident._preload_complete.is_set():
+                    logger.debug("Waiting for preload to complete...")
+                    ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT)
+
+                # Check again after event is set
+                if ChiefResident._preloaded_detectors is not None:
+                    self._detectors = ChiefResident._preloaded_detectors
+                    self._models_loading = False
+                    logger.debug("Using preloaded detectors after wait")
+                    return
+                else:
+                    logger.warning(
+                        f"Preload complete but _preloaded_detectors is None. "
+                        f"Error: {ChiefResident._preload_error}"
+                    )
+
+            # Try to acquire semaphore with timeout to avoid deadlock
+            SEMAPHORE_TIMEOUT = 60.0  # 60 seconds max wait
+            logger.debug("Attempting fresh detector load (no preload available)...")
+            acquired = self._model_load_semaphore.acquire(blocking=True, timeout=SEMAPHORE_TIMEOUT)
+            if not acquired:
                 logger.warning(
-                    f"Preload complete but _preloaded_detectors is None. "
-                    f"Error: {ChiefResident._preload_error}"
+                    f"Failed to acquire model load semaphore after {SEMAPHORE_TIMEOUT}s - "
+                    "another load may be stuck"
                 )
+                self._models_loading = False
+                return
 
-        # Try to acquire semaphore with timeout to avoid deadlock
-        SEMAPHORE_TIMEOUT = 60.0  # 60 seconds max wait
-        logger.debug("Attempting fresh detector load (no preload available)...")
-        acquired = self._model_load_semaphore.acquire(blocking=True, timeout=SEMAPHORE_TIMEOUT)
-        if not acquired:
-            logger.warning(
-                f"Failed to acquire model load semaphore after {SEMAPHORE_TIMEOUT}s - "
-                "another load may be stuck"
-            )
-            self._models_loading = False
-            return
-
-        try:
-            logger.debug("Loading detectors...")
-            from .detectors.orchestrator import DetectorOrchestrator
-            from .pipeline.coref import resolve_coreferences
-            self._detectors = DetectorOrchestrator(self.config)
-            logger.info("Detectors loaded successfully")
+            try:
+                logger.debug("Loading detectors...")
+                from .detectors.orchestrator import DetectorOrchestrator
+                from .pipeline.coref import resolve_coreferences
+                self._detectors = DetectorOrchestrator(self.config)
+                logger.info("Detectors loaded successfully")
+            except Exception as e:
+                logger.error(f"Detector load failed: {e}", exc_info=True)
+            finally:
+                self._models_loading = False
+                self._model_load_semaphore.release()
         except Exception as e:
-            logger.error(f"Detector load failed: {e}", exc_info=True)
-        finally:
+            # Catch any unexpected exception in the entire method
+            logger.error(f"_load_detectors_background crashed: {e}", exc_info=True)
             self._models_loading = False
-            self._model_load_semaphore.release()
 
     def _load_ocr_background(self):
         if ChiefResident._preloaded_ocr is not None:
