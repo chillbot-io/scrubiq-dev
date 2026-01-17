@@ -115,39 +115,68 @@ def trim_trailing_punctuation(spans: List[Span], text: str) -> List[Span]:
 def remove_contained_spans(spans: List[Span]) -> List[Span]:
     """
     Remove spans that are fully contained within larger compatible spans.
-    
+
     Fixes issues like:
     - pii_bert detects "K." while pattern detects "K. Edwards, DNP"
     - Both survive exact dedup (different positions), but "K." should be dropped
-    
+
+    Uses IntervalTree for O(n log n) performance instead of O(n²).
+
     Args:
         spans: Deduplicated spans (after exact dedup, before greedy selection)
-        
+
     Returns:
         Spans with contained duplicates removed
     """
     if len(spans) < 2:
         return spans
-    
+
     # Sort by span length descending (larger spans first)
     sorted_spans = sorted(spans, key=lambda s: (s.end - s.start), reverse=True)
-    
-    result = []
-    for span in sorted_spans:
-        # Check if this span is fully contained within any already-accepted span
-        is_contained = False
-        for accepted in result:
-            # Containment: span is fully inside accepted
-            if (span.start >= accepted.start and 
-                span.end <= accepted.end and
-                types_compatible(span.entity_type, accepted.entity_type)):
-                is_contained = True
-                break
-        
-        if not is_contained:
-            result.append(span)
-    
-    return result
+
+    if _INTERVALTREE_AVAILABLE:
+        # O(n log n) approach using IntervalTree
+        tree = IntervalTree()
+        result = []
+
+        for span in sorted_spans:
+            # Query for overlapping intervals
+            overlaps = tree[span.start:span.end]
+
+            # Check if any overlapping span fully contains this one
+            is_contained = False
+            for interval in overlaps:
+                accepted = interval.data
+                # Containment: span is fully inside accepted
+                if (span.start >= accepted.start and
+                    span.end <= accepted.end and
+                    types_compatible(span.entity_type, accepted.entity_type)):
+                    is_contained = True
+                    break
+
+            if not is_contained:
+                result.append(span)
+                # Add to tree for future containment checks
+                # Use span.end + 1 to handle edge cases with intervaltree's half-open intervals
+                tree.addi(span.start, max(span.end, span.start + 1), span)
+
+        return result
+    else:
+        # Fallback to O(n²) approach if IntervalTree not available
+        result = []
+        for span in sorted_spans:
+            is_contained = False
+            for accepted in result:
+                if (span.start >= accepted.start and
+                    span.end <= accepted.end and
+                    types_compatible(span.entity_type, accepted.entity_type)):
+                    is_contained = True
+                    break
+
+            if not is_contained:
+                result.append(span)
+
+        return result
 
 
 def filter_short_names(spans: List[Span]) -> List[Span]:

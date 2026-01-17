@@ -333,8 +333,8 @@ class DetectorOrchestrator:
             except Exception as e:
                 logger.error(f"Structured extractor failed: {e}")
 
-        # Step 2: Run all other detectors
-        available = [d for d in self._detectors if d.is_available()]
+        # Step 2: Run all other detectors (use cached availability for performance)
+        available = self._available_detectors
 
         if available:
             if self.parallel and len(available) > 1:
