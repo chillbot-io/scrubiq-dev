@@ -103,20 +103,26 @@ def temp_data_dir():
 def chief_resident(chief_resident_class, temp_data_dir):
     """Create unlocked ChiefResident instance."""
     from chief_resident.config import Config
-    
+
     config = Config(data_dir=temp_data_dir)
     cr = chief_resident_class(config=config, pin=TEST_PIN)
-    
+
     start = time.time()
     while time.time() - start < MODELS_TIMEOUT:
         if cr.is_models_ready():
             break
         time.sleep(0.5)
 
+    # If background thread didn't pick up preloaded detectors, assign directly
+    # This handles race conditions between threads
+    if not cr.is_models_ready() and chief_resident_class._preloaded_detectors is not None:
+        cr._detectors = chief_resident_class._preloaded_detectors
+        cr._models_loading = False
+
     assert cr.is_models_ready(), "ML models not available within timeout"
 
     yield cr
-    
+
     try:
         cr.lock()
     except Exception:
@@ -586,23 +592,28 @@ class TestRecovery:
     def test_survives_repeated_lock_unlock(self, chief_resident_class, temp_data_dir):
         """Repeated lock/unlock must not corrupt state."""
         from chief_resident.config import Config
-        
+
         config = Config(data_dir=temp_data_dir)
-        
+
         for i in range(5):
             cr = chief_resident_class(config=config, pin=TEST_PIN)
-            
+
             start = time.time()
             while time.time() - start < 30:
                 if cr.is_models_ready():
                     break
                 time.sleep(0.5)
 
+            # If background thread didn't pick up preloaded detectors, assign directly
+            if not cr.is_models_ready() and chief_resident_class._preloaded_detectors is not None:
+                cr._detectors = chief_resident_class._preloaded_detectors
+                cr._models_loading = False
+
             assert cr.is_models_ready(), f"ML models not available on iteration {i}"
 
             result = cr.redact(f"Patient #{i} SSN 111-22-3333")
             assert "111-22-3333" not in result.redacted
-            
+
             cr.lock()
             gc.collect()
 

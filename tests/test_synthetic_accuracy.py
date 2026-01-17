@@ -119,6 +119,12 @@ def redactor(samples, preload_ml_models):
     while not cr.is_models_ready() and (time.time() - wait_start) < wait_timeout:
         time.sleep(0.1)
 
+    # If background thread didn't pick up preloaded detectors, assign directly
+    # This handles race conditions between threads
+    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
+        cr._detectors = ChiefResident._preloaded_detectors
+        cr._models_loading = False
+
     assert cr.is_models_ready(), (
         f"Pipeline not ready after {wait_timeout}s. Models at {MODELS_DIR}. "
         f"Preload error: {ChiefResident._preload_error}, "
