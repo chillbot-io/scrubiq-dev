@@ -480,23 +480,40 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
             self._llm_loading = False
 
     def _load_detectors_background(self):
+        # Debug: log state at entry
+        logger.debug(
+            f"_load_detectors_background: preloaded={ChiefResident._preloaded_detectors is not None}, "
+            f"preload_started={ChiefResident._preload_started}, "
+            f"preload_complete={ChiefResident._preload_complete.is_set()}"
+        )
+
         if ChiefResident._preloaded_detectors is not None:
             self._detectors = ChiefResident._preloaded_detectors
             self._models_loading = False
             logger.debug("Using preloaded detectors")
             return
 
-        if ChiefResident._preload_started and not ChiefResident._preload_complete.is_set():
-            logger.debug("Waiting for preload to complete...")
-            if ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT):
-                if ChiefResident._preloaded_detectors is not None:
-                    self._detectors = ChiefResident._preloaded_detectors
-                    self._models_loading = False
-                    logger.debug("Using preloaded detectors after wait")
-                    return
+        # Preload was started but detectors not available - wait or check event
+        if ChiefResident._preload_started:
+            if not ChiefResident._preload_complete.is_set():
+                logger.debug("Waiting for preload to complete...")
+                ChiefResident._preload_complete.wait(timeout=PRELOAD_WAIT_TIMEOUT)
+
+            # Check again after event is set
+            if ChiefResident._preloaded_detectors is not None:
+                self._detectors = ChiefResident._preloaded_detectors
+                self._models_loading = False
+                logger.debug("Using preloaded detectors after wait")
+                return
+            else:
+                logger.warning(
+                    f"Preload complete but _preloaded_detectors is None. "
+                    f"Error: {ChiefResident._preload_error}"
+                )
 
         # Try to acquire semaphore with timeout to avoid deadlock
         SEMAPHORE_TIMEOUT = 60.0  # 60 seconds max wait
+        logger.debug("Attempting fresh detector load (no preload available)...")
         acquired = self._model_load_semaphore.acquire(blocking=True, timeout=SEMAPHORE_TIMEOUT)
         if not acquired:
             logger.warning(

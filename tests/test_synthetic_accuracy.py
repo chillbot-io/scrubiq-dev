@@ -112,10 +112,10 @@ def redactor(samples, preload_ml_models):
     config = Config(data_dir=DATA_DIR)
     cr = ChiefResident(config, pin="283746")
 
-    # Wait for instance to pick up preloaded models (background thread needs to run)
+    # Wait for instance to pick up preloaded models
     import time
     wait_start = time.time()
-    wait_timeout = 60.0  # Increased timeout
+    wait_timeout = 30.0
     while not cr.is_models_ready() and (time.time() - wait_start) < wait_timeout:
         time.sleep(0.1)
 
