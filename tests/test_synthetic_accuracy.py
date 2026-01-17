@@ -128,10 +128,18 @@ def redactor(samples, preload_ml_models):
     # Wait for instance to pick up preloaded models
     import time
     print("[redactor] Waiting for models to be ready...", flush=True)
+    print(f"[redactor] Initial state: detectors={cr._detectors is not None}, models_loading={cr._models_loading}", flush=True)
     wait_start = time.time()
     wait_timeout = 30.0
+    check_count = 0
+    print("[redactor] Entering wait loop...", flush=True)
     while not cr.is_models_ready() and (time.time() - wait_start) < wait_timeout:
+        check_count += 1
+        if check_count % 50 == 0:  # Print every 5 seconds
+            elapsed = time.time() - wait_start
+            print(f"[redactor] Still waiting... elapsed={elapsed:.1f}s, detectors={cr._detectors is not None}, models_loading={cr._models_loading}", flush=True)
         time.sleep(0.1)
+    print(f"[redactor] Wait loop exited after {check_count} checks, {time.time() - wait_start:.1f}s", flush=True)
 
     # If background thread didn't pick up preloaded detectors, assign directly
     # This handles race conditions between threads

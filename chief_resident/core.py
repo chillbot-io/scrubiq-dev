@@ -260,7 +260,13 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         return self._timeout.get_remaining_seconds()
 
     def is_models_ready(self) -> bool:
-        return self._detectors is not None and not self._models_loading
+        detectors_ok = self._detectors is not None
+        not_loading = not self._models_loading
+        result = detectors_ok and not_loading
+        # Debug: only print when not ready to avoid spam
+        if not result:
+            print(f"[is_models_ready] detectors={detectors_ok}, not_loading={not_loading}, result={result}", flush=True)
+        return result
 
     def is_models_loading(self) -> bool:
         return self._models_loading or self._llm_loading
