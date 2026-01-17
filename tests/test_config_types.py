@@ -58,11 +58,11 @@ class TestConfigCreation:
     def test_config_default_data_dir_is_in_home(self):
         """Default data_dir should be in user's home directory."""
         config = Config()
-        
+
         # Should be under home or a standard app data location
         home = Path.home()
         assert str(config.data_dir).startswith(str(home)) or \
-               "chief" in str(config.data_dir).lower()
+               "scrubiq" in str(config.data_dir).lower()
     
     def test_config_has_required_path_attributes(self):
         """Config must have all path-related attributes."""
