@@ -112,6 +112,12 @@ def redactor(samples, preload_ml_models):
     config = Config(data_dir=DATA_DIR)
     cr = ChiefResident(config, pin="642864")
 
+    # Verify unlock succeeded
+    assert cr.is_unlocked, (
+        f"Failed to unlock ChiefResident. Pin may be incorrect for vault at {DATA_DIR}. "
+        f"Try deleting the vault database or use the correct pin."
+    )
+
     # Wait for instance to pick up preloaded models
     import time
     wait_start = time.time()
