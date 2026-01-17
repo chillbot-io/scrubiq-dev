@@ -194,6 +194,8 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
         # Use RLock (reentrant) because redact() acquires lock then calls create_conversation()
         self._conversation_lock = threading.RLock()
         self._models_loading = False
+        self._models_ready_event = threading.Event()  # Signaled when models finish loading
+        self._models_ready_event.set()  # Initially set (not loading)
         self._llm_loading = False
         self._background_threads: List[threading.Thread] = []
         self._model_load_semaphore = threading.Semaphore(1)
@@ -259,41 +261,39 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
     def _wait_for_models(self, timeout: float = None) -> bool:
         """
         Block until models are loaded or timeout.
-        
+
         Args:
             timeout: Seconds to wait (default: config.model_timeout_seconds)
-            
+
         Returns:
             True if models ready, False if degraded mode
-            
+
         Raises:
             TimeoutError: If timeout and on_model_timeout == "error"
         """
         if timeout is None:
             timeout = self.config.model_timeout_seconds
-        
+
         if not self._models_loading:
             return True
-        
-        start = time.time()
-        poll_interval = 0.1  # 100ms
-        
-        while self._models_loading:
-            elapsed = time.time() - start
-            if elapsed >= timeout:
-                if self.config.on_model_timeout == "error":
-                    raise TimeoutError(
-                        f"Models failed to load within {timeout}s. "
-                        "Set on_model_timeout='degraded' to continue with pattern-based detection."
-                    )
-                else:
-                    logger.warning(
-                        f"Models not loaded after {timeout}s, continuing in degraded mode "
-                        "(pattern-based detection only)"
-                    )
-                    return False
-            time.sleep(poll_interval)
-        
+
+        # Use Event.wait() instead of polling - much more efficient
+        ready = self._models_ready_event.wait(timeout=timeout)
+
+        if not ready or self._models_loading:
+            # Timeout occurred
+            if self.config.on_model_timeout == "error":
+                raise TimeoutError(
+                    f"Models failed to load within {timeout}s. "
+                    "Set on_model_timeout='degraded' to continue with pattern-based detection."
+                )
+            else:
+                logger.warning(
+                    f"Models not loaded after {timeout}s, continuing in degraded mode "
+                    "(pattern-based detection only)"
+                )
+                return False
+
         return True
 
     def get_token_count(self) -> int:
@@ -415,6 +415,7 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
             self._audit.log(AuditEventType.SESSION_UNLOCK, {"session_id": self._session_id})
 
             self._models_loading = True
+            self._models_ready_event.clear()  # Clear event while loading
             self._llm_loading = True
             self._background_threads = []
             
@@ -490,6 +491,7 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
             if ScrubIQ._preloaded_detectors is not None:
                 self._detectors = ScrubIQ._preloaded_detectors
                 self._models_loading = False
+                self._models_ready_event.set()
                 logger.debug("Using preloaded detectors")
                 return
 
@@ -503,6 +505,7 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
                 if ScrubIQ._preloaded_detectors is not None:
                     self._detectors = ScrubIQ._preloaded_detectors
                     self._models_loading = False
+                    self._models_ready_event.set()
                     logger.debug("Using preloaded detectors after wait")
                     return
                 else:
@@ -521,6 +524,7 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
                     "another load may be stuck"
                 )
                 self._models_loading = False
+                self._models_ready_event.set()
                 return
 
             try:
@@ -533,11 +537,13 @@ class ScrubIQ(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixin):
                 logger.error(f"Detector load failed: {e}", exc_info=True)
             finally:
                 self._models_loading = False
+                self._models_ready_event.set()
                 self._model_load_semaphore.release()
         except Exception as e:
             # Catch any unexpected exception in the entire method
             logger.error(f"_load_detectors_background crashed: {e}", exc_info=True)
             self._models_loading = False
+            self._models_ready_event.set()
 
     def _load_ocr_background(self):
         if ScrubIQ._preloaded_ocr is not None:

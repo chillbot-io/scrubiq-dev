@@ -6,9 +6,12 @@ Uses standalone tokenizers (no transformers dependency).
 Supports chunking for long documents with proper overlap handling.
 """
 
+import bisect
 import json
 import logging
 import numpy as np
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import List, Optional, Dict, Tuple
 
@@ -18,6 +21,70 @@ from .base import BaseDetector
 from .labels import PHI_BERT_LABELS, PII_BERT_LABELS
 
 logger = logging.getLogger(__name__)
+
+
+def build_word_boundaries(text: str) -> Tuple[List[int], List[int]]:
+    """Pre-compute word boundary positions for O(1) lookups.
+
+    Returns:
+        Tuple of (word_starts, word_ends) where:
+        - word_starts[i] is the start position of word i
+        - word_ends[i] is the end position of word i
+    """
+    word_starts = []
+    word_ends = []
+
+    i = 0
+    text_len = len(text)
+
+    while i < text_len:
+        # Skip whitespace
+        while i < text_len and text[i].isspace():
+            i += 1
+
+        if i >= text_len:
+            break
+
+        # Found start of word
+        word_start = i
+
+        # Find end of word
+        while i < text_len and not text[i].isspace():
+            i += 1
+
+        word_starts.append(word_start)
+        word_ends.append(i)
+
+    return word_starts, word_ends
+
+
+def expand_to_word_boundary(
+    start: int,
+    end: int,
+    word_starts: List[int],
+    word_ends: List[int],
+    text_len: int,
+) -> Tuple[int, int]:
+    """Expand span to word boundaries using pre-computed boundaries.
+
+    Uses binary search for O(log n) lookups instead of O(word_length) iteration.
+    """
+    if not word_starts:
+        return start, end
+
+    # Find word containing start position
+    # bisect_right gives us the index of the first word_start > start
+    start_idx = bisect.bisect_right(word_starts, start) - 1
+    if start_idx >= 0:
+        start = word_starts[start_idx]
+
+    # Find word containing end position
+    # We want the word that contains end-1 (since end is exclusive)
+    end_idx = bisect.bisect_right(word_starts, end - 1) - 1
+    if end_idx >= 0 and end_idx < len(word_ends):
+        end = word_ends[end_idx]
+
+    return max(0, start), min(text_len, end)
 
 
 class ONNXDetector(BaseDetector):
@@ -43,6 +110,7 @@ class ONNXDetector(BaseDetector):
     CHUNK_MAX_CHARS = 1500      # ~375 tokens, leaves room for special tokens
     CHUNK_STRIDE = 1200         # 300 char overlap to catch boundary entities
     CHUNK_MIN_OVERLAP = 200     # Minimum overlap to ensure entity capture
+    CHUNK_PARALLEL_WORKERS = 4  # Max parallel chunk processing threads
 
     def __init__(self, model_dir: Optional[Path] = None, model_name: str = "model"):
         self.model_dir = model_dir
@@ -397,11 +465,61 @@ class ONNXDetector(BaseDetector):
         
         return result
 
+    def _process_chunk(
+        self,
+        chunk_start: int,
+        chunk_text: str,
+        full_text: str,
+        full_text_len: int
+    ) -> List[Span]:
+        """
+        Process a single chunk and return spans with adjusted offsets.
+
+        This is a helper for parallel chunk processing.
+
+        Args:
+            chunk_start: Offset of chunk in original text
+            chunk_text: The chunk text to process
+            full_text: Original full text (for extracting span text)
+            full_text_len: Length of original text
+
+        Returns:
+            List of spans with offsets adjusted to original text positions
+        """
+        chunk_spans = self._detect_single(chunk_text)
+        adjusted_spans = []
+
+        for span in chunk_spans:
+            adj_start = span.start + chunk_start
+            adj_end = span.end + chunk_start
+
+            # Clamp to full text bounds
+            adj_start = max(0, min(adj_start, full_text_len))
+            adj_end = max(0, min(adj_end, full_text_len))
+
+            # Skip invalid spans
+            if adj_start >= adj_end:
+                continue
+
+            adjusted_span = Span(
+                start=adj_start,
+                end=adj_end,
+                text=full_text[adj_start:adj_end],
+                entity_type=span.entity_type,
+                confidence=span.confidence,
+                detector=span.detector,
+                tier=span.tier,
+            )
+            adjusted_spans.append(adjusted_span)
+
+        return adjusted_spans
+
     # --- MAIN DETECTION ---
     def detect(self, text: str) -> List[Span]:
         """Run NER inference using ONNX runtime.
 
         Handles long documents via chunking with overlap.
+        Uses parallel processing for multiple chunks.
 
         Returns list of Spans with detected entities.
 
@@ -419,40 +537,49 @@ class ONNXDetector(BaseDetector):
             # Fast path for short texts (most common case)
             if len(text) <= self.CHUNK_MAX_CHARS:
                 return self._detect_single(text)
-            
-            # Long text: chunk and process
+
+            # Long text: chunk and process in parallel
             chunks = self._chunk_text(text)
-            all_spans = []
             full_text_len = len(text)
-            
-            for chunk_start, chunk_text in chunks:
-                # Process this chunk
-                chunk_spans = self._detect_single(chunk_text)
-                
-                # Adjust span offsets to original text positions
-                for span in chunk_spans:
-                    adj_start = span.start + chunk_start
-                    adj_end = span.end + chunk_start
-                    
-                    # Clamp to full text bounds
-                    adj_start = max(0, min(adj_start, full_text_len))
-                    adj_end = max(0, min(adj_end, full_text_len))
-                    
-                    # Skip invalid spans
-                    if adj_start >= adj_end:
-                        continue
-                    
-                    adjusted_span = Span(
-                        start=adj_start,
-                        end=adj_end,
-                        text=text[adj_start:adj_end],
-                        entity_type=span.entity_type,
-                        confidence=span.confidence,
-                        detector=span.detector,
-                        tier=span.tier,
+
+            # Use parallel processing for multiple chunks
+            # Limit workers based on chunk count and CPU
+            num_workers = min(
+                self.CHUNK_PARALLEL_WORKERS,
+                len(chunks),
+                os.cpu_count() or 4
+            )
+
+            all_spans = []
+
+            if num_workers > 1 and len(chunks) > 1:
+                # Parallel processing
+                with ThreadPoolExecutor(max_workers=num_workers) as executor:
+                    # Submit all chunk processing tasks
+                    futures = {
+                        executor.submit(
+                            self._process_chunk,
+                            chunk_start, chunk_text, text, full_text_len
+                        ): chunk_start
+                        for chunk_start, chunk_text in chunks
+                    }
+
+                    # Collect results as they complete
+                    for future in as_completed(futures):
+                        try:
+                            chunk_spans = future.result()
+                            all_spans.extend(chunk_spans)
+                        except Exception as e:
+                            chunk_start = futures[future]
+                            logger.warning(f"{self.name}: Chunk at {chunk_start} failed: {e}")
+            else:
+                # Sequential fallback (single chunk or single worker)
+                for chunk_start, chunk_text in chunks:
+                    chunk_spans = self._process_chunk(
+                        chunk_start, chunk_text, text, full_text_len
                     )
-                    all_spans.append(adjusted_span)
-            
+                    all_spans.extend(chunk_spans)
+
             # Deduplicate spans from overlapping regions
             return self._dedupe_spans(all_spans, full_text=text)
 
@@ -511,7 +638,7 @@ class ONNXDetector(BaseDetector):
         offset_mapping: List[Tuple[int, int]],
     ) -> List[Span]:
         """Convert token predictions to character-level spans.
-        
+
         Handles BIO tagging and merges consecutive same-entity tokens.
         """
         spans = []
@@ -520,6 +647,9 @@ class ONNXDetector(BaseDetector):
         current_end = None
         current_confidence = 0.0
         text_len = len(text)
+
+        # Pre-compute word boundaries once for O(log n) lookups instead of O(word_len) per entity
+        word_starts, word_ends = build_word_boundaries(text)
         
         for idx, (pred, conf) in enumerate(zip(predictions, confidences)):
             # Get offset for this token
@@ -543,17 +673,18 @@ class ONNXDetector(BaseDetector):
                 if current_entity:
                     span = self._create_span(
                         text, current_start, current_end,
-                        current_entity, current_confidence
+                        current_entity, current_confidence,
+                        word_starts, word_ends
                     )
                     if span:
                         spans.append(span)
-                
+
                 # Start new entity
                 current_entity = label[2:]  # Remove B-
                 current_start = int(start)
                 current_end = int(end)
                 current_confidence = float(conf)
-                
+
             elif label.startswith("I-") and current_entity:
                 # Continue current entity (if same type)
                 entity_type = label[2:]
@@ -564,7 +695,8 @@ class ONNXDetector(BaseDetector):
                     # Different type - save and start new
                     span = self._create_span(
                         text, current_start, current_end,
-                        current_entity, current_confidence
+                        current_entity, current_confidence,
+                        word_starts, word_ends
                     )
                     if span:
                         spans.append(span)
@@ -572,7 +704,7 @@ class ONNXDetector(BaseDetector):
                     current_start = int(start)
                     current_end = int(end)
                     current_confidence = float(conf)
-                    
+
             elif label != "O" and not label.startswith(("B-", "I-")):
                 # Non-BIO label (e.g., just "PATIENT")
                 if current_entity == label:
@@ -584,7 +716,8 @@ class ONNXDetector(BaseDetector):
                     if current_entity:
                         span = self._create_span(
                             text, current_start, current_end,
-                            current_entity, current_confidence
+                            current_entity, current_confidence,
+                            word_starts, word_ends
                         )
                         if span:
                             spans.append(span)
@@ -597,21 +730,23 @@ class ONNXDetector(BaseDetector):
                 if current_entity:
                     span = self._create_span(
                         text, current_start, current_end,
-                        current_entity, current_confidence
+                        current_entity, current_confidence,
+                        word_starts, word_ends
                     )
                     if span:
                         spans.append(span)
                     current_entity = None
-        
+
         # Don't forget last entity
         if current_entity:
             span = self._create_span(
                 text, current_start, current_end,
-                current_entity, current_confidence
+                current_entity, current_confidence,
+                word_starts, word_ends
             )
             if span:
                 spans.append(span)
-        
+
         return spans
 
     def _trim_name_span_end(self, text: str, start: int, end: int) -> int:
@@ -665,30 +800,39 @@ class ONNXDetector(BaseDetector):
         end: int,
         entity_type: str,
         confidence: float,
+        word_starts: List[int] = None,
+        word_ends: List[int] = None,
     ) -> Optional[Span]:
         """Create a Span with canonical entity type.
-        
+
         Expands span to word boundaries to prevent partial PHI leaks
         like "J[NAME_1]rner" instead of "[NAME_1]".
-        
+
+        Args:
+            word_starts, word_ends: Pre-computed word boundaries for O(log n) expansion.
+                If not provided, falls back to O(word_length) character iteration.
+
         Returns None if the span is invalid after processing.
         """
         text_len = len(text)
-        
+
         # Clamp initial values to text bounds
         start = max(0, min(start, text_len))
         end = max(0, min(end, text_len))
-        
+
         if start >= end:
             return None
-        
-        # Expand start to beginning of word
-        while start > 0 and not text[start - 1].isspace():
-            start -= 1
-        
-        # Expand end to end of word
-        while end < text_len and not text[end].isspace():
-            end += 1
+
+        # Expand to word boundaries
+        if word_starts is not None and word_ends is not None:
+            # Use pre-computed boundaries for O(log n) lookup
+            start, end = expand_to_word_boundary(start, end, word_starts, word_ends, text_len)
+        else:
+            # Fallback to O(word_length) character iteration
+            while start > 0 and not text[start - 1].isspace():
+                start -= 1
+            while end < text_len and not text[end].isspace():
+                end += 1
 
         # Final bounds check (should be unnecessary but safe)
         start = max(0, start)
