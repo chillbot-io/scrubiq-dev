@@ -110,7 +110,7 @@ def redactor(samples, preload_ml_models):
     )
 
     config = Config(data_dir=DATA_DIR)
-    cr = ChiefResident(config, pin="283746")
+    cr = ChiefResident(config, pin="642864")
 
     # Wait for instance to pick up preloaded models
     import time
