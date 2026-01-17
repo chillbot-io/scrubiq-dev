@@ -110,26 +110,35 @@ class ChiefResident(LLMMixin, ChatMixin, ConversationMixin, TokenMixin, FileMixi
         def _preload():
             try:
                 cfg = config or Config()
-                
+
+                print("[preload] Starting DetectorOrchestrator load...", flush=True)
                 logger.debug("Preloading DetectorOrchestrator...")
                 from .detectors.orchestrator import DetectorOrchestrator
                 cls._preloaded_detectors = DetectorOrchestrator(cfg)
-                
+                print("[preload] DetectorOrchestrator loaded", flush=True)
+
+                print("[preload] Starting OCREngine load...", flush=True)
                 logger.debug("Preloading OCREngine...")
                 try:
                     from .files import OCREngine
                     cls._preloaded_ocr = OCREngine(cfg.models_dir)
                     if cls._preloaded_ocr and cls._preloaded_ocr.is_available:
+                        print("[preload] Warming up OCR...", flush=True)
                         cls._preloaded_ocr.warm_up()
+                        print("[preload] OCR warm-up complete", flush=True)
                 except Exception as e:
+                    print(f"[preload] OCR preload failed: {e}", flush=True)
                     logger.warning(f"OCR preload failed: {e}")
                     cls._preloaded_ocr = None
-                
+
+                print("[preload] Model preloading complete", flush=True)
                 logger.info("Model preloading complete")
             except Exception as e:
+                print(f"[preload] FAILED: {e}", flush=True)
                 cls._preload_error = str(e)
                 logger.error(f"Model preloading failed: {e}", exc_info=True)
             finally:
+                print("[preload] Setting preload complete event", flush=True)
                 cls._preload_complete.set()
         
         thread = threading.Thread(target=_preload, daemon=True, name="model-preloader")
