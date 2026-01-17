@@ -200,6 +200,7 @@ def cached_results(samples, redactor) -> List[CachedResult]:
     return results
 
 
+@pytest.mark.slow
 class TestOverallAccuracy:
     """Aggregate accuracy metrics."""
 
