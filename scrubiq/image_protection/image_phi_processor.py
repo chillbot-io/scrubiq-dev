@@ -173,15 +173,10 @@ class ImagePHIProcessor:
         """Lazy load signature detector."""
         if self._signature_detector is None and self.enable_signature:
             from .signature_detection import SignatureDetector
-            # Default models dir is .scrubiq/models/ at project root
-            models_dir = self.models_dir
-            if models_dir is None:
-                models_dir = Path(__file__).parent.parent.parent / ".scrubiq" / "models"
-            if (models_dir / "yolox_signature.onnx").exists():
-                self._signature_detector = SignatureDetector(
-                    models_dir=models_dir,
-                    confidence_threshold=self.yolo_confidence,
-                )
+            # SignatureDetector uses pure OpenCV - no model file needed
+            self._signature_detector = SignatureDetector(
+                confidence_threshold=self.yolo_confidence,
+            )
         return self._signature_detector
     
     def process(self, image: np.ndarray) -> ImagePHIResult:
