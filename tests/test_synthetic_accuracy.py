@@ -32,6 +32,9 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
 
+# Mark all tests in this module as slow (exclude with: pytest -m "not slow")
+pytestmark = pytest.mark.slow
+
 # Use absolute path relative to this file for reliability
 FIXTURES_PATH = Path(__file__).parent / "fixtures" / "synthetic_phi.json"
 REPORTS_PATH = Path(__file__).parent / "reports"
@@ -200,7 +203,6 @@ def cached_results(samples, redactor) -> List[CachedResult]:
     return results
 
 
-@pytest.mark.slow
 class TestOverallAccuracy:
     """Aggregate accuracy metrics."""
 
