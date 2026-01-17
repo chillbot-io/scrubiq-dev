@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chief Resident - Pipeline Functional Tests (HARDENED)
+ScrubIQ - Pipeline Functional Tests (HARDENED)
 ======================================================
 
 Comprehensive test coverage for all pipeline stages.
@@ -40,35 +40,35 @@ from dataclasses import dataclass
 @pytest.fixture(scope="module")
 def normalizer():
     """Import normalizer module."""
-    from chief_resident.pipeline.normalizer import normalize_text
+    from scrubiq.pipeline.normalizer import normalize_text
     return normalize_text
 
 
 @pytest.fixture(scope="module")
 def normalize_ocr():
     """Import OCR normalization function."""
-    from chief_resident.pipeline.normalizer import normalize_ocr_numerics
+    from scrubiq.pipeline.normalizer import normalize_ocr_numerics
     return normalize_ocr_numerics
 
 
 @pytest.fixture(scope="module")
 def is_binary():
     """Import binary detection function."""
-    from chief_resident.pipeline.normalizer import is_binary
+    from scrubiq.pipeline.normalizer import is_binary
     return is_binary
 
 
 @pytest.fixture(scope="module")
 def safe_decode():
     """Import safe decode function."""
-    from chief_resident.pipeline.normalizer import safe_decode
+    from scrubiq.pipeline.normalizer import safe_decode
     return safe_decode
 
 
 @pytest.fixture(scope="module")
 def merger():
     """Import merger functions."""
-    from chief_resident.pipeline.merger import (
+    from scrubiq.pipeline.merger import (
         merge_spans,
         normalize_name_types,
         types_compatible,
@@ -101,14 +101,14 @@ def merger():
 @pytest.fixture(scope="module")
 def coref():
     """Import coreference resolver."""
-    from chief_resident.pipeline.coref import resolve_coreferences
+    from scrubiq.pipeline.coref import resolve_coreferences
     return resolve_coreferences
 
 
 @pytest.fixture(scope="module")
 def safe_harbor():
     """Import Safe Harbor transforms."""
-    from chief_resident.pipeline.safe_harbor import (
+    from scrubiq.pipeline.safe_harbor import (
         apply_safe_harbor,
         extract_year,
         generalize_age,
@@ -127,28 +127,28 @@ def safe_harbor():
 @pytest.fixture(scope="module")
 def allowlist():
     """Import allowlist filter."""
-    from chief_resident.pipeline.allowlist import apply_allowlist
+    from scrubiq.pipeline.allowlist import apply_allowlist
     return apply_allowlist
 
 
 @pytest.fixture(scope="module")
 def tokenizer():
     """Import tokenizer."""
-    from chief_resident.pipeline.tokenizer import tokenize
+    from scrubiq.pipeline.tokenizer import tokenize
     return tokenize
 
 
 @pytest.fixture(scope="module")
 def restorer():
     """Import restorer."""
-    from chief_resident.pipeline.restorer import restore
+    from scrubiq.pipeline.restorer import restore
     return restore
 
 
 @pytest.fixture(scope="module")
 def repeats():
     """Import repeat expander."""
-    from chief_resident.pipeline.repeats import expand_repeated_values, _unify_name_types
+    from scrubiq.pipeline.repeats import expand_repeated_values, _unify_name_types
     return {
         "expand": expand_repeated_values,
         "unify_name_types": _unify_name_types,
@@ -158,7 +158,7 @@ def repeats():
 @pytest.fixture(scope="module")
 def span_factory():
     """Factory to create test spans."""
-    from chief_resident.types import Span, Tier
+    from scrubiq.types import Span, Tier
     
     def make_span(
         start: int,
@@ -433,7 +433,7 @@ class TestMergerCore:
     
     def test_overlapping_spans_merged(self, merger, span_factory):
         """Overlapping spans should be merged."""
-        from chief_resident.types import Tier
+        from scrubiq.types import Tier
         
         spans = [
             span_factory(0, 10, "John Smith", "NAME", tier=Tier.ML),
@@ -447,7 +447,7 @@ class TestMergerCore:
     
     def test_higher_tier_wins(self, merger, span_factory):
         """Higher authority tier should win conflicts."""
-        from chief_resident.types import Tier
+        from scrubiq.types import Tier
         
         text = "SSN: 123-45-6789"
         spans = [
@@ -1369,17 +1369,17 @@ class TestRestorer:
 # =============================================================================
 
 @pytest.fixture(scope="class")
-def chief_resident():
-    """Create a ChiefResident instance for full pipeline tests."""
-    from chief_resident.core import ChiefResident
-    from chief_resident.config import Config
+def scrubiq():
+    """Create a ScrubIQ instance for full pipeline tests."""
+    from scrubiq.core import ScrubIQ
+    from scrubiq.config import Config
     import tempfile
     from pathlib import Path
     import time
 
     tmp = tempfile.mkdtemp()
     config = Config(data_dir=Path(tmp))
-    cr = ChiefResident(config=config, pin="642864")
+    cr = ScrubIQ(config=config, pin="642864")
 
     # Wait for models
     start = time.time()
@@ -1390,8 +1390,8 @@ def chief_resident():
 
     # If background thread didn't pick up preloaded detectors, assign directly
     # This handles race conditions between threads
-    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
-        cr._detectors = ChiefResident._preloaded_detectors
+    if not cr.is_models_ready() and ScrubIQ._preloaded_detectors is not None:
+        cr._detectors = ScrubIQ._preloaded_detectors
         cr._models_loading = False
 
     assert cr.is_models_ready(), "ML models not available within timeout"
@@ -1405,9 +1405,9 @@ def chief_resident():
 class TestFullPipeline:
     """Test complete pipeline flow."""
     
-    def test_simple_clinical_note(self, chief_resident):
+    def test_simple_clinical_note(self, scrubiq):
         """Test full pipeline on simple clinical note."""
-        from chief_resident.types import PrivacyMode
+        from scrubiq.types import PrivacyMode
         
         text = """
         PROGRESS NOTE
@@ -1418,7 +1418,7 @@ class TestFullPipeline:
         Chief complaint: Chest pain.
         """
         
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # Verify PHI removed
         assert "John Smith" not in result.redacted, "Name should be redacted"
@@ -1429,32 +1429,32 @@ class TestFullPipeline:
         assert "[NAME" in result.redacted or "[PATIENT" in result.redacted, "NAME/PATIENT token should be present"
         assert "[SSN" in result.redacted, "SSN token should be present"
     
-    def test_roundtrip_restore(self, chief_resident):
+    def test_roundtrip_restore(self, scrubiq):
         """Test redact then restore returns original PHI."""
-        from chief_resident.types import PrivacyMode
+        from scrubiq.types import PrivacyMode
         
         text = "Patient John Smith SSN 123-45-6789"
         
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # Verify redacted
         assert "John Smith" not in result.redacted
         assert "123-45-6789" not in result.redacted
         
         # Restore
-        restored = chief_resident.restore(result.redacted, mode=PrivacyMode.RESEARCH)
+        restored = scrubiq.restore(result.redacted, mode=PrivacyMode.RESEARCH)
         
         # Verify restoration
         assert "John Smith" in restored.restored
         assert "123-45-6789" in restored.restored
     
-    def test_repeated_names_same_token(self, chief_resident):
+    def test_repeated_names_same_token(self, scrubiq):
         """Test that repeated names get same token."""
         # Use "Patient" context for both instances to ensure pattern detection works
         # without ML models. The key test is that both get the SAME token.
         text = "Patient John Smith was admitted. Dr. Wilson examined Patient John Smith."
 
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # Verify John Smith is redacted
         assert "John Smith" not in result.redacted, "Name should be redacted"
@@ -1477,19 +1477,19 @@ class TestFullPipeline:
         )
         
         # Verify by restoring - both positions should restore to same value
-        from chief_resident.types import PrivacyMode
-        restored = chief_resident.restore(result.redacted, mode=PrivacyMode.RESEARCH)
+        from scrubiq.types import PrivacyMode
+        restored = scrubiq.restore(result.redacted, mode=PrivacyMode.RESEARCH)
         john_smith_count = restored.restored.count("John Smith")
         assert john_smith_count == 2, (
             f"Expected 2 'John Smith' after restore, got {john_smith_count}: {restored.restored}"
         )
     
-    def test_adversarial_unicode(self, chief_resident):
+    def test_adversarial_unicode(self, scrubiq):
         """Test pipeline handles adversarial unicode."""
         # Zero-width chars trying to break SSN detection
         text = "SSN: 123\u200b-\u200b45\u200b-\u200b6789"
         
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # Strip tokens to check for leaked digits
         text_without_tokens = re.sub(r'\[[A-Z_]+_\d+\]', '', result.redacted)
@@ -1513,11 +1513,11 @@ class TestFullPipeline:
 class TestPipelineRegressions:
     """Regression tests for specific pipeline bugs."""
     
-    def test_email_not_detected_as_name(self, chief_resident):
+    def test_email_not_detected_as_name(self, scrubiq):
         """Emails should be detected as EMAIL, not NAME."""
         text = "Contact: john.smith@hospital.org"
         
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # Email should be redacted
         assert "john.smith@hospital.org" not in result.redacted
@@ -1529,11 +1529,11 @@ class TestPipelineRegressions:
         assert len(email_spans) >= 1, f"Should detect EMAIL, got: {[s.entity_type for s in result.spans]}"
         assert len(name_spans) == 0, f"Email should not be NAME: {[s.text for s in name_spans]}"
     
-    def test_dosage_not_detected_as_address(self, chief_resident):
+    def test_dosage_not_detected_as_address(self, scrubiq):
         """Medical dosages should not be detected as addresses."""
         text = "Prescribed Lisinopril 10mg PO daily."
         
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # "10mg" should not be detected as address
         address_spans = [s for s in result.spans if "ADDRESS" in s.entity_type]
@@ -1541,11 +1541,11 @@ class TestPipelineRegressions:
         for span in address_spans:
             assert "mg" not in span.text.lower(), f"Dosage detected as ADDRESS: {span.text}"
     
-    def test_city_state_not_detected_as_name(self, chief_resident):
+    def test_city_state_not_detected_as_name(self, scrubiq):
         """City, State patterns should not be detected as NAME."""
         text = "Patient lives in Springfield, IL"
         
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         # Check no NAME span contains "Springfield, IL"
         name_spans = [s for s in result.spans if "NAME" in s.entity_type]

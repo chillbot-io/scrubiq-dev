@@ -1,4 +1,4 @@
-# Chief Resident Performance Optimization Guide
+# ScrubIQ Performance Optimization Guide
 
 ## Current Bottlenecks Identified
 
@@ -143,8 +143,8 @@ Run this after installing/updating models.
 
 import time
 from pathlib import Path
-from chief_resident.config import Config
-from chief_resident.detectors.orchestrator import DetectorOrchestrator
+from scrubiq.config import Config
+from scrubiq.detectors.orchestrator import DetectorOrchestrator
 
 def warmup():
     print("Warming up models...")
@@ -229,8 +229,8 @@ The `.ort_optimized` files are created next to your `.onnx` files automatically.
 Your `llm_client.py` already uses lazy imports. Verify the SDK isn't imported elsewhere:
 
 ```bash
-grep -r "import anthropic" chief_resident/
-grep -r "import openai" chief_resident/
+grep -r "import anthropic" scrubiq/
+grep -r "import openai" scrubiq/
 ```
 
 ### Strategy 7: Add Progress Indicator to Frontend (UX Improvement)

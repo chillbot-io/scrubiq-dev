@@ -30,7 +30,7 @@ from PIL import Image
 # Required imports - if not available, tests FAIL (not skip)
 import cv2  # OpenCV is required for image processing
 
-from chief_resident.image_protection.signature_detection import (
+from scrubiq.image_protection.signature_detection import (
     SignatureDetector,
     SignatureDetection,
     SignatureRedactionResult,
@@ -48,7 +48,7 @@ SIGNATURES_DIR = FIXTURES_DIR / "images" / "signatures"
 CLEAN_DIR = FIXTURES_DIR / "images" / "clean"
 
 # Models dir (kept for API compatibility, not actually used by OpenCV detector)
-MODELS_DIR = Path(__file__).parent.parent.parent / ".chief_resident" / "models"
+MODELS_DIR = Path(__file__).parent.parent.parent / ".scrubiq" / "models"
 
 
 @pytest.fixture

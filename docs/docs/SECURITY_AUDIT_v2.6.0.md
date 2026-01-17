@@ -1,4 +1,4 @@
-# Chief Resident Security & Quality Audit
+# ScrubIQ Security & Quality Audit
 
 **Date**: December 2024  
 **Version**: 2.6.0  
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-The Chief Resident v2.6.0 codebase demonstrates strong security fundamentals with proper encryption, authentication, and audit logging. This deep dive identified **16 issues** ranging from critical database security gaps to code quality improvements. **All issues have been addressed.**
+The ScrubIQ v2.6.0 codebase demonstrates strong security fundamentals with proper encryption, authentication, and audit logging. This deep dive identified **16 issues** ranging from critical database security gaps to code quality improvements. **All issues have been addressed.**
 
 | Severity | Count | Status |
 |----------|-------|--------|
@@ -137,7 +137,7 @@ pip install sqlcipher3-binary
 
 Or install all security extras:
 ```bash
-pip install chief-resident[security]
+pip install scrubiq[security]
 ```
 
 ---

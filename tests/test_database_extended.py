@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 from contextlib import contextmanager
 
-from chief_resident.storage.database import Database, SCHEMA_VERSION, SCHEMA
+from scrubiq.storage.database import Database, SCHEMA_VERSION, SCHEMA
 
 
 @pytest.fixture
@@ -532,7 +532,7 @@ class TestDatabaseEncryption:
 
     def test_encryption_key_warning_without_sqlcipher(self, temp_db_path):
         """Should warn when encryption key provided but SQLCipher unavailable."""
-        from chief_resident.storage.database import _SQLCIPHER_AVAILABLE
+        from scrubiq.storage.database import _SQLCIPHER_AVAILABLE
 
         if _SQLCIPHER_AVAILABLE:
             pytest.skip("SQLCipher installed - cannot test 'without SQLCipher' behavior")
@@ -548,7 +548,7 @@ class TestDatabaseEncryption:
 
     def test_encryption_with_sqlcipher(self, temp_db_path):
         """Database should be encrypted when SQLCipher available and key provided."""
-        from chief_resident.storage.database import _SQLCIPHER_AVAILABLE
+        from scrubiq.storage.database import _SQLCIPHER_AVAILABLE
 
         if not _SQLCIPHER_AVAILABLE:
             pytest.skip("SQLCipher not installed")

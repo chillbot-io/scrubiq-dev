@@ -13,7 +13,7 @@ Tests cover:
 import pytest
 from unittest.mock import MagicMock, patch
 
-from chief_resident.pipeline.tokenizer import (
+from scrubiq.pipeline.tokenizer import (
     _normalize_name,
     _is_partial_name_match,
     _find_matching_token,
@@ -21,7 +21,7 @@ from chief_resident.pipeline.tokenizer import (
     tokenize,
     NAME_TYPES,
 )
-from chief_resident.types import Span, Tier
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================
@@ -458,7 +458,7 @@ class TestCollisionDetection:
         # Simulate collision - store returns same token for different values
         mock_store.get_or_create.side_effect = ["[NAME_1]", "[NAME_1]", "[NAME_2]"]
 
-        with patch('chief_resident.pipeline.tokenizer.logger') as mock_logger:
+        with patch('scrubiq.pipeline.tokenizer.logger') as mock_logger:
             token_map = _assign_tokens_in_text_order(spans, mock_store)
 
             # Should have logged warning about collision
@@ -477,7 +477,7 @@ class TestCollisionDetection:
         mock_store.get_name_token_mappings.return_value = {}
         mock_store.get_or_create.return_value = "[NAME_1]"
 
-        with patch('chief_resident.pipeline.tokenizer.logger') as mock_logger:
+        with patch('scrubiq.pipeline.tokenizer.logger') as mock_logger:
             token_map = _assign_tokens_in_text_order(spans, mock_store)
 
             # Should NOT warn about collision for partial match
@@ -498,7 +498,7 @@ class TestTokenizeIntegration:
     def token_store(self):
         """Create real TokenStore for integration tests."""
         try:
-            from chief_resident.storage.tokens import TokenStore
+            from scrubiq.storage.tokens import TokenStore
             return TokenStore()
         except Exception as e:
             pytest.skip(f"TokenStore not available: {e}")

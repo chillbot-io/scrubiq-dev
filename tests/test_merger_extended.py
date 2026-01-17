@@ -1,8 +1,8 @@
 """Extended tests for pipeline/merger.py - covering untested functions."""
 
 import pytest
-from chief_resident.types import Span, Tier
-from chief_resident.pipeline.merger import (
+from scrubiq.types import Span, Tier
+from scrubiq.pipeline.merger import (
     is_tracking_number,
     filter_tracking_numbers,
     trim_name_at_non_name_words,

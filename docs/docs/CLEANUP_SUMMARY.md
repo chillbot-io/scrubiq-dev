@@ -2,15 +2,15 @@
 
 ## Files Deleted (Dead Code)
 ```
-- chief_resident/pipeline_coref.py      (29KB) - Duplicate of pipeline/coref.py
-- chief_resident/pipeline_tokenizer.py  (8KB)  - Duplicate of pipeline/tokenizer.py  
-- chief_resident/storage_tokens.py      (11KB) - Duplicate of storage/tokens.py
-- chief_resident/diagnose_entity_tracking.py (22KB) - Debug script, unused
+- scrubiq/pipeline_coref.py      (29KB) - Duplicate of pipeline/coref.py
+- scrubiq/pipeline_tokenizer.py  (8KB)  - Duplicate of pipeline/tokenizer.py  
+- scrubiq/storage_tokens.py      (11KB) - Duplicate of storage/tokens.py
+- scrubiq/diagnose_entity_tracking.py (22KB) - Debug script, unused
 ```
 **Total removed: ~70KB**
 
 ## Critical Bug Fixed
-**File:** `chief_resident/files/ocr.py`
+**File:** `scrubiq/files/ocr.py`
 ```python
 # BEFORE (broken):
 from typing import List, Optional, Tuple, Union
@@ -52,11 +52,11 @@ Most remaining warnings are:
 ## Still Needs Attention
 
 ### Replace AGPL Signature Detector
-The file `chief_resident/image_protection/signature_detection.py` still references the AGPL-licensed YOLOv8 model. Replace with the YOLOX version once training completes:
+The file `scrubiq/image_protection/signature_detection.py` still references the AGPL-licensed YOLOv8 model. Replace with the YOLOX version once training completes:
 
 ```bash
-mv chief_resident/image_protection/signature_detection.py \
-   chief_resident/image_protection/signature_detection_agpl_backup.py
+mv scrubiq/image_protection/signature_detection.py \
+   scrubiq/image_protection/signature_detection_agpl_backup.py
 # Copy signature_detection_yolox.py as signature_detection.py
 ```
 

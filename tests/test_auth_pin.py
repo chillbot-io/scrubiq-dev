@@ -15,9 +15,9 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-from chief_resident.auth.pin import PinManager
-from chief_resident.storage.database import Database
-from chief_resident.constants import MAX_PIN_LENGTH, MAX_LOCKOUT_MINUTES
+from scrubiq.auth.pin import PinManager
+from scrubiq.storage.database import Database
+from scrubiq.constants import MAX_PIN_LENGTH, MAX_LOCKOUT_MINUTES
 
 
 # =============================================================================

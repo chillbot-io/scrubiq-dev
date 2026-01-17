@@ -4,8 +4,8 @@ Requires: fastapi, httpx (for TestClient)
 If tests fail with ImportError, install: pip install fastapi httpx
 
 This file contains:
-1. Unit tests with mocked ChiefResident (for route behavior)
-2. Integration tests with real ChiefResident (for actual business logic)
+1. Unit tests with mocked ScrubIQ (for route behavior)
+2. Integration tests with real ScrubIQ (for actual business logic)
 """
 
 import pytest
@@ -16,8 +16,8 @@ from unittest.mock import MagicMock
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from chief_resident.api.routes.reviews import router
-from chief_resident.api.routes.schemas import ReviewItem, AuditEntry, AuditVerifyResponse
+from scrubiq.api.routes.reviews import router
+from scrubiq.api.routes.schemas import ReviewItem, AuditEntry, AuditVerifyResponse
 
 
 # =============================================================================
@@ -25,8 +25,8 @@ from chief_resident.api.routes.schemas import ReviewItem, AuditEntry, AuditVerif
 # =============================================================================
 
 @pytest.fixture
-def mock_chief_resident():
-    """Create a mock ChiefResident for route-level tests."""
+def mock_scrubiq():
+    """Create a mock ScrubIQ for route-level tests."""
     cr = MagicMock()
     cr.get_pending_reviews.return_value = []
     cr.approve_review.return_value = True
@@ -37,14 +37,14 @@ def mock_chief_resident():
 
 
 @pytest.fixture
-def app(mock_chief_resident):
+def app(mock_scrubiq):
     """Create test FastAPI app with reviews router (mocked)."""
     app = FastAPI()
     app.include_router(router)
 
     # Override the dependency
-    from chief_resident.api.dependencies import require_unlocked
-    app.dependency_overrides[require_unlocked] = lambda: mock_chief_resident
+    from scrubiq.api.dependencies import require_unlocked
+    app.dependency_overrides[require_unlocked] = lambda: mock_scrubiq
 
     return app
 
@@ -56,7 +56,7 @@ def client(app):
 
 
 # =============================================================================
-# INTEGRATION TEST FIXTURES (real ChiefResident)
+# INTEGRATION TEST FIXTURES (real ScrubIQ)
 # =============================================================================
 
 TEST_PIN = "642864"
@@ -70,21 +70,21 @@ def temp_dir():
 
 
 @pytest.fixture
-def real_chief_resident(temp_dir):
-    """Create a real ChiefResident for integration tests.
+def real_scrubiq(temp_dir):
+    """Create a real ScrubIQ for integration tests.
 
     FAILS if cryptography library is not properly installed.
     This is intentional - integration tests must validate real behavior.
     """
     # Import here to get clear error if cryptography is missing
-    from chief_resident.core import ChiefResident
-    from chief_resident.config import Config
+    from scrubiq.core import ScrubIQ
+    from scrubiq.config import Config
 
     config = Config(
         data_dir=temp_dir,
         review_threshold=0.7,  # Items below this go to review
     )
-    cr = ChiefResident(config, pin=TEST_PIN)
+    cr = ScrubIQ(config, pin=TEST_PIN)
     yield cr
     try:
         cr.lock()
@@ -93,18 +93,18 @@ def real_chief_resident(temp_dir):
 
 
 @pytest.fixture
-def integration_client(temp_dir, real_chief_resident):
-    """Create test client using real app with real ChiefResident.
+def integration_client(temp_dir, real_scrubiq):
+    """Create test client using real app with real ScrubIQ.
 
-    Uses the actual create_app() and injects the real ChiefResident
+    Uses the actual create_app() and injects the real ScrubIQ
     via the proper dependency injection mechanism.
     """
-    from chief_resident.api import create_app
-    from chief_resident.api.dependencies import set_chief_resident, _cr
-    from chief_resident.config import Config
+    from scrubiq.api import create_app
+    from scrubiq.api.dependencies import set_scrubiq, _cr
+    from scrubiq.config import Config
 
-    # Inject real ChiefResident into the dependency system
-    set_chief_resident(real_chief_resident)
+    # Inject real ScrubIQ into the dependency system
+    set_scrubiq(real_scrubiq)
 
     # Create real app with the same config
     config = Config(
@@ -118,24 +118,24 @@ def integration_client(temp_dir, real_chief_resident):
         yield client
 
     # Clean up - reset the global
-    set_chief_resident(None)
+    set_scrubiq(None)
 
 
 class TestListReviews:
     """Tests for GET /reviews endpoint."""
 
-    def test_returns_empty_list_when_no_reviews(self, client, mock_chief_resident):
+    def test_returns_empty_list_when_no_reviews(self, client, mock_scrubiq):
         """Should return empty list when no pending reviews."""
-        mock_chief_resident.get_pending_reviews.return_value = []
+        mock_scrubiq.get_pending_reviews.return_value = []
 
         response = client.get("/reviews")
 
         assert response.status_code == 200
         assert response.json() == []
 
-    def test_returns_pending_reviews(self, client, mock_chief_resident):
+    def test_returns_pending_reviews(self, client, mock_scrubiq):
         """Should return list of pending reviews."""
-        mock_chief_resident.get_pending_reviews.return_value = [
+        mock_scrubiq.get_pending_reviews.return_value = [
             {
                 "id": "review-1",
                 "token": "[NAME_1]",
@@ -169,19 +169,19 @@ class TestListReviews:
 class TestApproveReview:
     """Tests for POST /reviews/{item_id}/approve endpoint."""
 
-    def test_approve_existing_review(self, client, mock_chief_resident):
+    def test_approve_existing_review(self, client, mock_scrubiq):
         """Should approve existing review successfully."""
-        mock_chief_resident.approve_review.return_value = True
+        mock_scrubiq.approve_review.return_value = True
 
         response = client.post("/reviews/review-123/approve")
 
         assert response.status_code == 200
         assert response.json()["success"] is True
-        mock_chief_resident.approve_review.assert_called_once_with("review-123")
+        mock_scrubiq.approve_review.assert_called_once_with("review-123")
 
-    def test_approve_nonexistent_review_returns_404(self, client, mock_chief_resident):
+    def test_approve_nonexistent_review_returns_404(self, client, mock_scrubiq):
         """Should return 404 for nonexistent review."""
-        mock_chief_resident.approve_review.return_value = False
+        mock_scrubiq.approve_review.return_value = False
 
         response = client.post("/reviews/nonexistent-id/approve")
 
@@ -192,19 +192,19 @@ class TestApproveReview:
 class TestRejectReview:
     """Tests for POST /reviews/{item_id}/reject endpoint."""
 
-    def test_reject_existing_review(self, client, mock_chief_resident):
+    def test_reject_existing_review(self, client, mock_scrubiq):
         """Should reject existing review successfully."""
-        mock_chief_resident.reject_review.return_value = True
+        mock_scrubiq.reject_review.return_value = True
 
         response = client.post("/reviews/review-456/reject")
 
         assert response.status_code == 200
         assert response.json()["success"] is True
-        mock_chief_resident.reject_review.assert_called_once_with("review-456")
+        mock_scrubiq.reject_review.assert_called_once_with("review-456")
 
-    def test_reject_nonexistent_review_returns_404(self, client, mock_chief_resident):
+    def test_reject_nonexistent_review_returns_404(self, client, mock_scrubiq):
         """Should return 404 for nonexistent review."""
-        mock_chief_resident.reject_review.return_value = False
+        mock_scrubiq.reject_review.return_value = False
 
         response = client.post("/reviews/nonexistent-id/reject")
 
@@ -215,18 +215,18 @@ class TestRejectReview:
 class TestListAudits:
     """Tests for GET /audits endpoint."""
 
-    def test_returns_empty_list_when_no_audits(self, client, mock_chief_resident):
+    def test_returns_empty_list_when_no_audits(self, client, mock_scrubiq):
         """Should return empty list when no audit entries."""
-        mock_chief_resident.get_audit_entries.return_value = []
+        mock_scrubiq.get_audit_entries.return_value = []
 
         response = client.get("/audits")
 
         assert response.status_code == 200
         assert response.json() == []
 
-    def test_returns_audit_entries(self, client, mock_chief_resident):
+    def test_returns_audit_entries(self, client, mock_scrubiq):
         """Should return list of audit entries."""
-        mock_chief_resident.get_audit_entries.return_value = [
+        mock_scrubiq.get_audit_entries.return_value = [
             {
                 "sequence": 1,
                 "event": "SESSION_UNLOCK",
@@ -250,19 +250,19 @@ class TestListAudits:
         assert data[0]["event"] == "SESSION_UNLOCK"
         assert data[1]["sequence"] == 2
 
-    def test_respects_limit_parameter(self, client, mock_chief_resident):
+    def test_respects_limit_parameter(self, client, mock_scrubiq):
         """Should pass limit parameter to get_audit_entries."""
         response = client.get("/audits?limit=50")
 
         assert response.status_code == 200
-        mock_chief_resident.get_audit_entries.assert_called_once_with(limit=50)
+        mock_scrubiq.get_audit_entries.assert_called_once_with(limit=50)
 
-    def test_default_limit(self, client, mock_chief_resident):
+    def test_default_limit(self, client, mock_scrubiq):
         """Should use default limit of 100."""
         response = client.get("/audits")
 
         assert response.status_code == 200
-        mock_chief_resident.get_audit_entries.assert_called_once_with(limit=100)
+        mock_scrubiq.get_audit_entries.assert_called_once_with(limit=100)
 
     def test_limit_minimum_validation(self, client):
         """Should reject limit < 1."""
@@ -281,9 +281,9 @@ class TestListAudits:
 class TestVerifyAudits:
     """Tests for GET /audits/verify endpoint."""
 
-    def test_valid_audit_chain(self, client, mock_chief_resident):
+    def test_valid_audit_chain(self, client, mock_scrubiq):
         """Should return valid=True for intact audit chain."""
-        mock_chief_resident.verify_audit_chain.return_value = (True, None)
+        mock_scrubiq.verify_audit_chain.return_value = (True, None)
 
         response = client.get("/audits/verify")
 
@@ -292,9 +292,9 @@ class TestVerifyAudits:
         assert data["valid"] is True
         assert data["error"] is None
 
-    def test_invalid_audit_chain(self, client, mock_chief_resident):
+    def test_invalid_audit_chain(self, client, mock_scrubiq):
         """Should return valid=False with error for tampered chain."""
-        mock_chief_resident.verify_audit_chain.return_value = (
+        mock_scrubiq.verify_audit_chain.return_value = (
             False,
             "Hash mismatch at sequence 42",
         )
@@ -346,17 +346,17 @@ class TestReviewSchemas:
 
 
 # =============================================================================
-# INTEGRATION TESTS - Real ChiefResident
+# INTEGRATION TESTS - Real ScrubIQ
 # =============================================================================
 
 class TestReviewsIntegration:
-    """Integration tests for reviews with real ChiefResident.
+    """Integration tests for reviews with real ScrubIQ.
 
     These tests verify actual business logic, not just route behavior.
     """
 
-    def test_empty_reviews_initially(self, integration_client, real_chief_resident):
-        """Fresh ChiefResident should have no pending reviews."""
+    def test_empty_reviews_initially(self, integration_client, real_scrubiq):
+        """Fresh ScrubIQ should have no pending reviews."""
         response = integration_client.get("/reviews")
 
         assert response.status_code == 200
@@ -380,9 +380,9 @@ class TestReviewsIntegration:
 
 
 class TestAuditIntegration:
-    """Integration tests for audit log with real ChiefResident."""
+    """Integration tests for audit log with real ScrubIQ."""
 
-    def test_audit_log_has_unlock_event(self, integration_client, real_chief_resident):
+    def test_audit_log_has_unlock_event(self, integration_client, real_scrubiq):
         """Audit log should contain SESSION_UNLOCK event after unlock."""
         response = integration_client.get("/audits")
 
@@ -448,14 +448,14 @@ class TestReviewWorkflowIntegration:
     Tests the actual flow of creating detections and managing reviews.
     """
 
-    def test_redaction_creates_audit_entry(self, real_chief_resident, integration_client):
+    def test_redaction_creates_audit_entry(self, real_scrubiq, integration_client):
         """Redacting text should create an audit entry."""
         # Get initial audit count
         response = integration_client.get("/audits?limit=100")
         initial_count = len(response.json())
 
         # Perform a redaction
-        real_chief_resident.redact("Patient John Smith, SSN 123-45-6789")
+        real_scrubiq.redact("Patient John Smith, SSN 123-45-6789")
 
         # Check audit log grew
         response = integration_client.get("/audits?limit=100")
@@ -463,12 +463,12 @@ class TestReviewWorkflowIntegration:
 
         assert new_count >= initial_count, "Audit log should grow after redaction"
 
-    def test_audit_chain_integrity_after_operations(self, real_chief_resident, integration_client):
+    def test_audit_chain_integrity_after_operations(self, real_scrubiq, integration_client):
         """Audit chain should remain valid after multiple operations."""
         # Perform several operations
-        real_chief_resident.redact("Patient John Smith visited.")
-        real_chief_resident.redact("SSN: 123-45-6789")
-        real_chief_resident.redact("Call 555-123-4567")
+        real_scrubiq.redact("Patient John Smith visited.")
+        real_scrubiq.redact("SSN: 123-45-6789")
+        real_scrubiq.redact("Call 555-123-4567")
 
         # Verify chain is still valid
         response = integration_client.get("/audits/verify")
@@ -477,7 +477,7 @@ class TestReviewWorkflowIntegration:
         data = response.json()
         assert data["valid"] is True, f"Audit chain invalid: {data.get('error')}"
 
-    def test_reviews_list_returns_real_structure(self, real_chief_resident, integration_client):
+    def test_reviews_list_returns_real_structure(self, real_scrubiq, integration_client):
         """Reviews endpoint should return properly structured items."""
         # Even if no reviews pending, structure should be correct
         response = integration_client.get("/reviews")

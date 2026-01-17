@@ -2,7 +2,7 @@
 Secure Temp Storage Tests - Comprehensive Coverage
 =================================================
 
-Tests for chief_resident/files/temp_storage.py - secure temporary storage.
+Tests for scrubiq/files/temp_storage.py - secure temporary storage.
 
 Key functionality tested:
 - SecureTempDir creation and cleanup
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import List
 import pytest
 
-from chief_resident.files.temp_storage import (
+from scrubiq.files.temp_storage import (
     SecureTempDir,
     _active_temp_dirs,
     _cleanup_on_exit,
@@ -100,11 +100,11 @@ class TestSecureTempDirCreation:
             secure_temp_dir.cleanup()
 
     def test_create_includes_prefix(self, secure_temp_dir):
-        """Created directory name should include 'chief_resident' prefix."""
+        """Created directory name should include 'scrubiq' prefix."""
         try:
             path = secure_temp_dir.create()
 
-            assert "chief_resident" in str(path)
+            assert "scrubiq" in str(path)
         finally:
             secure_temp_dir.cleanup()
 

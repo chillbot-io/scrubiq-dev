@@ -31,7 +31,7 @@ from typing import Optional
 import pytest
 from PIL import Image
 
-from chief_resident.image_protection.metadata_stripper import (
+from scrubiq.image_protection.metadata_stripper import (
     MetadataStripper,
     MetadataStrippingResult,
     FileType,

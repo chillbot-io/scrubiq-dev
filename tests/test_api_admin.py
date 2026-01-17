@@ -2,7 +2,7 @@
 API Admin Routes Tests - Comprehensive Coverage
 ===============================================
 
-Tests for chief_resident/api/routes/admin.py - admin endpoints.
+Tests for scrubiq/api/routes/admin.py - admin endpoints.
 
 Key functionality tested:
 - Health check endpoints (basic and detailed)
@@ -21,7 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from chief_resident.api.routes.admin import router, _greeting_cache
+from scrubiq.api.routes.admin import router, _greeting_cache
 
 
 # =============================================================================
@@ -30,7 +30,7 @@ from chief_resident.api.routes.admin import router, _greeting_cache
 
 @pytest.fixture
 def mock_cr():
-    """Create a mock ChiefResident instance."""
+    """Create a mock ScrubIQ instance."""
     cr = MagicMock()
     cr.is_unlocked = True
     cr._db = MagicMock()
@@ -50,7 +50,7 @@ def mock_cr():
 @pytest.fixture
 def client(mock_cr):
     """Create test client with mocked dependencies."""
-    from chief_resident.api.dependencies import get_chief_resident, require_unlocked
+    from scrubiq.api.dependencies import get_scrubiq, require_unlocked
 
     app = FastAPI()
     app.include_router(router)
@@ -64,7 +64,7 @@ def client(mock_cr):
             raise HTTPException(401, "Session not unlocked")
         return mock_cr
 
-    app.dependency_overrides[get_chief_resident] = override_get_cr
+    app.dependency_overrides[get_scrubiq] = override_get_cr
     app.dependency_overrides[require_unlocked] = override_require_unlocked
 
     return TestClient(app)
@@ -400,7 +400,7 @@ class TestGreeting:
         mock_cr.has_llm = True
         mock_response = MagicMock()
         mock_response.success = True
-        mock_response.text = "Welcome to Chief Resident!"
+        mock_response.text = "Welcome to ScrubIQ!"
         mock_cr._llm_client.chat.return_value = mock_response
 
         response = client.get("/greeting")
@@ -653,7 +653,7 @@ class TestEdgeCases:
         mock_cr.has_llm = True
         mock_response = MagicMock()
         mock_response.success = True
-        mock_response.text = '"Welcome to Chief Resident!"'
+        mock_response.text = '"Welcome to ScrubIQ!"'
         mock_cr._llm_client.chat.return_value = mock_response
 
         response = client.get("/greeting")

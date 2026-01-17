@@ -85,8 +85,8 @@ def redactor(samples, preload_ml_models):
 
     HARDCORE: Fails fast if models aren't available.
     """
-    from chief_resident import ChiefResident
-    from chief_resident.config import Config
+    from scrubiq import ScrubIQ
+    from scrubiq.config import Config
     from conftest import DATA_DIR, MODELS_DIR
 
     # HARDCORE: Fail fast if no models directory
@@ -97,24 +97,24 @@ def redactor(samples, preload_ml_models):
     )
 
     # Wait for preload to complete (conftest should have started it)
-    if not ChiefResident.wait_for_preload(timeout=120.0):
+    if not ScrubIQ.wait_for_preload(timeout=120.0):
         assert False, (
             f"Model preload did not complete. Check conftest preload_ml_models fixture. "
             f"MODELS_DIR={MODELS_DIR}"
         )
 
     # Verify preload actually succeeded
-    assert ChiefResident._preloaded_detectors is not None, (
+    assert ScrubIQ._preloaded_detectors is not None, (
         f"Preload completed but _preloaded_detectors is None. "
-        f"Preload error: {ChiefResident._preload_error}"
+        f"Preload error: {ScrubIQ._preload_error}"
     )
 
     config = Config(data_dir=DATA_DIR)
-    cr = ChiefResident(config, pin="642864")
+    cr = ScrubIQ(config, pin="642864")
 
     # Verify unlock succeeded
     assert cr.is_unlocked, (
-        f"Failed to unlock ChiefResident. Pin may be incorrect for vault at {DATA_DIR}. "
+        f"Failed to unlock ScrubIQ. Pin may be incorrect for vault at {DATA_DIR}. "
         f"Try deleting the vault database or use the correct pin."
     )
 
@@ -127,14 +127,14 @@ def redactor(samples, preload_ml_models):
 
     # If background thread didn't pick up preloaded detectors, assign directly
     # This handles race conditions between threads
-    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
-        cr._detectors = ChiefResident._preloaded_detectors
+    if not cr.is_models_ready() and ScrubIQ._preloaded_detectors is not None:
+        cr._detectors = ScrubIQ._preloaded_detectors
         cr._models_loading = False
 
     assert cr.is_models_ready(), (
         f"Pipeline not ready after {wait_timeout}s. Models at {MODELS_DIR}. "
-        f"Preload error: {ChiefResident._preload_error}, "
-        f"_preloaded_detectors={ChiefResident._preloaded_detectors is not None}, "
+        f"Preload error: {ScrubIQ._preload_error}, "
+        f"_preloaded_detectors={ScrubIQ._preloaded_detectors is not None}, "
         f"cr._detectors={cr._detectors is not None}, "
         f"cr._models_loading={cr._models_loading}"
     )

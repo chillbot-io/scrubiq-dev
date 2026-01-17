@@ -16,11 +16,11 @@ import time
 import threading
 from typing import List
 
-from chief_resident.types import Span, Tier
-from chief_resident.detectors.checksum import ChecksumDetector
-from chief_resident.detectors.patterns import PatternDetector
-from chief_resident.detectors.orchestrator import DetectorOrchestrator
-from chief_resident.config import Config
+from scrubiq.types import Span, Tier
+from scrubiq.detectors.checksum import ChecksumDetector
+from scrubiq.detectors.patterns import PatternDetector
+from scrubiq.detectors.orchestrator import DetectorOrchestrator
+from scrubiq.config import Config
 
 
 # =============================================================================
@@ -799,7 +799,7 @@ class TestDetectorIntegration:
     
     def test_detect_all_function(self):
         """detect_all convenience function must work."""
-        from chief_resident.detectors.orchestrator import detect_all
+        from scrubiq.detectors.orchestrator import detect_all
         
         # Use labeled name context so pattern detector can find it without ML models
         spans = detect_all("Patient: John Smith SSN 123-45-6789")

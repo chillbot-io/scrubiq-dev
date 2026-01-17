@@ -1,7 +1,7 @@
-# Chief Resident Test Suite Summary
+# ScrubIQ Test Suite Summary
 
 ## Overview
-Comprehensive test suite for Chief Resident PHI redaction system. Tests cover all core modules with emphasis on security-critical components for HIPAA compliance.
+Comprehensive test suite for ScrubIQ PHI redaction system. Tests cover all core modules with emphasis on security-critical components for HIPAA compliance.
 
 ## Test Results
 - **Total Tests**: 974 (758 unit + 216 compliance)
@@ -146,7 +146,7 @@ Re-identification risk detection:
 pytest tests/unit/ -v
 
 # With coverage
-pytest tests/unit/ --cov=chief_resident --cov-report=html
+pytest tests/unit/ --cov=scrubiq --cov-report=html
 
 # Specific module
 pytest tests/unit/pipeline/test_normalizer.py -v

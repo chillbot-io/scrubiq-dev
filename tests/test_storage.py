@@ -30,13 +30,13 @@ from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from typing import List
 
-from chief_resident.config import Config
-from chief_resident.storage.database import Database
-from chief_resident.storage.tokens import TokenStore, TOKEN_PREFIX
-from chief_resident.storage.audit import AuditLog
-from chief_resident.storage.conversations import ConversationStore, Conversation, Message
-from chief_resident.crypto.keys import KeyManager
-from chief_resident.types import AuditEventType
+from scrubiq.config import Config
+from scrubiq.storage.database import Database
+from scrubiq.storage.tokens import TokenStore, TOKEN_PREFIX
+from scrubiq.storage.audit import AuditLog
+from scrubiq.storage.conversations import ConversationStore, Conversation, Message
+from scrubiq.crypto.keys import KeyManager
+from scrubiq.types import AuditEventType
 
 
 # =============================================================================
@@ -537,7 +537,7 @@ class TestAuditLog:
     
     def test_log_detection(self, audit_log):
         """log_detection should log PHI detection event."""
-        from chief_resident.types import Span, Tier
+        from scrubiq.types import Span, Tier
         
         spans = [
             Span(start=0, end=10, text="John Smith", entity_type="NAME", confidence=0.95, detector="ml", tier=Tier.ML),

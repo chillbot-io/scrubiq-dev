@@ -13,7 +13,7 @@ import pytest
 import tempfile
 from pathlib import Path
 
-from chief_resident.files.validators import (
+from scrubiq.files.validators import (
     FileValidationError,
     sanitize_filename,
     validate_magic_bytes,
@@ -29,7 +29,7 @@ from chief_resident.files.validators import (
     is_spreadsheet,
     is_document,
 )
-from chief_resident.constants import MAX_FILE_SIZE_BYTES, MAX_FILENAME_LENGTH
+from scrubiq.constants import MAX_FILE_SIZE_BYTES, MAX_FILENAME_LENGTH
 
 
 # =============================================================================

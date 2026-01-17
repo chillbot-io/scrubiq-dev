@@ -2,7 +2,7 @@
 Prompts Module Tests - Comprehensive Coverage
 ==============================================
 
-Tests for chief_resident/prompts.py - system prompts for LLM interactions.
+Tests for scrubiq/prompts.py - system prompts for LLM interactions.
 
 Key functionality tested:
 - SYSTEM_PROMPT content and structure
@@ -14,7 +14,7 @@ Run with: pytest tests/test_prompts.py -v
 
 import pytest
 
-from chief_resident.prompts import SYSTEM_PROMPT, __all__
+from scrubiq.prompts import SYSTEM_PROMPT, __all__
 
 
 # =============================================================================

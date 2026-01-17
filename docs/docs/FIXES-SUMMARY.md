@@ -1,14 +1,14 @@
-# Chief Resident Fixes Summary
+# ScrubIQ Fixes Summary
 
 ## Files Changed
 
 ### Backend
-- `chief_resident/api/routes.py`
-- `chief_resident/core.py`  
-- `chief_resident/detectors/patterns.py`
-- `chief_resident/pipeline/coref.py` (as `pipeline_coref.py`)
-- `chief_resident/pipeline/tokenizer.py` (as `pipeline_tokenizer.py`)
-- `chief_resident/storage/tokens.py` (as `storage_tokens.py`)
+- `scrubiq/api/routes.py`
+- `scrubiq/core.py`  
+- `scrubiq/detectors/patterns.py`
+- `scrubiq/pipeline/coref.py` (as `pipeline_coref.py`)
+- `scrubiq/pipeline/tokenizer.py` (as `pipeline_tokenizer.py`)
+- `scrubiq/storage/tokens.py` (as `storage_tokens.py`)
 - `tests/conftest.py`
 - `tests/accuracy/test_precision.py`
 - `tests/accuracy/test_clinical_scenarios.py`
@@ -90,7 +90,7 @@
 
 ## Fix 6: Font Size
 
-**Problem:** "Chief Resident" header text too small.
+**Problem:** "ScrubIQ" header text too small.
 
 **Solution:**
 - Changed from `text-sm` to `text-xl` (1.5x increase)
@@ -128,14 +128,14 @@ Copy files to their respective locations:
 
 ```bash
 # Backend - API/Core
-cp backend/chief_resident/api/routes.py /path/to/chief_resident/api/
-cp backend/chief_resident/core.py /path/to/chief_resident/
-cp backend/chief_resident/detectors/patterns.py /path/to/chief_resident/detectors/
+cp backend/scrubiq/api/routes.py /path/to/scrubiq/api/
+cp backend/scrubiq/core.py /path/to/scrubiq/
+cp backend/scrubiq/detectors/patterns.py /path/to/scrubiq/detectors/
 
 # Backend - Pipeline (rename from flat names)
-cp backend/chief_resident/pipeline_coref.py /path/to/chief_resident/pipeline/coref.py
-cp backend/chief_resident/pipeline_tokenizer.py /path/to/chief_resident/pipeline/tokenizer.py
-cp backend/chief_resident/storage_tokens.py /path/to/chief_resident/storage/tokens.py
+cp backend/scrubiq/pipeline_coref.py /path/to/scrubiq/pipeline/coref.py
+cp backend/scrubiq/pipeline_tokenizer.py /path/to/scrubiq/pipeline/tokenizer.py
+cp backend/scrubiq/storage_tokens.py /path/to/scrubiq/storage/tokens.py
 
 # Backend - Tests
 cp backend/tests/conftest.py /path/to/tests/

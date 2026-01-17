@@ -15,7 +15,7 @@ from unittest.mock import patch, MagicMock
 import tempfile
 import os
 
-from chief_resident.pipeline.geo_signals import (
+from scrubiq.pipeline.geo_signals import (
     load_geo_signals,
     get_geo_bigrams,
     facility_has_geo_signal,
@@ -70,7 +70,7 @@ palm beach gardens
 @pytest.fixture(autouse=True)
 def reset_geo_cache():
     """Reset the global geo signal cache before each test."""
-    import chief_resident.pipeline.geo_signals as geo_module
+    import scrubiq.pipeline.geo_signals as geo_module
     geo_module._GEO_SIGNALS = None
     geo_module._GEO_BIGRAMS = None
     yield

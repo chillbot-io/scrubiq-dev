@@ -1,4 +1,4 @@
-# Chief Resident - Bug Fixes Package
+# ScrubIQ - Bug Fixes Package
 
 ## Summary of Bugs Found and Fixed
 
@@ -22,23 +22,23 @@
 
 ## Files in This Package
 
-### Source Fixes (copy to chief_resident/)
+### Source Fixes (copy to scrubiq/)
 
 ```
-chief_resident_fixes/
-├── allowlist.py      → chief_resident/pipeline/allowlist.py
-├── database.py       → chief_resident/storage/database.py
-├── patterns.py       → chief_resident/detectors/patterns.py
-├── pin.py            → chief_resident/auth/pin.py
-├── tokens.py         → chief_resident/storage/tokens.py
-├── core.py           → chief_resident/core.py
+scrubiq_fixes/
+├── allowlist.py      → scrubiq/pipeline/allowlist.py
+├── database.py       → scrubiq/storage/database.py
+├── patterns.py       → scrubiq/detectors/patterns.py
+├── pin.py            → scrubiq/auth/pin.py
+├── tokens.py         → scrubiq/storage/tokens.py
+├── core.py           → scrubiq/core.py
 └── CORE_PY_FIX.md    → Manual instructions (if core.py conflicts)
 ```
 
 ### Test Files (copy to project root)
 
 ```
-chief_resident_fixes/
+scrubiq_fixes/
 ├── test_comprehensive.py  → 120 pipeline tests
 ├── test_api.py            → 46 API endpoint tests
 └── test_hardcore.py       → 50+ security/edge case tests
@@ -48,19 +48,19 @@ chief_resident_fixes/
 
 ```bash
 # 1. Backup current files
-cd /mnt/d/chief_resident
-cp -r chief_resident chief_resident_backup
+cd /mnt/d/scrubiq
+cp -r scrubiq scrubiq_backup
 
 # 2. Copy fix files
-cp chief_resident_fixes/allowlist.py chief_resident/pipeline/
-cp chief_resident_fixes/database.py chief_resident/storage/
-cp chief_resident_fixes/patterns.py chief_resident/detectors/
-cp chief_resident_fixes/pin.py chief_resident/auth/
-cp chief_resident_fixes/tokens.py chief_resident/storage/
-cp chief_resident_fixes/core.py chief_resident/
+cp scrubiq_fixes/allowlist.py scrubiq/pipeline/
+cp scrubiq_fixes/database.py scrubiq/storage/
+cp scrubiq_fixes/patterns.py scrubiq/detectors/
+cp scrubiq_fixes/pin.py scrubiq/auth/
+cp scrubiq_fixes/tokens.py scrubiq/storage/
+cp scrubiq_fixes/core.py scrubiq/
 
 # 3. Copy test files
-cp chief_resident_fixes/test_*.py .
+cp scrubiq_fixes/test_*.py .
 
 # 4. Run tests
 source venv/bin/activate

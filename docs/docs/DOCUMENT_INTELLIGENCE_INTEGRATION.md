@@ -134,8 +134,8 @@ Mapping from document fields to detection entity types:
 To verify the integration:
 
 ```python
-from chief_resident.files.extractor import ImageExtractor
-from chief_resident.files.ocr import OCREngine
+from scrubiq.files.extractor import ImageExtractor
+from scrubiq.files.ocr import OCREngine
 from pathlib import Path
 
 # Initialize

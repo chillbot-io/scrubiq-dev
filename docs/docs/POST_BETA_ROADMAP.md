@@ -1,4 +1,4 @@
-# Chief Resident - Post-Beta Roadmap
+# ScrubIQ - Post-Beta Roadmap
 
 Items deferred from beta to maintain focus. Prioritize based on user feedback.
 

@@ -18,12 +18,12 @@ import os
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 
-from chief_resident.detectors.orchestrator import (
+from scrubiq.detectors.orchestrator import (
     DetectorOrchestrator,
     _get_executor,
 )
-from chief_resident.config import Config
-from chief_resident.types import Span, Tier
+from scrubiq.config import Config
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================

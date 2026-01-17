@@ -1,4 +1,4 @@
-# Chief Resident Red Team Security Assessment
+# ScrubIQ Red Team Security Assessment
 
 **Date:** January 12, 2026
 **Version:** 2.8.1
@@ -26,17 +26,17 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### CRIT-01: Settings API Missing Authentication ✅ FIXED
 
-**Location:** `chief_resident/api/settings.py`  
+**Location:** `scrubiq/api/settings.py`  
 **Status:** Fixed - Added `is_unlocked` check to all settings endpoints
 
 ### CRIT-02: No CSRF Protection ✅ FIXED
 
-**Location:** `chief_resident/api/app.py`  
+**Location:** `scrubiq/api/app.py`  
 **Status:** Fixed - Added `CSRFProtectionMiddleware` with Origin header validation
 
 ### CRIT-03: Session ID Exposure in Audit Logs ✅ FIXED
 
-**Location:** `chief_resident/storage/audit.py`  
+**Location:** `scrubiq/storage/audit.py`  
 **Status:** Fixed - Session IDs now hashed before storage
 
 ---
@@ -45,12 +45,12 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### HIGH-01: Rate Limiting Bypass ✅ FIXED
 
-**Location:** `chief_resident/api/routes.py`  
+**Location:** `scrubiq/api/routes.py`  
 **Status:** Fixed - Rate limiting now uses secure IP detection that only trusts X-Forwarded-For when `TRUST_PROXY` env var is set AND request comes from `TRUSTED_PROXY_IPS`
 
 ### HIGH-02: Timing Attack on PIN Validation ✅ FIXED
 
-**Location:** `chief_resident/core.py`  
+**Location:** `scrubiq/core.py`  
 **Status:** Fixed - Added timing jitter (500ms minimum + 0-100ms random) to normalize response times for success/failure paths
 
 ### HIGH-03: DEK Key Material in Python Memory ✅ DOCUMENTED
@@ -60,7 +60,7 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### HIGH-04: No Input Sanitization on Filenames ✅ FIXED
 
-**Location:** `chief_resident/files/validators.py`, `chief_resident/api/routes.py`  
+**Location:** `scrubiq/files/validators.py`, `scrubiq/api/routes.py`  
 **Status:** Fixed - Added `sanitize_filename()` function that removes path components, control characters, and dangerous characters
 
 ### HIGH-05: Conversations Not Session-Scoped ✅ DOCUMENTED
@@ -79,15 +79,15 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### MED-02: Health Endpoint Information Disclosure ✅ FIXED
 
-**Location:** `chief_resident/api/routes.py`  
+**Location:** `scrubiq/api/routes.py`  
 **Status:** Fixed - `/health/detailed` now requires authentication
 
 ### MED-03: Debug Logging May Contain PHI ✅ FIXED
 
 **Locations:** 
-- `chief_resident/pipeline/geo_signals.py`
-- `chief_resident/detectors/structured.py`
-- `chief_resident/pipeline_tokenizer.py`
+- `scrubiq/pipeline/geo_signals.py`
+- `scrubiq/detectors/structured.py`
+- `scrubiq/pipeline_tokenizer.py`
 
 **Status:** Fixed - Removed PHI values from debug log messages
 
@@ -102,17 +102,17 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### MED-06: Model Loading DoS ✅ FIXED
 
-**Location:** `chief_resident/core.py`  
+**Location:** `scrubiq/core.py`  
 **Status:** Fixed - Added semaphore to prevent concurrent model loads from rapid lock/unlock cycles
 
 ### MED-07: Integer Overflow in Token Counter ✅ FIXED
 
-**Location:** `chief_resident/storage/tokens.py`, `chief_resident/storage_tokens.py`  
+**Location:** `scrubiq/storage/tokens.py`, `scrubiq/storage_tokens.py`  
 **Status:** Fixed - Added `MAX_TOKEN_COUNT = 999_999` with bounds check
 
 ### MED-08: No Request ID Validation ✅ FIXED
 
-**Location:** `chief_resident/api/app.py`  
+**Location:** `scrubiq/api/app.py`  
 **Status:** Fixed - Added regex validation for request IDs, accepts client-provided IDs only if matching `^[a-f0-9]{8}$`
 
 ---
@@ -121,17 +121,17 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### LOW-01: Version Disclosure ✅ FIXED
 
-**Location:** `chief_resident/api/routes/admin.py`
+**Location:** `scrubiq/api/routes/admin.py`
 **Status:** Fixed - Version hidden in production mode (when `PROD=true` env var is set)
 
 ### LOW-02: Missing Security.txt ✅ FIXED
 
-**Location:** `chief_resident/api/routes/admin.py`
+**Location:** `scrubiq/api/routes/admin.py`
 **Status:** Fixed - Added `/.well-known/security.txt` endpoint per RFC 9116
 
 ### LOW-03: No Content-Length Limit on SSE Streams ✅ FIXED
 
-**Location:** `chief_resident/api/routes/core.py`
+**Location:** `scrubiq/api/routes/core.py`
 **Status:** Fixed - Added `SSE_MAX_RESPONSE_CHARS` (500KB) and `SSE_TIMEOUT_SECONDS` (5 min) limits
 
 ### LOW-04: Predictable Token Format ✅ DOCUMENTED
@@ -140,7 +140,7 @@ This red team assessment identified **3 critical**, **5 high**, **8 medium**, an
 
 ### LOW-05: No Audit Log Rotation ✅ FIXED
 
-**Location:** `chief_resident/api/routes/admin.py`, `chief_resident/storage/audit.py`
+**Location:** `scrubiq/api/routes/admin.py`, `scrubiq/storage/audit.py`
 **Status:** Fixed - Added `/audit/status` endpoint for monitoring. Existing `export_entries()` and `get_retention_status()` support manual archival. HIPAA 6-year retention tracked.
 
 ### LOW-06: Docker Image Runs as Root ⚪ N/A
@@ -213,10 +213,10 @@ Tools used: Manual code review, grep, Python AST
 ### Fix CRIT-01 (Settings Auth)
 
 ```python
-# chief_resident/api/settings.py - Add to ALL routes
+# scrubiq/api/settings.py - Add to ALL routes
 
 @router.get("")
-async def get_settings(cr=Depends(get_chief_resident)) -> SettingsResponse:
+async def get_settings(cr=Depends(get_scrubiq)) -> SettingsResponse:
     if not cr.is_unlocked:
         raise HTTPException(401, "Session not unlocked")
     # ... existing code
@@ -233,7 +233,7 @@ async def update_settings(...):
 ### Fix CRIT-03 (Session ID Hashing)
 
 ```python
-# chief_resident/storage/audit.py
+# scrubiq/storage/audit.py
 
 def __init__(self, db: Database, session_id: str):
     self._db = db
@@ -244,7 +244,7 @@ def __init__(self, db: Database, session_id: str):
 ### Fix HIGH-04 (Filename Sanitization)
 
 ```python
-# chief_resident/files/validators.py - Add function
+# scrubiq/files/validators.py - Add function
 
 import os
 import re

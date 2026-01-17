@@ -1,4 +1,4 @@
-# Chief Resident Frontend Constitution
+# ScrubIQ Frontend Constitution
 
 **Date Ratified:** December 21, 2024  
 **Author:** Ben (with Claude as witness)  

@@ -2,7 +2,7 @@
 Gender Inference Tests - Comprehensive Coverage
 ===============================================
 
-Tests for chief_resident/pipeline/gender.py - gender inference for pronoun resolution.
+Tests for scrubiq/pipeline/gender.py - gender inference for pronoun resolution.
 
 Key functionality tested:
 - Name-based gender inference
@@ -15,7 +15,7 @@ Run with: pytest tests/test_gender.py -v
 
 import pytest
 
-from chief_resident.pipeline.gender import (
+from scrubiq.pipeline.gender import (
     infer_gender,
     infer_gender_from_context,
     is_name_entity_type,

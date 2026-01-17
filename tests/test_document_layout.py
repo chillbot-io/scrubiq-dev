@@ -2,7 +2,7 @@
 Document Layout Detection Tests - Comprehensive Coverage
 ========================================================
 
-Tests for chief_resident/image_protection/document_layout.py - document layout analysis.
+Tests for scrubiq/image_protection/document_layout.py - document layout analysis.
 
 Key functionality tested:
 - LayoutClass enum and constants
@@ -26,7 +26,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from chief_resident.image_protection.document_layout import (
+from scrubiq.image_protection.document_layout import (
     LayoutClass,
     LAYOUT_CLASS_NAMES,
     LayoutRegion,

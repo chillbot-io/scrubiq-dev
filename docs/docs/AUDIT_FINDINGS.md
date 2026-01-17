@@ -1,4 +1,4 @@
-# Chief Resident Code Audit - COMPLETE
+# ScrubIQ Code Audit - COMPLETE
 
 **Date**: 2024-12-20  
 **Version**: 2.5.0  

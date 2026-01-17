@@ -1,7 +1,7 @@
 """
-Tests for ChiefResident mixins.
+Tests for ScrubIQ mixins.
 
-These mixins provide modular functionality for the main ChiefResident class.
+These mixins provide modular functionality for the main ScrubIQ class.
 Tests use mock dependencies to isolate mixin behavior.
 """
 
@@ -91,7 +91,7 @@ class TestTokenMixin:
     @pytest.fixture
     def token_mixin(self):
         """Create a class with TokenMixin for testing."""
-        from chief_resident.mixins.token import TokenMixin
+        from scrubiq.mixins.token import TokenMixin
 
         class TestClass(TokenMixin):
             def __init__(self):
@@ -208,7 +208,7 @@ class TestFileMixin:
     @pytest.fixture
     def file_mixin(self):
         """Create a class with FileMixin for testing."""
-        from chief_resident.mixins.file import FileMixin
+        from scrubiq.mixins.file import FileMixin
 
         class TestClass(FileMixin):
             def __init__(self):
@@ -308,7 +308,7 @@ class TestLLMMixin:
     @pytest.fixture
     def llm_mixin(self):
         """Create a class with LLMMixin for testing."""
-        from chief_resident.mixins.llm import LLMMixin
+        from scrubiq.mixins.llm import LLMMixin
 
         class TestClass(LLMMixin):
             def __init__(self):
@@ -399,7 +399,7 @@ class TestConversationMixin:
     def conv_mixin(self):
         """Create a class with ConversationMixin for testing."""
         import threading
-        from chief_resident.mixins.conversation import ConversationMixin
+        from scrubiq.mixins.conversation import ConversationMixin
 
         class TestClass(ConversationMixin):
             def __init__(self):
@@ -425,8 +425,8 @@ class TestConversationMixin:
         mock_conv = MockConversation(id="conv1")
         conv_mixin._conversations.create.return_value = mock_conv
 
-        with patch('chief_resident.storage.TokenStore'):
-            with patch('chief_resident.pipeline.entity_graph.EntityGraph'):
+        with patch('scrubiq.storage.TokenStore'):
+            with patch('scrubiq.pipeline.entity_graph.EntityGraph'):
                 result = conv_mixin.create_conversation(title="Test")
 
         assert result.id == "conv1"
@@ -477,8 +477,8 @@ class TestConversationMixin:
         mock_conv = MockConversation(id="conv1")
         conv_mixin._conversations.get.return_value = mock_conv
 
-        with patch('chief_resident.storage.TokenStore'):
-            with patch('chief_resident.pipeline.entity_graph.EntityGraph'):
+        with patch('scrubiq.storage.TokenStore'):
+            with patch('scrubiq.pipeline.entity_graph.EntityGraph'):
                 result = conv_mixin.set_current_conversation("conv1")
 
         assert result is True
@@ -537,7 +537,7 @@ class TestChatMixin:
     @pytest.fixture
     def chat_mixin(self):
         """Create a class with ChatMixin for testing."""
-        from chief_resident.mixins.chat import ChatMixin
+        from scrubiq.mixins.chat import ChatMixin
 
         class TestClass(ChatMixin):
             def __init__(self):
@@ -706,8 +706,8 @@ class TestMixinInteractions:
 
     def test_conversation_and_token_integration(self):
         """Conversation and token operations should coordinate."""
-        from chief_resident.mixins.conversation import ConversationMixin
-        from chief_resident.mixins.token import TokenMixin
+        from scrubiq.mixins.conversation import ConversationMixin
+        from scrubiq.mixins.token import TokenMixin
 
         class IntegratedClass(ConversationMixin, TokenMixin):
             def __init__(self):
@@ -740,7 +740,7 @@ class TestMixinEdgeCases:
 
     def test_token_mixin_handles_missing_entry(self):
         """TokenMixin handles missing entries gracefully."""
-        from chief_resident.mixins.token import TokenMixin
+        from scrubiq.mixins.token import TokenMixin
 
         class TestClass(TokenMixin):
             def __init__(self):
@@ -766,7 +766,7 @@ class TestMixinEdgeCases:
 
     def test_file_mixin_handles_no_image_store(self):
         """FileMixin handles missing image store gracefully."""
-        from chief_resident.mixins.file import FileMixin
+        from scrubiq.mixins.file import FileMixin
 
         class TestClass(FileMixin):
             def __init__(self):
@@ -785,7 +785,7 @@ class TestMixinEdgeCases:
 
     def test_conversation_mixin_rebuild_graph_handles_errors(self):
         """_rebuild_entity_graph_from_store handles errors gracefully."""
-        from chief_resident.mixins.conversation import ConversationMixin
+        from scrubiq.mixins.conversation import ConversationMixin
 
         class TestClass(ConversationMixin):
             def __init__(self):
@@ -807,7 +807,7 @@ class TestMixinEdgeCases:
 
     def test_chat_mixin_title_cleanup(self):
         """generate_title cleans up LLM quirks."""
-        from chief_resident.mixins.chat import ChatMixin
+        from scrubiq.mixins.chat import ChatMixin
 
         class TestClass(ChatMixin):
             def __init__(self):

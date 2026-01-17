@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chief Resident - Synthetic PHI Data Generator
+ScrubIQ - Synthetic PHI Data Generator
 ==============================================
 
 Generates realistic clinical documents with ground truth PHI labels.
@@ -1623,7 +1623,7 @@ class CorpusGenerator:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate synthetic PHI corpus for Chief Resident testing"
+        description="Generate synthetic PHI corpus for ScrubIQ testing"
     )
     parser.add_argument(
         "--samples", "-n",

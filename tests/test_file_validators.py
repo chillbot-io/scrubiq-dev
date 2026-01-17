@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from chief_resident.files.validators import (
+from scrubiq.files.validators import (
     FileValidationError,
     sanitize_filename,
     validate_magic_bytes,

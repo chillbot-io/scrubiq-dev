@@ -20,7 +20,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch, PropertyMock
 
-from chief_resident.storage.images import (
+from scrubiq.storage.images import (
     ImageStore,
     ImageFileType,
     ImageFileInfo,

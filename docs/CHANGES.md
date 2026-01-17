@@ -68,6 +68,6 @@ cr.redact("text")  # Blocks until models ready (up to 45s)
 ## To Apply
 
 Copy these files to your repo:
-- `config.py` → `chief_resident/config.py`
-- `core.py` → `chief_resident/core.py`
-- `orchestrator.py` → `chief_resident/detectors/orchestrator.py`
+- `config.py` → `scrubiq/config.py`
+- `core.py` → `scrubiq/core.py`
+- `orchestrator.py` → `scrubiq/detectors/orchestrator.py`

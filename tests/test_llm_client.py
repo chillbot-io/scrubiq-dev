@@ -21,7 +21,7 @@ import threading
 from unittest.mock import MagicMock
 from typing import List, Dict
 
-from chief_resident.llm_client import (
+from scrubiq.llm_client import (
     LLMResponse,
     create_client,
     AnthropicClient,

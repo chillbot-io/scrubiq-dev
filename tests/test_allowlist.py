@@ -10,7 +10,7 @@ Run with: pytest tests/test_allowlist.py -v
 """
 
 import pytest
-from chief_resident.pipeline.allowlist import (
+from scrubiq.pipeline.allowlist import (
     apply_allowlist,
     COMMON_WORDS,
     SAFE_ALLOWLIST,
@@ -18,7 +18,7 @@ from chief_resident.pipeline.allowlist import (
     CLINICAL_LABELS,
     DRUG_NAMES,
 )
-from chief_resident.types import Span, Tier
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================

@@ -16,7 +16,7 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from chief_resident.pipeline.coref import (
+from scrubiq.pipeline.coref import (
     NAME_TYPES,
     PRONOUNS,
     _get_models_dir,
@@ -34,7 +34,7 @@ from chief_resident.pipeline.coref import (
     is_onnx_available,
     is_fastcoref_available,
 )
-from chief_resident.types import Span, Tier
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================

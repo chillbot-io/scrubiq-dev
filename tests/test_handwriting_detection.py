@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch, PropertyMock
 
-from chief_resident.image_protection.handwriting_detection import (
+from scrubiq.image_protection.handwriting_detection import (
     HandwritingDetection,
     HandwritingDetectionResult,
     HandwritingDetector,

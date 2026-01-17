@@ -22,8 +22,8 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 from contextlib import redirect_stdout, redirect_stderr
 
-from chief_resident.exceptions import (
-    ChiefResidentError,
+from scrubiq.exceptions import (
+    ScrubIQError,
     AuthenticationError,
     DetectionError,
     StorageError,
@@ -31,14 +31,14 @@ from chief_resident.exceptions import (
     ProcessingError,
     GatewayError,
 )
-from chief_resident.rate_limiter import RateLimiter, check_rate_limit, reset_rate_limit, get_client_ip
-from chief_resident.logging_utils import (
+from scrubiq.rate_limiter import RateLimiter, check_rate_limit, reset_rate_limit, get_client_ip
+from scrubiq.logging_utils import (
     get_phi_safe_logger,
     sanitize_for_logging,
     is_production_mode,
     PHISafeLogger,
 )
-from chief_resident.constants import (
+from scrubiq.constants import (
     DATABASE_LOCK_TIMEOUT,
     MAX_TOKEN_COUNT,
 )
@@ -74,24 +74,24 @@ class TestExceptions:
     def test_base_error_message_preserved(self):
         """Error message must be preserved in str()."""
         msg = "Something specific went wrong"
-        error = ChiefResidentError(msg)
+        error = ScrubIQError(msg)
         
         assert msg in str(error), f"Message lost: got '{str(error)}'"
     
     def test_authentication_error_is_catchable_as_base(self):
-        """AuthenticationError should be catchable as ChiefResidentError."""
+        """AuthenticationError should be catchable as ScrubIQError."""
         try:
             raise AuthenticationError("Invalid PIN")
-        except ChiefResidentError as e:
+        except ScrubIQError as e:
             assert "Invalid PIN" in str(e)
         except Exception:
-            pytest.fail("AuthenticationError not caught as ChiefResidentError")
+            pytest.fail("AuthenticationError not caught as ScrubIQError")
     
     def test_detection_error_with_context(self):
         """DetectionError should work as a standard exception."""
         # Basic instantiation works
         error = DetectionError("Failed to detect SSN")
-        assert isinstance(error, ChiefResidentError)
+        assert isinstance(error, ScrubIQError)
         assert "Failed to detect" in str(error)
         
         # Also test basic instantiation
@@ -107,7 +107,7 @@ class TestExceptions:
             assert e.__cause__ is original
     
     def test_exception_inheritance_complete(self):
-        """All exceptions must inherit from ChiefResidentError."""
+        """All exceptions must inherit from ScrubIQError."""
         exceptions = [
             AuthenticationError,
             DetectionError,
@@ -118,15 +118,15 @@ class TestExceptions:
         ]
         
         for exc_class in exceptions:
-            assert issubclass(exc_class, ChiefResidentError), (
-                f"{exc_class.__name__} doesn't inherit from ChiefResidentError"
+            assert issubclass(exc_class, ScrubIQError), (
+                f"{exc_class.__name__} doesn't inherit from ScrubIQError"
             )
             assert issubclass(exc_class, Exception)
     
     def test_exceptions_are_raisable_with_no_args(self):
         """Exceptions should be raisable with no message."""
         exceptions = [
-            ChiefResidentError,
+            ScrubIQError,
             AuthenticationError,
             DetectionError,
             StorageError,
@@ -164,7 +164,7 @@ class TestRateLimiter:
     @pytest.fixture
     def rate_limiter(self, temp_db_path):
         """Create a RateLimiter instance for testing."""
-        from chief_resident.storage.database import Database
+        from scrubiq.storage.database import Database
         db = Database(temp_db_path)
         db.connect()
         limiter = RateLimiter(db)
@@ -501,14 +501,14 @@ class TestGateway:
 
     def test_gateway_client_class_exists(self):
         """GatewayClient class should exist with proper interface."""
-        from chief_resident.gateway import GatewayClient
+        from scrubiq.gateway import GatewayClient
         assert GatewayClient is not None
         # Should be a class, not just any object
         assert isinstance(GatewayClient, type), "GatewayClient should be a class"
     
     def test_gateway_client_accepts_base_url(self):
         """Should accept base URL parameter and store it."""
-        from chief_resident.gateway import GatewayClient
+        from scrubiq.gateway import GatewayClient
 
         test_url = "http://localhost:8080"
         # skip_url_validation=True because localhost is blocked by SSRF protection
@@ -527,20 +527,20 @@ class TestGateway:
     
     def test_gateway_client_has_chat_method(self):
         """Client must have chat method for LLM interaction."""
-        from chief_resident.gateway import GatewayClient
+        from scrubiq.gateway import GatewayClient
         
         assert hasattr(GatewayClient, 'chat')
         assert callable(getattr(GatewayClient, 'chat', None))
     
     def test_gateway_client_has_close_method(self):
         """Client must have close method for cleanup."""
-        from chief_resident.gateway import GatewayClient
+        from scrubiq.gateway import GatewayClient
         
         assert hasattr(GatewayClient, 'close')
     
     def test_gateway_client_invalid_url_handling(self):
         """Should handle invalid URL gracefully."""
-        from chief_resident.gateway import GatewayClient
+        from scrubiq.gateway import GatewayClient
         
         raised_on_creation = False
         client = None
@@ -560,7 +560,7 @@ class TestGateway:
     
     def test_gateway_chat_makes_request(self):
         """chat() should make HTTP request (or raise GatewayStubError if httpx missing)."""
-        from chief_resident.gateway import GatewayClient, GatewayStubError
+        from scrubiq.gateway import GatewayClient, GatewayStubError
 
         # skip_url_validation=True because localhost is blocked by SSRF protection
         client = GatewayClient(base_url="http://localhost:8080", skip_url_validation=True)
@@ -577,7 +577,7 @@ class TestGateway:
 
     def test_gateway_handles_error_response(self):
         """Gateway should handle error responses gracefully."""
-        from chief_resident.gateway import GatewayClient, GatewayStubError
+        from scrubiq.gateway import GatewayClient, GatewayStubError
 
         # skip_url_validation=True because localhost is blocked by SSRF protection
         client = GatewayClient(base_url="http://localhost:8080", skip_url_validation=True)
@@ -595,7 +595,7 @@ class TestGateway:
 
     def test_gateway_handles_timeout(self):
         """Gateway should handle timeout gracefully."""
-        from chief_resident.gateway import GatewayClient, GatewayStubError, GatewayTimeoutError
+        from scrubiq.gateway import GatewayClient, GatewayStubError, GatewayTimeoutError
 
         # skip_url_validation=True because localhost is blocked by SSRF protection
         client = GatewayClient(base_url="http://localhost:8080", skip_url_validation=True, timeout_seconds=1)
@@ -628,14 +628,14 @@ class TestServer:
 
     def test_run_server_function_exists(self):
         """run_server function must exist and be callable."""
-        from chief_resident.server import run_server
+        from scrubiq.server import run_server
         
         assert run_server is not None
         assert callable(run_server)
     
     def test_server_accepts_port_parameter(self):
         """run_server should accept configuration parameters."""
-        from chief_resident.server import run_server
+        from scrubiq.server import run_server
         import inspect
         
         sig = inspect.signature(run_server)
@@ -664,7 +664,7 @@ class TestReviewModule:
 
     def test_review_queue_creation(self):
         """Should create review queue instance with proper interface."""
-        from chief_resident.review import ReviewQueue
+        from scrubiq.review import ReviewQueue
         
         queue = ReviewQueue()
         assert queue is not None
@@ -673,7 +673,7 @@ class TestReviewModule:
     
     def test_get_pending_returns_list(self):
         """get_pending must return a list."""
-        from chief_resident.review import ReviewQueue
+        from scrubiq.review import ReviewQueue
         
         queue = ReviewQueue()
         pending = queue.get_pending()
@@ -682,7 +682,7 @@ class TestReviewModule:
     
     def test_review_queue_has_add_method(self):
         """Queue should have method to add items for review."""
-        from chief_resident.review import ReviewQueue
+        from scrubiq.review import ReviewQueue
 
         # ReviewQueue uses check_span/flag_spans to add items
         has_add = (
@@ -695,7 +695,7 @@ class TestReviewModule:
 
     def test_review_queue_has_resolve_method(self):
         """Queue should have method to resolve items."""
-        from chief_resident.review import ReviewQueue
+        from scrubiq.review import ReviewQueue
 
         # ReviewQueue uses approve/reject to resolve items
         has_resolve = (
@@ -780,7 +780,7 @@ class TestInfrastructureIntegration:
     
     def test_rate_limiter_gateway_integration(self, temp_db_path):
         """Rate limiter should work with gateway concepts."""
-        from chief_resident.storage.database import Database
+        from scrubiq.storage.database import Database
         
         db = Database(temp_db_path)
         db.connect()
@@ -802,7 +802,7 @@ class TestInfrastructureIntegration:
         logger = get_phi_safe_logger("test_all_exceptions")
         
         exceptions = [
-            ChiefResidentError("Base error"),
+            ScrubIQError("Base error"),
             AuthenticationError("Auth error"),
             DetectionError("Detection error"),
             StorageError("Storage error"),

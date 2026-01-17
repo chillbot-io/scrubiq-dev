@@ -22,7 +22,7 @@ Tests cover:
 import pytest
 import base64
 
-from chief_resident.detectors.secrets import SecretsDetector
+from scrubiq.detectors.secrets import SecretsDetector
 
 
 @pytest.fixture

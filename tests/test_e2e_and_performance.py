@@ -1,5 +1,5 @@
 """
-End-to-End Pipeline and Performance Tests for Chief Resident.
+End-to-End Pipeline and Performance Tests for ScrubIQ.
 
 HARDCORE TESTING PHILOSOPHY:
 - No pytest.skip(). No soft assertions. No wiggle room.
@@ -48,8 +48,8 @@ def pipeline_runner():
 
     If pipeline is not available, test FAILS - no skipping.
     """
-    from chief_resident.pipeline.runner import run_detection, run_post_processing, PipelineConfig
-    from chief_resident.detectors import DetectorOrchestrator
+    from scrubiq.pipeline.runner import run_detection, run_post_processing, PipelineConfig
+    from scrubiq.detectors import DetectorOrchestrator
 
     class Runner:
         def __init__(self):
@@ -233,7 +233,7 @@ class TestEndToEndRestoration:
 
         If restorer is not available, test FAILS - no skipping.
         """
-        from chief_resident.pipeline.restorer import restore_tokens
+        from scrubiq.pipeline.restorer import restore_tokens
 
         # Simulate redacted text with token
         redacted = "The patient [PERSON_1] came in yesterday."
@@ -250,7 +250,7 @@ class TestEndToEndRestoration:
 
         If restorer is not available, test FAILS - no skipping.
         """
-        from chief_resident.pipeline.restorer import restore_tokens
+        from scrubiq.pipeline.restorer import restore_tokens
 
         redacted = "The patient [UNKNOWN_TOKEN_999] came in."
         mock_token_store.get.return_value = None
@@ -598,7 +598,7 @@ class TestImagePipelineE2E:
 
         If modules are missing, test FAILS - no skipping.
         """
-        from chief_resident.image_protection.barcode_detection import (
+        from scrubiq.image_protection.barcode_detection import (
             BarcodeDetector, redact_barcodes
         )
         import numpy as np
@@ -629,7 +629,7 @@ class TestImagePipelineE2E:
 
         If MetadataStripper is not available, test FAILS - no skipping.
         """
-        from chief_resident.image_protection.metadata_stripper import MetadataStripper
+        from scrubiq.image_protection.metadata_stripper import MetadataStripper
 
         # Metadata fixtures are in tests/fixtures/metadata, not under images
         jpeg_path = FIXTURES_DIR / "metadata" / "jpeg" / "with_exif_gps_thumbnail.jpg"
@@ -660,7 +660,7 @@ class TestImageEdgeCases:
 
     def test_barcode_small_image(self):
         """Very small images should not crash."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()
@@ -674,7 +674,7 @@ class TestImageEdgeCases:
 
     def test_barcode_large_image(self):
         """Large images should be handled."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()
@@ -687,7 +687,7 @@ class TestImageEdgeCases:
 
     def test_barcode_grayscale_image(self):
         """Grayscale images should be handled."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()
@@ -700,7 +700,7 @@ class TestImageEdgeCases:
 
     def test_barcode_rgba_image(self):
         """RGBA images should be handled."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()
@@ -713,7 +713,7 @@ class TestImageEdgeCases:
 
     def test_barcode_bool_array(self):
         """Boolean arrays (1-bit images) should be handled."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()
@@ -726,7 +726,7 @@ class TestImageEdgeCases:
 
     def test_metadata_empty_file(self):
         """Empty file should be handled gracefully (not crash)."""
-        from chief_resident.image_protection.metadata_stripper import MetadataStripper
+        from scrubiq.image_protection.metadata_stripper import MetadataStripper
 
         stripper = MetadataStripper()
 
@@ -740,7 +740,7 @@ class TestImageEdgeCases:
 
     def test_metadata_truncated_file(self):
         """Truncated file should be handled gracefully (not crash)."""
-        from chief_resident.image_protection.metadata_stripper import MetadataStripper
+        from scrubiq.image_protection.metadata_stripper import MetadataStripper
 
         stripper = MetadataStripper()
 
@@ -757,7 +757,7 @@ class TestImageEdgeCases:
 
     def test_barcode_various_formats(self):
         """Various barcode formats should be detected."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
         from PIL import Image
 
@@ -794,7 +794,7 @@ class TestImagePerformance:
 
     def test_barcode_detection_speed(self):
         """Barcode detection should be fast."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()
@@ -812,7 +812,7 @@ class TestImagePerformance:
 
     def test_metadata_stripping_speed(self):
         """Metadata stripping should be fast."""
-        from chief_resident.image_protection.metadata_stripper import MetadataStripper
+        from scrubiq.image_protection.metadata_stripper import MetadataStripper
         from PIL import Image
 
         stripper = MetadataStripper()
@@ -833,7 +833,7 @@ class TestImagePerformance:
 
     def test_barcode_throughput(self):
         """Measure barcode detection throughput."""
-        from chief_resident.image_protection.barcode_detection import BarcodeDetector
+        from scrubiq.image_protection.barcode_detection import BarcodeDetector
         import numpy as np
 
         detector = BarcodeDetector()

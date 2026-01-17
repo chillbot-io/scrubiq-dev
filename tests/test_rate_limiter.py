@@ -11,8 +11,8 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
-from chief_resident.storage.database import Database
-from chief_resident.rate_limiter import (
+from scrubiq.storage.database import Database
+from scrubiq.rate_limiter import (
     RateLimiter,
     get_client_ip,
     check_rate_limit,
@@ -240,8 +240,8 @@ class TestGetClientIP:
         ip = get_client_ip(mock_request)
         assert ip == "192.168.1.100"
 
-    @patch("chief_resident.rate_limiter._TRUST_PROXY", True)
-    @patch("chief_resident.rate_limiter._TRUSTED_PROXIES", {"192.168.1.100"})
+    @patch("scrubiq.rate_limiter._TRUST_PROXY", True)
+    @patch("scrubiq.rate_limiter._TRUSTED_PROXIES", {"192.168.1.100"})
     def test_uses_forwarded_header_with_trust(self, mock_request):
         """Should use X-Forwarded-For when proxy is trusted."""
         mock_request.headers = {"x-forwarded-for": "10.0.0.1, 192.168.1.100"}
@@ -280,7 +280,7 @@ class TestCheckRateLimit:
     def test_uses_memory_fallback_when_no_db(self, mock_request):
         """Should use in-memory fallback when db limiter not initialized."""
         # Clear global limiter
-        import chief_resident.rate_limiter as rl
+        import scrubiq.rate_limiter as rl
         old_limiter = rl._rate_limiter
         rl._rate_limiter = None
         _memory_limits.clear()
@@ -314,7 +314,7 @@ class TestResetRateLimit:
 
     def test_reset_clears_memory_limit(self, mock_request):
         """Should clear rate limit in memory fallback."""
-        import chief_resident.rate_limiter as rl
+        import scrubiq.rate_limiter as rl
         old_limiter = rl._rate_limiter
         rl._rate_limiter = None
         _memory_limits.clear()

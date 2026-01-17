@@ -183,7 +183,7 @@ def main():
     """Test the detector on signature images."""
     import sys
 
-    models_dir = Path(".chief_resident/models")
+    models_dir = Path(".scrubiq/models")
     sig_dir = Path("tests/fixtures/images/signatures")
 
     detector = SignatureDetectorOCR(models_dir)

@@ -1,5 +1,5 @@
 """
-Pytest configuration for Chief Resident tests.
+Pytest configuration for ScrubIQ tests.
 
 Ensures ML models and dictionaries are available during tests.
 """
@@ -9,7 +9,7 @@ import pytest
 from pathlib import Path
 
 # Enable testing mode to allow /tmp directories
-os.environ["CHIEF_RESIDENT_TESTING"] = "1"
+os.environ["SCRUBIQ_TESTING"] = "1"
 
 
 # =============================================================================
@@ -25,37 +25,37 @@ def _has_models(models_dir: Path) -> bool:
 
 
 def _find_data_dir() -> Path:
-    """Find the .chief_resident data directory with models and dictionaries."""
+    """Find the .scrubiq data directory with models and dictionaries."""
 
     # 1. Explicit env var (highest priority)
-    if env_home := os.environ.get("CHIEF_RESIDENT_HOME"):
+    if env_home := os.environ.get("SCRUBIQ_HOME"):
         path = Path(env_home)
         if path.exists() and _has_models(path / "models"):
             return path
 
-    # 2. Check relative to this file (repo/.chief_resident)
-    repo_dir = Path(__file__).parent.parent / ".chief_resident"
+    # 2. Check relative to this file (repo/.scrubiq)
+    repo_dir = Path(__file__).parent.parent / ".scrubiq"
     if repo_dir.exists() and _has_models(repo_dir / "models"):
         return repo_dir
 
-    # 3. Check local project directory (cwd/.chief_resident)
-    local_dir = Path.cwd() / ".chief_resident"
+    # 3. Check local project directory (cwd/.scrubiq)
+    local_dir = Path.cwd() / ".scrubiq"
     if local_dir.exists() and _has_models(local_dir / "models"):
         return local_dir
 
-    # 4. Check home directory (~/.chief_resident)
-    home_dir = Path.home() / ".chief_resident"
+    # 4. Check home directory (~/.scrubiq)
+    home_dir = Path.home() / ".scrubiq"
     if home_dir.exists() and _has_models(home_dir / "models"):
         return home_dir
 
     # 5. Check common development locations
     dev_locations = [
-        Path("/root/chief_resident/.chief_resident"),
-        Path("/root/chief-resident/.chief_resident"),
-        Path("/home/user/chief_resident/.chief_resident"),
-        Path("/home/user/chief-resident/.chief_resident"),
-        Path.home() / "chief_resident" / ".chief_resident",
-        Path.home() / "chief-resident" / ".chief_resident",
+        Path("/root/scrubiq/.scrubiq"),
+        Path("/root/scrubiq/.scrubiq"),
+        Path("/home/user/scrubiq/.scrubiq"),
+        Path("/home/user/scrubiq/.scrubiq"),
+        Path.home() / "scrubiq" / ".scrubiq",
+        Path.home() / "scrubiq" / ".scrubiq",
     ]
     for loc in dev_locations:
         if loc.exists() and _has_models(loc / "models"):
@@ -74,15 +74,15 @@ def setup_paths():
     Configure paths so tests can find ML models and dictionaries.
 
     This runs once at the start of the test session.
-    Sets CHIEF_RESIDENT_HOME to enable access to models, dictionaries, etc.
+    Sets SCRUBIQ_HOME to enable access to models, dictionaries, etc.
     """
     if DATA_DIR:
-        os.environ["CHIEF_RESIDENT_HOME"] = str(DATA_DIR)
-        os.environ["CHIEF_RESIDENT_MODELS_DIR"] = str(MODELS_DIR)
+        os.environ["SCRUBIQ_HOME"] = str(DATA_DIR)
+        os.environ["SCRUBIQ_MODELS_DIR"] = str(MODELS_DIR)
         print(f"\n[conftest] Using data directory: {DATA_DIR}")
         print(f"[conftest] Using models from: {MODELS_DIR}")
     else:
-        print("\n[conftest] WARNING: No .chief_resident directory found")
+        print("\n[conftest] WARNING: No .scrubiq directory found")
         print("[conftest] ML detectors and dictionaries will be unavailable")
 
 
@@ -93,15 +93,15 @@ def preload_ml_models(setup_paths):
 
     This dramatically reduces memory usage by sharing model instances
     across all tests instead of loading fresh models for each test.
-    Models are cached in ChiefResident._preloaded_detectors class variable.
+    Models are cached in ScrubIQ._preloaded_detectors class variable.
     """
     if not DATA_DIR or not MODELS_DIR or not MODELS_DIR.exists():
         print("[conftest] Skipping model preload - no models directory")
         yield
         return
 
-    from chief_resident.core import ChiefResident
-    from chief_resident.config import Config
+    from scrubiq.core import ScrubIQ
+    from scrubiq.config import Config
 
     print("[conftest] Preloading ML models (session-scoped)...")
     import time
@@ -111,10 +111,10 @@ def preload_ml_models(setup_paths):
     config = Config(data_dir=DATA_DIR)
 
     # Start async preload
-    ChiefResident.preload_models_async(config)
+    ScrubIQ.preload_models_async(config)
 
     # Wait for preload to complete (up to 120 seconds for slow machines)
-    if ChiefResident.wait_for_preload(timeout=120.0):
+    if ScrubIQ.wait_for_preload(timeout=120.0):
         elapsed = time.time() - start
         print(f"[conftest] ML models preloaded successfully in {elapsed:.1f}s")
     else:
@@ -124,7 +124,7 @@ def preload_ml_models(setup_paths):
     yield
 
     # Models stay cached for entire session - no cleanup needed
-    # ChiefResident._preloaded_detectors persists
+    # ScrubIQ._preloaded_detectors persists
 
 
 # =============================================================================
@@ -134,7 +134,7 @@ def preload_ml_models(setup_paths):
 @pytest.fixture
 def temp_data_dir(tmp_path):
     """Provide a temporary data directory for test isolation."""
-    data_dir = tmp_path / ".chief_resident"
+    data_dir = tmp_path / ".scrubiq"
     data_dir.mkdir(parents=True, exist_ok=True)
     return data_dir
 
@@ -149,13 +149,13 @@ def reset_sdk_singleton(tmp_path):
     2. Setting up a unique temp directory for this test
     3. Cleaning up after the test
     """
-    from chief_resident.sdk import _reset_default
+    from scrubiq.sdk import _reset_default
 
     # Reset before test
     _reset_default()
 
     # Create unique temp data dir for this test
-    test_data_dir = tmp_path / ".chief_resident"
+    test_data_dir = tmp_path / ".scrubiq"
     test_data_dir.mkdir(parents=True, exist_ok=True)
 
     # Copy models if available (symlink for speed)
@@ -191,8 +191,8 @@ def reset_sdk_singleton(tmp_path):
                             shutil.copy2(dict_file, dest)
 
     # Set env var to use this test's data directory
-    old_home = os.environ.get("CHIEF_RESIDENT_HOME")
-    os.environ["CHIEF_RESIDENT_HOME"] = str(test_data_dir)
+    old_home = os.environ.get("SCRUBIQ_HOME")
+    os.environ["SCRUBIQ_HOME"] = str(test_data_dir)
 
     yield test_data_dir
 
@@ -201,9 +201,9 @@ def reset_sdk_singleton(tmp_path):
 
     # Restore original env var
     if old_home:
-        os.environ["CHIEF_RESIDENT_HOME"] = old_home
-    elif "CHIEF_RESIDENT_HOME" in os.environ:
-        del os.environ["CHIEF_RESIDENT_HOME"]
+        os.environ["SCRUBIQ_HOME"] = old_home
+    elif "SCRUBIQ_HOME" in os.environ:
+        del os.environ["SCRUBIQ_HOME"]
 
 
 @pytest.fixture(autouse=True)
@@ -214,7 +214,7 @@ def reset_rate_limiter():
     This ensures test isolation - tests don't fail because previous
     tests consumed rate limit quota.
     """
-    from chief_resident.api.limiter import limiter, SLOWAPI_AVAILABLE
+    from scrubiq.api.limiter import limiter, SLOWAPI_AVAILABLE
 
     if SLOWAPI_AVAILABLE and limiter:
         limiter.reset()

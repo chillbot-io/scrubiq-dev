@@ -12,8 +12,8 @@ from unittest.mock import patch, MagicMock
 
 import numpy as np
 
-from chief_resident.types import Span, Tier
-from chief_resident.detectors.ml_onnx import (
+from scrubiq.types import Span, Tier
+from scrubiq.detectors.ml_onnx import (
     ONNXDetector,
     PHIBertONNXDetector,
     PIIBertONNXDetector,

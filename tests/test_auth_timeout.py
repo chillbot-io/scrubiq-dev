@@ -15,8 +15,8 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
-from chief_resident.auth.timeout import SessionTimeout
-from chief_resident.storage.database import Database
+from scrubiq.auth.timeout import SessionTimeout
+from scrubiq.storage.database import Database
 
 
 # =============================================================================
@@ -145,7 +145,7 @@ class TestIsExpired:
         timeout.touch()
         assert timeout.is_expired() is False
 
-    @patch('chief_resident.auth.timeout.datetime')
+    @patch('scrubiq.auth.timeout.datetime')
     def test_expired_detection_with_mock(self, mock_datetime, timeout, temp_db):
         """Should correctly detect expiration using mocked time."""
         # Set up the mock

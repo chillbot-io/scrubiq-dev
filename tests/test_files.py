@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 from io import BytesIO
 
-from chief_resident.files import (
+from scrubiq.files import (
     validate_file,
     ALLOWED_TYPES,
     FileValidationError,

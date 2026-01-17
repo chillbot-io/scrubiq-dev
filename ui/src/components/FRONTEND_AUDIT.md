@@ -1,4 +1,4 @@
-# Chief Resident Frontend Audit
+# ScrubIQ Frontend Audit
 
 ## Executive Summary
 
@@ -210,7 +210,7 @@ const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
 ### 22. LocalStorage Keys Not Namespaced
 **Location:** `App.tsx` - greeting cache  
-**Current:** `chief-resident-greeting`  
+**Current:** `scrubiq-greeting`  
 **Risk:** Collision with other apps  
 **Fix:** Already namespaced, but consider adding version
 

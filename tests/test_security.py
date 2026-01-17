@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chief Resident - Security Tests (HARDENED)
+ScrubIQ - Security Tests (HARDENED)
 ==========================================
 
 Comprehensive security testing covering:
@@ -65,13 +65,13 @@ def temp_data_dir():
 
 
 @pytest.fixture
-def chief_resident(temp_data_dir):
-    """Create a ChiefResident instance."""
-    from chief_resident.core import ChiefResident
-    from chief_resident.config import Config
+def scrubiq(temp_data_dir):
+    """Create a ScrubIQ instance."""
+    from scrubiq.core import ScrubIQ
+    from scrubiq.config import Config
 
     config = Config(data_dir=temp_data_dir)
-    cr = ChiefResident(config=config, pin="642864")
+    cr = ScrubIQ(config=config, pin="642864")
 
     # Wait for models to load
     start = time.time()
@@ -82,8 +82,8 @@ def chief_resident(temp_data_dir):
 
     # If background thread didn't pick up preloaded detectors, assign directly
     # This handles race conditions between threads
-    if not cr.is_models_ready() and ChiefResident._preloaded_detectors is not None:
-        cr._detectors = ChiefResident._preloaded_detectors
+    if not cr.is_models_ready() and ScrubIQ._preloaded_detectors is not None:
+        cr._detectors = ScrubIQ._preloaded_detectors
         cr._models_loading = False
 
     assert cr.is_models_ready(), "ML models not available within timeout"
@@ -95,7 +95,7 @@ def chief_resident(temp_data_dir):
 @pytest.fixture
 def key_manager():
     """Create a KeyManager instance."""
-    from chief_resident.crypto.keys import KeyManager
+    from scrubiq.crypto.keys import KeyManager
     
     km = KeyManager(pin="642864")
     km.generate_dek()
@@ -106,9 +106,9 @@ def key_manager():
 @pytest.fixture
 def token_store(temp_data_dir):
     """Create a TokenStore instance."""
-    from chief_resident.storage.database import Database
-    from chief_resident.storage.tokens import TokenStore
-    from chief_resident.crypto.keys import KeyManager
+    from scrubiq.storage.database import Database
+    from scrubiq.storage.tokens import TokenStore
+    from scrubiq.crypto.keys import KeyManager
     
     db_path = temp_data_dir / "test.db"
     db = Database(db_path)
@@ -127,8 +127,8 @@ def token_store(temp_data_dir):
 @pytest.fixture
 def audit_log(temp_data_dir):
     """Create an AuditLog instance."""
-    from chief_resident.storage.database import Database
-    from chief_resident.storage.audit import AuditLog
+    from scrubiq.storage.database import Database
+    from scrubiq.storage.audit import AuditLog
     
     db_path = temp_data_dir / "test.db"
     db = Database(db_path)
@@ -144,8 +144,8 @@ def audit_log(temp_data_dir):
 @pytest.fixture
 def pin_manager(temp_data_dir):
     """Create a PinManager instance."""
-    from chief_resident.storage.database import Database
-    from chief_resident.auth.pin import PinManager
+    from scrubiq.storage.database import Database
+    from scrubiq.auth.pin import PinManager
     
     db_path = temp_data_dir / "test.db"
     db = Database(db_path)
@@ -216,7 +216,7 @@ class TestAESGCMEncryption:
     
     def test_encrypt_decrypt_roundtrip(self):
         """Encryption and decryption should roundtrip correctly."""
-        from chief_resident.crypto.aes import AESCipher
+        from scrubiq.crypto.aes import AESCipher
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -229,7 +229,7 @@ class TestAESGCMEncryption:
     
     def test_ciphertext_includes_nonce(self):
         """Ciphertext should include 12-byte nonce prefix."""
-        from chief_resident.crypto.aes import AESCipher, NONCE_SIZE
+        from scrubiq.crypto.aes import AESCipher, NONCE_SIZE
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -242,7 +242,7 @@ class TestAESGCMEncryption:
     
     def test_different_nonces_each_encryption(self):
         """Each encryption should use a unique nonce."""
-        from chief_resident.crypto.aes import AESCipher, NONCE_SIZE
+        from scrubiq.crypto.aes import AESCipher, NONCE_SIZE
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -257,7 +257,7 @@ class TestAESGCMEncryption:
     
     def test_tampered_ciphertext_rejected(self):
         """Tampered ciphertext should fail authentication."""
-        from chief_resident.crypto.aes import AESCipher, CryptoError
+        from scrubiq.crypto.aes import AESCipher, CryptoError
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -275,7 +275,7 @@ class TestAESGCMEncryption:
     
     def test_truncated_ciphertext_rejected(self):
         """Truncated ciphertext should be rejected."""
-        from chief_resident.crypto.aes import AESCipher, CryptoError, NONCE_SIZE, TAG_SIZE
+        from scrubiq.crypto.aes import AESCipher, CryptoError, NONCE_SIZE, TAG_SIZE
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -288,7 +288,7 @@ class TestAESGCMEncryption:
     
     def test_wrong_key_fails_decryption(self):
         """Decryption with wrong key should fail."""
-        from chief_resident.crypto.aes import AESCipher, CryptoError
+        from scrubiq.crypto.aes import AESCipher, CryptoError
         
         key1 = secrets.token_bytes(32)
         key2 = secrets.token_bytes(32)
@@ -303,7 +303,7 @@ class TestAESGCMEncryption:
     
     def test_key_must_be_32_bytes(self):
         """Key must be exactly 32 bytes."""
-        from chief_resident.crypto.aes import AESCipher, CryptoError
+        from scrubiq.crypto.aes import AESCipher, CryptoError
         
         for size in [16, 24, 31, 33, 64]:
             with pytest.raises(CryptoError):
@@ -311,7 +311,7 @@ class TestAESGCMEncryption:
     
     def test_aad_must_match(self):
         """AAD must match between encryption and decryption."""
-        from chief_resident.crypto.aes import AESCipher, CryptoError
+        from scrubiq.crypto.aes import AESCipher, CryptoError
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -335,7 +335,7 @@ class TestAESGCMEncryption:
     
     def test_zero_key_clears_material(self):
         """zero_key should clear key material."""
-        from chief_resident.crypto.aes import AESCipher
+        from scrubiq.crypto.aes import AESCipher
         
         key = secrets.token_bytes(32)
         cipher = AESCipher(key)
@@ -351,7 +351,7 @@ class TestKeyDerivation:
     
     def test_derive_key_produces_32_bytes(self):
         """Derived key should be 32 bytes."""
-        from chief_resident.crypto.kdf import derive_key
+        from scrubiq.crypto.kdf import derive_key
         
         key, salt, n = derive_key("642864")
         
@@ -359,7 +359,7 @@ class TestKeyDerivation:
     
     def test_salt_is_unique_each_call(self):
         """Each derivation should use unique salt if not provided."""
-        from chief_resident.crypto.kdf import derive_key
+        from scrubiq.crypto.kdf import derive_key
         
         salts = [derive_key("642864")[1] for _ in range(10)]
         
@@ -367,7 +367,7 @@ class TestKeyDerivation:
     
     def test_same_pin_same_salt_same_key(self):
         """Same PIN + same salt should produce same key."""
-        from chief_resident.crypto.kdf import derive_key
+        from scrubiq.crypto.kdf import derive_key
         
         salt = secrets.token_bytes(16)
         
@@ -378,7 +378,7 @@ class TestKeyDerivation:
     
     def test_different_pin_different_key(self):
         """Different PINs should produce different keys."""
-        from chief_resident.crypto.kdf import derive_key
+        from scrubiq.crypto.kdf import derive_key
         
         salt = secrets.token_bytes(16)
         
@@ -389,7 +389,7 @@ class TestKeyDerivation:
     
     def test_different_salt_different_key(self):
         """Different salts should produce different keys."""
-        from chief_resident.crypto.kdf import derive_key
+        from scrubiq.crypto.kdf import derive_key
         
         key1, _, _ = derive_key("642864", salt=secrets.token_bytes(16))
         key2, _, _ = derive_key("642864", salt=secrets.token_bytes(16))
@@ -419,7 +419,7 @@ class TestKEKDEKHierarchy:
     
     def test_destroy_clears_all_keys(self):
         """destroy() should clear both KEK and DEK."""
-        from chief_resident.crypto.keys import KeyManager
+        from scrubiq.crypto.keys import KeyManager
         
         km = KeyManager(pin="642864")
         km.generate_dek()
@@ -433,7 +433,7 @@ class TestKEKDEKHierarchy:
     
     def test_dek_rotation(self):
         """DEK rotation should work without losing data access."""
-        from chief_resident.crypto.keys import KeyManager
+        from scrubiq.crypto.keys import KeyManager
         
         km = KeyManager(pin="642864")
         km.generate_dek()
@@ -461,7 +461,7 @@ class TestKEKDEKHierarchy:
     
     def test_kdf_upgrade(self):
         """KDF parameter upgrade should preserve DEK access."""
-        from chief_resident.crypto.keys import KeyManager, SCRYPT_N_MAX
+        from scrubiq.crypto.keys import KeyManager, SCRYPT_N_MAX
         
         # Create with slower parameters
         km = KeyManager(pin="642864", scrypt_n=65536)  # Slower n
@@ -605,11 +605,11 @@ class TestAuthenticationSecurity:
     
     def test_operations_blocked_when_locked(self, temp_data_dir):
         """Operations should fail when system is locked."""
-        from chief_resident.core import ChiefResident
-        from chief_resident.config import Config
+        from scrubiq.core import ScrubIQ
+        from scrubiq.config import Config
         
         config = Config(data_dir=temp_data_dir)
-        cr = ChiefResident(config=config, pin="642864")
+        cr = ScrubIQ(config=config, pin="642864")
         cr.lock()
         
         with pytest.raises(Exception) as exc_info:
@@ -620,12 +620,12 @@ class TestAuthenticationSecurity:
     
     def test_wrong_pin_rejected(self, temp_data_dir):
         """Wrong PIN should be rejected."""
-        from chief_resident.core import ChiefResident
-        from chief_resident.config import Config
+        from scrubiq.core import ScrubIQ
+        from scrubiq.config import Config
         
         # Test 1: Weak PIN raises ValueError
         config1 = Config(data_dir=temp_data_dir / "test1")
-        cr1 = ChiefResident(config=config1, pin="642864")
+        cr1 = ScrubIQ(config=config1, pin="642864")
         cr1.lock()
         
         with pytest.raises(ValueError):
@@ -636,7 +636,7 @@ class TestAuthenticationSecurity:
         # Test 2: Valid format but wrong PIN returns False
         # Use fresh instance to avoid lockout from previous test
         config2 = Config(data_dir=temp_data_dir / "test2")
-        cr2 = ChiefResident(config=config2, pin="642864")
+        cr2 = ScrubIQ(config=config2, pin="642864")
         cr2.lock()
         
         result = cr2.unlock("642865")  # Valid format, wrong PIN
@@ -654,9 +654,9 @@ class TestTokenSecurity:
     
     def test_token_session_isolation(self, temp_data_dir):
         """Tokens from one session should not work in another."""
-        from chief_resident.storage.database import Database
-        from chief_resident.storage.tokens import TokenStore
-        from chief_resident.crypto.keys import KeyManager
+        from scrubiq.storage.database import Database
+        from scrubiq.storage.tokens import TokenStore
+        from scrubiq.crypto.keys import KeyManager
         
         db_path = temp_data_dir / "test.db"
         db = Database(db_path)
@@ -746,7 +746,7 @@ class TestTokenCountLimits:
     
     def test_token_counter_limit(self, token_store):
         """Token counter should have a maximum limit."""
-        from chief_resident.constants import MAX_TOKEN_COUNT
+        from scrubiq.constants import MAX_TOKEN_COUNT
         
         # This should be defined
         assert MAX_TOKEN_COUNT > 0
@@ -760,7 +760,7 @@ class TestTokenCountLimits:
 class TestZeroLeakGuarantees:
     """Test that PHI never leaks into logs, errors, or traces."""
     
-    def test_phi_not_in_exceptions(self, chief_resident):
+    def test_phi_not_in_exceptions(self, scrubiq):
         """PHI should not appear in exception messages."""
         phi_inputs = [
             f"Patient {TEST_PHI['name']} SSN {TEST_PHI['ssn']}",
@@ -770,16 +770,16 @@ class TestZeroLeakGuarantees:
         for phi_input in phi_inputs:
             try:
                 # Try to cause errors in various ways
-                chief_resident.redact(phi_input, confidence_threshold=2.0)
+                scrubiq.redact(phi_input, confidence_threshold=2.0)
             except Exception as e:
                 error_str = str(e)
                 has_phi, found = contains_phi(error_str)
                 assert not has_phi, f"PHI leaked in exception: {found}"
     
-    def test_phi_not_in_repr(self, chief_resident):
+    def test_phi_not_in_repr(self, scrubiq):
         """PHI should not appear in object repr/str."""
         text = f"Patient {TEST_PHI['name']} SSN {TEST_PHI['ssn']}"
-        result = chief_resident.redact(text)
+        result = scrubiq.redact(text)
         
         repr_str = repr(result)
         str_str = str(result)
@@ -790,16 +790,16 @@ class TestZeroLeakGuarantees:
         assert not has_phi_repr, f"PHI in repr: {found_repr}"
         assert not has_phi_str, f"PHI in str: {found_str}"
     
-    def test_phi_not_in_logs(self, chief_resident):
+    def test_phi_not_in_logs(self, scrubiq):
         """PHI should not appear in log output."""
         log_capture = io.StringIO()
         handler = logging.StreamHandler(log_capture)
         handler.setLevel(logging.DEBUG)
         
         loggers = [
-            logging.getLogger("chief_resident"),
-            logging.getLogger("chief_resident.pipeline"),
-            logging.getLogger("chief_resident.storage"),
+            logging.getLogger("scrubiq"),
+            logging.getLogger("scrubiq.pipeline"),
+            logging.getLogger("scrubiq.storage"),
         ]
         
         for logger in loggers:
@@ -808,7 +808,7 @@ class TestZeroLeakGuarantees:
         
         try:
             text = f"Patient {TEST_PHI['name']} SSN {TEST_PHI['ssn']}"
-            chief_resident.redact(text)
+            scrubiq.redact(text)
             
             log_output = log_capture.getvalue()
             has_phi, found = contains_phi(log_output)
@@ -820,7 +820,7 @@ class TestZeroLeakGuarantees:
     
     def test_phi_not_in_audit_log(self, audit_log):
         """Audit log should not contain actual PHI values."""
-        from chief_resident.storage.audit import AuditEventType
+        from scrubiq.storage.audit import AuditEventType
         
         audit_log.log(
             AuditEventType.PHI_REDACTED,
@@ -842,12 +842,12 @@ class TestZeroLeakGuarantees:
 class TestHostileClientInputs:
     """Test handling of malicious/malformed inputs."""
     
-    def test_oversized_payload_handled(self, chief_resident):
+    def test_oversized_payload_handled(self, scrubiq):
         """Large payloads should be handled safely - either process or reject cleanly."""
         large_text = "A" * (10 * 1024 * 1024)  # 10MB
 
         try:
-            result = chief_resident.redact(large_text)
+            result = scrubiq.redact(large_text)
             # If it succeeds, verify it returned a proper result
             assert result is not None
             assert hasattr(result, 'redacted')
@@ -856,7 +856,7 @@ class TestHostileClientInputs:
             # Clean rejection is acceptable - verify it's meaningful
             assert str(e), "Exception should have a message"
     
-    def test_null_bytes_handled(self, chief_resident):
+    def test_null_bytes_handled(self, scrubiq):
         """Null bytes should not crash the system."""
         inputs_with_nulls = [
             f"Patient\x00 John Smith",
@@ -866,14 +866,14 @@ class TestHostileClientInputs:
 
         for text in inputs_with_nulls:
             try:
-                result = chief_resident.redact(text)
+                result = scrubiq.redact(text)
                 assert result is not None
                 assert hasattr(result, 'redacted')
             except ValueError as e:
                 # Clean rejection is acceptable
                 assert str(e), "Exception should have a message"
     
-    def test_control_characters_handled(self, chief_resident):
+    def test_control_characters_handled(self, scrubiq):
         """Control characters should not break processing."""
         control_chars = [
             f"Patient\x01\x02\x03 John Smith",
@@ -882,12 +882,12 @@ class TestHostileClientInputs:
         ]
 
         for text in control_chars:
-            result = chief_resident.redact(text)
+            result = scrubiq.redact(text)
             assert result is not None
             assert hasattr(result, 'redacted')
             assert isinstance(result.redacted, str)
     
-    def test_regex_dos_patterns_handled(self, chief_resident):
+    def test_regex_dos_patterns_handled(self, scrubiq):
         """Patterns that could cause regex DoS should be handled."""
         redos_patterns = [
             "a" * 50 + "!",
@@ -897,7 +897,7 @@ class TestHostileClientInputs:
         for pattern in redos_patterns:
             start = time.time()
             try:
-                result = chief_resident.redact(pattern)
+                result = scrubiq.redact(pattern)
                 elapsed = time.time() - start
                 assert elapsed < 5.0, f"ReDoS pattern took {elapsed:.2f}s"
             except Exception:
@@ -927,9 +927,9 @@ class TestSQLInjection:
     
     def test_session_id_sql_injection(self, temp_data_dir):
         """Session ID should not allow SQL injection."""
-        from chief_resident.storage.database import Database
-        from chief_resident.storage.tokens import TokenStore
-        from chief_resident.crypto.keys import KeyManager
+        from scrubiq.storage.database import Database
+        from scrubiq.storage.tokens import TokenStore
+        from scrubiq.crypto.keys import KeyManager
         
         db_path = temp_data_dir / "test.db"
         db = Database(db_path)
@@ -964,7 +964,7 @@ class TestSQLInjection:
 class TestUnicodeAdversarial:
     """Test unicode-based attacks and evasion attempts."""
     
-    def test_cyrillic_homoglyphs_detected(self, chief_resident):
+    def test_cyrillic_homoglyphs_detected(self, scrubiq):
         """Cyrillic lookalikes should not bypass detection."""
         homoglyph_names = [
             "J\u043ehn Smith",  # Cyrillic 'о'
@@ -973,10 +973,10 @@ class TestUnicodeAdversarial:
         ]
         
         for name in homoglyph_names:
-            result = chief_resident.redact(f"Patient {name} was seen")
+            result = scrubiq.redact(f"Patient {name} was seen")
             assert name not in result.redacted, f"Homoglyph '{repr(name)}' should be redacted"
     
-    def test_zero_width_chars_stripped(self, chief_resident):
+    def test_zero_width_chars_stripped(self, scrubiq):
         """Zero-width characters should not prevent detection."""
         # Test patterns with ZWC embedded - after stripping ZWC, result must
         # still be detectable as PHI (SSN, name with space, email)
@@ -988,11 +988,11 @@ class TestUnicodeAdversarial:
         ]
 
         for pattern in zwc_patterns:
-            result = chief_resident.redact(f"Data: {pattern}")
+            result = scrubiq.redact(f"Data: {pattern}")
             clean = pattern.replace("\u200b", "").replace("\u200c", "").replace("\u200d", "").replace("\ufeff", "")
             assert clean not in result.redacted, f"After ZWC strip, '{clean}' should be redacted"
     
-    def test_bidi_override_attacks(self, chief_resident):
+    def test_bidi_override_attacks(self, scrubiq):
         """Bidirectional text overrides should not hide PHI."""
         bidi_patterns = [
             f"SSN: \u202e9876-54-321\u202c",
@@ -1000,15 +1000,15 @@ class TestUnicodeAdversarial:
         ]
         
         for pattern in bidi_patterns:
-            result = chief_resident.redact(f"Patient {pattern}")
+            result = scrubiq.redact(f"Patient {pattern}")
             assert "\u202e" not in result.redacted
             assert "\u202a" not in result.redacted
     
-    def test_fullwidth_numbers_detected(self, chief_resident):
+    def test_fullwidth_numbers_detected(self, scrubiq):
         """Full-width numbers should be detected as PHI."""
         fullwidth_ssn = "１２３-４５-６７８９"
         
-        result = chief_resident.redact(f"SSN: {fullwidth_ssn}")
+        result = scrubiq.redact(f"SSN: {fullwidth_ssn}")
         
         # Should detect after normalization - the fullwidth digits must NOT appear in output
         # The original test was buggy: `or "SSN" in result.redacted` would pass if just "SSN:" prefix remained
@@ -1034,7 +1034,7 @@ class TestAuditLogIntegrity:
     
     def test_audit_log_timestamps_monotonic(self, audit_log):
         """Audit log timestamps should be monotonically increasing."""
-        from chief_resident.storage.audit import AuditEventType
+        from scrubiq.storage.audit import AuditEventType
         
         for i in range(5):
             audit_log.log(AuditEventType.PHI_REDACTED, {"entity_count": i})
@@ -1060,8 +1060,8 @@ class TestAuditLogIntegrity:
     
     def test_audit_log_survives_restart(self, temp_data_dir):
         """Audit log should persist across database reopens."""
-        from chief_resident.storage.database import Database
-        from chief_resident.storage.audit import AuditLog, AuditEventType
+        from scrubiq.storage.database import Database
+        from scrubiq.storage.audit import AuditLog, AuditEventType
         
         db_path = temp_data_dir / "test.db"
         
@@ -1092,9 +1092,9 @@ class TestConcurrencySafety:
     
     def test_parallel_token_creation(self, temp_data_dir):
         """Parallel token creation should not cause duplicates."""
-        from chief_resident.storage.database import Database
-        from chief_resident.storage.tokens import TokenStore
-        from chief_resident.crypto.keys import KeyManager
+        from scrubiq.storage.database import Database
+        from scrubiq.storage.tokens import TokenStore
+        from scrubiq.crypto.keys import KeyManager
         
         db_path = temp_data_dir / "test.db"
         db = Database(db_path)
@@ -1146,7 +1146,7 @@ if HYPOTHESIS_AVAILABLE:
         @settings(max_examples=100, deadline=None)
         def test_redaction_never_increases_phi(self, text):
             """Redaction should never introduce new PHI."""
-            from chief_resident.sdk import redact
+            from scrubiq.sdk import redact
             
             result = redact(text)
             
@@ -1168,7 +1168,7 @@ if HYPOTHESIS_AVAILABLE:
         @settings(max_examples=50, deadline=None)
         def test_all_known_phi_redacted(self, phi_values):
             """Known PHI values should always be redacted."""
-            from chief_resident.sdk import redact
+            from scrubiq.sdk import redact
 
             # phi_values is a list of (text_with_label, phi_to_check) tuples
             text = " ".join(labeled for labeled, _ in phi_values)

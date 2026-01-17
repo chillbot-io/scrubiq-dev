@@ -12,9 +12,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from chief_resident.auth.pin import PinManager
-from chief_resident.auth.timeout import SessionTimeout
-from chief_resident.constants import MAX_PIN_LENGTH, MAX_LOCKOUT_MINUTES
+from scrubiq.auth.pin import PinManager
+from scrubiq.auth.timeout import SessionTimeout
+from scrubiq.constants import MAX_PIN_LENGTH, MAX_LOCKOUT_MINUTES
 
 
 # =============================================================================

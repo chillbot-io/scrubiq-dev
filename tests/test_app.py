@@ -15,7 +15,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from chief_resident.api.app import (
+from scrubiq.api.app import (
     create_app,
     RequestSizeLimitMiddleware,
     CSRFProtectionMiddleware,
@@ -24,9 +24,9 @@ from chief_resident.api.app import (
     ALLOWED_ORIGINS,
     MAX_REQUEST_BODY_SIZE,
 )
-from chief_resident.config import Config
-from chief_resident.core import ChiefResident
-from chief_resident.api.dependencies import set_chief_resident
+from scrubiq.config import Config
+from scrubiq.core import ScrubIQ
+from scrubiq.api.dependencies import set_scrubiq
 
 
 @pytest.fixture
@@ -267,7 +267,7 @@ class TestAppFactory:
         app = create_app(config)
 
         assert isinstance(app, FastAPI)
-        assert app.title == "Chief Resident"
+        assert app.title == "ScrubIQ"
 
     def test_create_app_includes_api_routes(self, config):
         """create_app includes API routes."""
@@ -361,7 +361,7 @@ class TestProductionMode:
         """OpenAPI docs are disabled in production mode."""
         with patch.dict(os.environ, {"PROD": "true"}):
             # Need to reimport to pick up env change
-            from chief_resident.api import app as app_module
+            from scrubiq.api import app as app_module
             # Reload won't work in test, so we test the create_app logic
             config = Config(data_dir=temp_dir)
 
@@ -386,27 +386,27 @@ class TestAllowedOrigins:
 
 
 class TestDependencyInjection:
-    """Test ChiefResident dependency injection."""
+    """Test ScrubIQ dependency injection."""
 
-    def test_set_chief_resident_works(self, config, temp_dir):
-        """set_chief_resident allows injecting CR instance."""
-        cr = ChiefResident(config)
+    def test_set_scrubiq_works(self, config, temp_dir):
+        """set_scrubiq allows injecting CR instance."""
+        cr = ScrubIQ(config)
 
-        set_chief_resident(cr)
+        set_scrubiq(cr)
 
-        from chief_resident.api.dependencies import get_chief_resident
-        retrieved = get_chief_resident()
+        from scrubiq.api.dependencies import get_scrubiq
+        retrieved = get_scrubiq()
         assert retrieved is cr
 
         # Cleanup
-        set_chief_resident(None)
+        set_scrubiq(None)
         cr.close()
 
     def test_require_unlocked_blocks_locked_session(self, config, temp_dir):
         """require_unlocked dependency blocks requests when locked."""
         app = create_app(config)
-        cr = ChiefResident(config)
-        set_chief_resident(cr)
+        cr = ScrubIQ(config)
+        set_scrubiq(cr)
 
         with TestClient(app, raise_server_exceptions=False) as client:
             # Try to access protected endpoint without unlocking
@@ -415,7 +415,7 @@ class TestDependencyInjection:
             assert response.status_code == 401
             assert "unlocked" in response.json()["detail"].lower()
 
-        set_chief_resident(None)
+        set_scrubiq(None)
         cr.close()
 
 

@@ -25,7 +25,7 @@ These are regex-based, no ML required. High precision, instant to implement.
 ### 1.1 Security Patterns (Highest ROI)
 
 ```python
-# chief_resident/detectors/secrets.py
+# scrubiq/detectors/secrets.py
 """Tier 3: Secret/credential detection via patterns."""
 
 import re
@@ -141,7 +141,7 @@ class SecretDetector(BaseDetector):
 ### 1.2 Financial Patterns
 
 ```python
-# chief_resident/detectors/financial.py
+# scrubiq/detectors/financial.py
 """Tier 2-3: Financial identifier detection."""
 
 import re
@@ -329,7 +329,7 @@ class FinancialDetector(BaseDetector):
 ### 1.3 Legal Patterns
 
 ```python
-# chief_resident/detectors/legal.py
+# scrubiq/detectors/legal.py
 """Tier 2: Legal document identifiers."""
 
 import re
@@ -418,7 +418,7 @@ class LegalDetector(BaseDetector):
 ### 1.4 HR Patterns
 
 ```python
-# chief_resident/detectors/hr.py
+# scrubiq/detectors/hr.py
 """Tier 2: HR/Employment sensitive data patterns."""
 
 import re
@@ -518,7 +518,7 @@ class HRDetector(BaseDetector):
 ### 1.5 Education Patterns
 
 ```python
-# chief_resident/detectors/education.py
+# scrubiq/detectors/education.py
 """Tier 2: FERPA-protected education records patterns."""
 
 import re
@@ -613,7 +613,7 @@ class EducationDetector(BaseDetector):
 ### 1.6 Registering New Detectors
 
 ```python
-# Update chief_resident/detectors/orchestrator.py
+# Update scrubiq/detectors/orchestrator.py
 
 # Add imports
 from .secrets import SecretDetector
@@ -3207,7 +3207,7 @@ if __name__ == "__main__":
 ### 4.1 BIZ-BERT Detector
 
 ```python
-# chief_resident/detectors/ml_bizbert.py
+# scrubiq/detectors/ml_bizbert.py
 """BIZ-BERT ML detector for business-sensitive entities."""
 
 import os

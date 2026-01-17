@@ -2,7 +2,7 @@
 Enhanced OCR Tests - Comprehensive Coverage
 ==========================================
 
-Tests for chief_resident/files/enhanced_ocr.py - enhanced OCR with layout awareness.
+Tests for scrubiq/files/enhanced_ocr.py - enhanced OCR with layout awareness.
 
 Key functionality tested:
 - EnhancedOCRResult dataclass
@@ -18,7 +18,7 @@ import pytest
 import numpy as np
 from unittest.mock import MagicMock
 
-from chief_resident.files.enhanced_ocr import (
+from scrubiq.files.enhanced_ocr import (
     EnhancedOCRResult,
     EnhancedOCRProcessor,
     improve_spacing_with_layout,
@@ -27,8 +27,8 @@ from chief_resident.files.enhanced_ocr import (
     _assemble_blocks,
     ID_CARD_TYPES,
 )
-from chief_resident.files.ocr import OCRBlock, OCRResult
-from chief_resident.files.document_templates import DocumentType
+from scrubiq.files.ocr import OCRBlock, OCRResult
+from scrubiq.files.document_templates import DocumentType
 
 
 # =============================================================================

@@ -16,10 +16,10 @@ import tempfile
 import os
 from pathlib import Path
 
-from chief_resident.storage.database import Database
-from chief_resident.storage.tokens import TokenStore
-from chief_resident.pipeline.entity_graph import EntityGraph
-from chief_resident.crypto.keys import KeyManager
+from scrubiq.storage.database import Database
+from scrubiq.storage.tokens import TokenStore
+from scrubiq.pipeline.entity_graph import EntityGraph
+from scrubiq.crypto.keys import KeyManager
 
 
 # =============================================================================

@@ -2,7 +2,7 @@
 Job Management Tests - Comprehensive Coverage
 =============================================
 
-Tests for chief_resident/files/jobs.py - async job management.
+Tests for scrubiq/files/jobs.py - async job management.
 
 Key functionality tested:
 - JobStatus enum
@@ -21,12 +21,12 @@ from datetime import datetime, timezone, timedelta
 from typing import List
 import pytest
 
-from chief_resident.files.jobs import (
+from scrubiq.files.jobs import (
     JobStatus,
     FileJob,
     JobManager,
 )
-from chief_resident.types import Span, Tier
+from scrubiq.types import Span, Tier
 
 
 # =============================================================================

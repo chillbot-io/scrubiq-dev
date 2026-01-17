@@ -1,4 +1,4 @@
-# Chief Resident Pipeline Architecture
+# ScrubIQ Pipeline Architecture
 
 ## 30,000 Foot View
 
@@ -268,7 +268,7 @@
 │  │  • Full UI          │  │  • REST API         │  │  • Python native    │     │
 │  │  • File drag/drop   │  │  • Kubernetes-ready │  │  • One-liner usage  │     │
 │  │                     │  │                     │  │                     │     │
-│  │  chief-resident     │  │  chief-resident     │  │  from chief_resident│     │
+│  │  scrubiq     │  │  scrubiq     │  │  from scrubiq│     │
 │  │                     │  │  --server           │  │  import redact      │     │
 │  └─────────────────────┘  └─────────────────────┘  └─────────────────────┘     │
 │                                                                                  │

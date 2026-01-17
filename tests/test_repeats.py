@@ -8,7 +8,7 @@ Tests follow hardcore principle:
 
 import pytest
 
-from chief_resident.pipeline.repeats import (
+from scrubiq.pipeline.repeats import (
     expand_repeated_values,
     IntervalSet,
     REPEAT_ELIGIBLE_TYPES,
@@ -16,7 +16,7 @@ from chief_resident.pipeline.repeats import (
     _has_overlap,
     _unify_name_types,
 )
-from chief_resident.types import Span, Tier
+from scrubiq.types import Span, Tier
 
 
 def make_span(

@@ -2,7 +2,7 @@
 Entity Graph Tests - Comprehensive Coverage
 ============================================
 
-Tests for chief_resident/pipeline/entity_graph.py - zero-PHI entity tracking.
+Tests for scrubiq/pipeline/entity_graph.py - zero-PHI entity tracking.
 
 Key functionality tested:
 - Entity registration and token management
@@ -17,7 +17,7 @@ Run with: pytest tests/test_entity_graph.py -v
 import pytest
 from unittest.mock import MagicMock
 
-from chief_resident.pipeline.entity_graph import EntityGraph
+from scrubiq.pipeline.entity_graph import EntityGraph
 
 
 # =============================================================================

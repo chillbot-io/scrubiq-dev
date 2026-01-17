@@ -2,7 +2,7 @@
 Layout Module Tests - Comprehensive Coverage
 ============================================
 
-Tests for chief_resident/files/layout.py - layout-aware OCR post-processing.
+Tests for scrubiq/files/layout.py - layout-aware OCR post-processing.
 
 Note: This module is deprecated in favor of enhanced_ocr.py and document_templates.py.
 Tests ensure backward compatibility until full migration.
@@ -23,7 +23,7 @@ import pytest
 # Suppress deprecation warnings for these tests since we're testing a deprecated module
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", DeprecationWarning)
-    from chief_resident.files.layout import (
+    from scrubiq.files.layout import (
         detect_document_type,
         clean_field_codes,
         clean_ocr_artifacts,
@@ -42,7 +42,7 @@ with warnings.catch_warnings():
         INSURANCE_PHI_FIELDS,
     )
 
-from chief_resident.files.ocr import OCRBlock, OCRResult
+from scrubiq.files.ocr import OCRBlock, OCRResult
 
 
 # =============================================================================

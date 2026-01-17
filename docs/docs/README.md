@@ -4,7 +4,7 @@ This update makes unlock fast and shows a "thinking" animation while models load
 
 ## Changes
 
-### Backend (`chief_resident/core.py`)
+### Backend (`scrubiq/core.py`)
 - **No longer blocks** on model loading during `redact()`
 - If models still loading, raises `RuntimeError("MODELS_LOADING")` immediately
 - Unlock is now fast (~1s for KDF), models load in background thread
@@ -25,8 +25,8 @@ This update makes unlock fast and shows a "thinking" animation while models load
 Copy these files over your existing installation:
 
 ```
-chief-resident/
-├── chief_resident/
+scrubiq/
+├── scrubiq/
 │   └── core.py              ← Replace
 └── ui/
     └── src/

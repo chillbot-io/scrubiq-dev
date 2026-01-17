@@ -2,7 +2,7 @@
 Storage Audit Tests - Comprehensive Coverage
 ============================================
 
-Tests for chief_resident/storage/audit.py - hash-chained audit log.
+Tests for scrubiq/storage/audit.py - hash-chained audit log.
 
 Key functionality tested:
 - Hash chain computation
@@ -25,9 +25,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from chief_resident.storage.audit import AuditLog
-from chief_resident.storage.database import Database
-from chief_resident.types import AuditEventType
+from scrubiq.storage.audit import AuditLog
+from scrubiq.storage.database import Database
+from scrubiq.types import AuditEventType
 
 
 # =============================================================================

@@ -21,7 +21,7 @@ Tests cover:
 import pytest
 import time
 
-from chief_resident.detectors.government import GovernmentDetector
+from scrubiq.detectors.government import GovernmentDetector
 
 
 @pytest.fixture
