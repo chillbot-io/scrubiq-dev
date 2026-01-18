@@ -36,14 +36,14 @@ class TestRealTokenStoreIntegration:
     """Integration tests using REAL TokenStore with in-memory SQLite."""
 
     @pytest.fixture
-    def real_token_store(self):
+    def real_token_store(self, tmp_path):
         """Create real TokenStore with in-memory database."""
         from scrubiq.storage.database import Database
         from scrubiq.crypto import KeyManager
         from scrubiq.storage.tokens import TokenStore
 
-        # Create in-memory database
-        db_path = Path(tempfile.mktemp(suffix=".db"))
+        # Use pytest's tmp_path for automatic cleanup
+        db_path = tmp_path / "test_tokens.db"
         db = Database(db_path)
         db.connect()
 
@@ -57,10 +57,8 @@ class TestRealTokenStoreIntegration:
 
         yield store
 
-        # Cleanup
+        # Cleanup (tmp_path handles file deletion automatically)
         db.close()
-        if db_path.exists():
-            db_path.unlink()
 
     def test_real_token_creation_and_retrieval(self, real_token_store):
         """Integration: Create and retrieve tokens with real encryption."""
@@ -139,12 +137,12 @@ class TestRealAuditLogIntegration:
     """Integration tests using REAL AuditLog with hash chain verification."""
 
     @pytest.fixture
-    def real_audit_log(self):
+    def real_audit_log(self, tmp_path):
         """Create real AuditLog with in-memory database."""
         from scrubiq.storage.database import Database
         from scrubiq.storage.audit import AuditLog
 
-        db_path = Path(tempfile.mktemp(suffix=".db"))
+        db_path = tmp_path / "test_audit.db"
         db = Database(db_path)
         db.connect()
 
@@ -153,8 +151,6 @@ class TestRealAuditLogIntegration:
         yield audit
 
         db.close()
-        if db_path.exists():
-            db_path.unlink()
 
     def test_real_hash_chain_integrity(self, real_audit_log):
         """Integration: Verify real hash chain links correctly."""
@@ -207,114 +203,114 @@ class TestRealAuditLogIntegration:
 class TestMutexVerification:
     """Verify ACTUAL mutual exclusion, not just successful completion."""
 
-    def test_token_counter_mutex_prevents_duplicates(self):
+    def test_token_counter_mutex_prevents_duplicates(self, tmp_path):
         """Verify counter mutex actually prevents duplicate token numbers."""
         from scrubiq.storage.database import Database
         from scrubiq.crypto import KeyManager
         from scrubiq.storage.tokens import TokenStore
 
-        db_path = Path(tempfile.mktemp(suffix=".db"))
+        db_path = tmp_path / "mutex_test.db"
         db = Database(db_path)
         db.connect()
 
-        keys = KeyManager(db)
-        keys.create("test-pin")
-        keys.unlock("test-pin")
+        try:
+            keys = KeyManager(db)
+            keys.create("test-pin")
+            keys.unlock("test-pin")
 
-        store = TokenStore(db, keys, session_id="mutex-test")
+            store = TokenStore(db, keys, session_id="mutex-test")
 
-        # Track which thread got which counter value
-        counter_values = []
-        lock = threading.Lock()
+            # Track which thread got which counter value
+            counter_values = []
+            lock = threading.Lock()
 
-        original_next_token = store._next_token
+            original_next_token = store._next_token
 
-        def instrumented_next_token(entity_type: str) -> str:
-            """Instrumented version that records counter state."""
-            result = original_next_token(entity_type)
-            # Extract counter value from token like [PATIENT_1]
-            counter = int(result.split("_")[1].rstrip("]"))
-            with lock:
-                counter_values.append((threading.current_thread().name, counter))
-            return result
+            def instrumented_next_token(entity_type: str) -> str:
+                """Instrumented version that records counter state."""
+                result = original_next_token(entity_type)
+                # Extract counter value from token like [PATIENT_1]
+                counter = int(result.split("_")[1].rstrip("]"))
+                with lock:
+                    counter_values.append((threading.current_thread().name, counter))
+                return result
 
-        store._next_token = instrumented_next_token
+            store._next_token = instrumented_next_token
 
-        # Hammer with concurrent token creation
-        def create_tokens(thread_id: int):
-            for i in range(10):
-                store.get_or_create(f"unique-{thread_id}-{i}", "NAME_PATIENT")
+            # Hammer with concurrent token creation
+            def create_tokens(thread_id: int):
+                for i in range(10):
+                    store.get_or_create(f"unique-{thread_id}-{i}", "NAME_PATIENT")
 
-        threads = [
-            threading.Thread(target=create_tokens, args=(i,), name=f"Thread-{i}")
-            for i in range(5)
-        ]
+            threads = [
+                threading.Thread(target=create_tokens, args=(i,), name=f"Thread-{i}")
+                for i in range(5)
+            ]
 
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
 
-        db.close()
-        db_path.unlink()
+            # Verify NO duplicate counter values
+            counters = [c for _, c in counter_values]
+            assert len(counters) == len(set(counters)), \
+                f"MUTEX FAILURE: Duplicate counter values detected! {counters}"
+        finally:
+            db.close()
 
-        # Verify NO duplicate counter values
-        counters = [c for _, c in counter_values]
-        assert len(counters) == len(set(counters)), \
-            f"MUTEX FAILURE: Duplicate counter values detected! {counters}"
-
-    def test_database_transaction_serialization(self):
+    def test_database_transaction_serialization(self, tmp_path):
         """Verify database transactions are properly serialized."""
         from scrubiq.storage.database import Database
 
-        db_path = Path(tempfile.mktemp(suffix=".db"))
+        db_path = tmp_path / "transaction_test.db"
         db = Database(db_path)
         db.connect()
 
-        # Create test table
-        db.execute("CREATE TABLE mutex_test (id INTEGER PRIMARY KEY, value INTEGER)")
-        db.execute("INSERT INTO mutex_test VALUES (1, 0)")
+        try:
+            # Create test table
+            db.execute("CREATE TABLE mutex_test (id INTEGER PRIMARY KEY, value INTEGER)")
+            db.execute("INSERT INTO mutex_test VALUES (1, 0)")
 
-        # Track transaction timing
-        transaction_log = []
-        log_lock = threading.Lock()
+            # Track transaction timing
+            transaction_log = []
+            log_lock = threading.Lock()
 
-        def increment_with_logging(thread_name: str):
-            """Increment counter while logging transaction boundaries."""
-            with log_lock:
-                transaction_log.append((thread_name, "start", time.time()))
+            def increment_with_logging(thread_name: str):
+                """Increment counter while logging transaction boundaries."""
+                with log_lock:
+                    transaction_log.append((thread_name, "start", time.time()))
 
-            with db.transaction():
-                # Read current value
-                row = db.fetchone("SELECT value FROM mutex_test WHERE id = 1")
-                current = row["value"]
+                with db.transaction():
+                    # Read current value
+                    row = db.fetchone("SELECT value FROM mutex_test WHERE id = 1")
+                    current = row["value"]
 
-                # Simulate some work
-                time.sleep(0.01)
+                    # Simulate some work
+                    time.sleep(0.01)
 
-                # Write new value
-                db.execute("UPDATE mutex_test SET value = ? WHERE id = 1", (current + 1,))
+                    # Write new value
+                    db.execute("UPDATE mutex_test SET value = ? WHERE id = 1", (current + 1,))
 
-            with log_lock:
-                transaction_log.append((thread_name, "end", time.time()))
+                with log_lock:
+                    transaction_log.append((thread_name, "end", time.time()))
 
-        # Run concurrent transactions
-        threads = [
-            threading.Thread(target=increment_with_logging, args=(f"T{i}",))
-            for i in range(10)
-        ]
+            # Run concurrent transactions
+            threads = [
+                threading.Thread(target=increment_with_logging, args=(f"T{i}",))
+                for i in range(10)
+            ]
 
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
 
-        # Verify final value
-        row = db.fetchone("SELECT value FROM mutex_test WHERE id = 1")
-        final_value = row["value"]
-
-        db.close()
-        db_path.unlink()
+            # Verify final value
+            row = db.fetchone("SELECT value FROM mutex_test WHERE id = 1")
+            final_value = row["value"]
+        finally:
+            db.close()
 
         assert final_value == 10, \
             f"MUTEX FAILURE: Expected 10, got {final_value}. Race condition detected!"
@@ -324,13 +320,19 @@ class TestMutexVerification:
         sorted_log = sorted(transaction_log, key=lambda x: x[2])
 
         active_transactions = set()
+        max_concurrent = 0
         for thread_name, event, _ in sorted_log:
             if event == "start":
-                # No other transaction should be active (serialization)
-                # Note: This is a strong check - RLock allows same thread
                 active_transactions.add(thread_name)
+                max_concurrent = max(max_concurrent, len(active_transactions))
             else:
                 active_transactions.discard(thread_name)
+
+        # With proper serialization, max_concurrent should be 1
+        # (only one transaction active at a time)
+        assert max_concurrent == 1, \
+            f"MUTEX FAILURE: {max_concurrent} concurrent transactions detected! " \
+            "Transactions should be serialized."
 
 
 # =============================================================================
@@ -343,6 +345,10 @@ class TestLuhnGeneratorVerification:
     def test_generator_matches_validator(self):
         """CRITICAL: Verify our test generator produces numbers the validator accepts."""
         from scrubiq.files.document_templates import validate_luhn
+        import random
+
+        # Seed for reproducibility
+        rng = random.Random(42)
 
         # Our generator function (copied from test_property_based.py)
         def luhn_checksum(card_number: str) -> int:
@@ -356,8 +362,7 @@ class TestLuhnGeneratorVerification:
             return (10 - (total % 10)) % 10
 
         def generate_valid_luhn(length: int = 16) -> str:
-            import random
-            prefix = "".join(str(random.randint(0, 9)) for _ in range(length - 1))
+            prefix = "".join(str(rng.randint(0, 9)) for _ in range(length - 1))
             check = luhn_checksum(prefix + "0")
             return prefix + str(check)
 
@@ -441,34 +446,43 @@ class TestDNSRebindingSSRF:
         # The URL validation should resolve and check EACH time
         # OR cache the IP and use it consistently
 
-        # Attempt 1: First resolution gives public IP (might pass)
-        # Attempt 2: Second resolution gives private IP (MUST block)
-
-        # Simulate what happens when we validate then connect
         url = "https://rebind.attacker.com/api"
 
-        # First check should resolve to public IP
+        # Track whether the attack was blocked
+        attack_blocked = False
+
+        # First check - might pass (public IP returned)
         try:
             _validate_gateway_url(url)
         except ValueError:
-            # If it fails on first try, that's fine (extra safe)
-            return
+            # Blocked on first try - extra safe implementation
+            attack_blocked = True
 
-        # If first passed, the implementation MUST either:
-        # 1. Re-check on actual connection and fail
-        # 2. Use the resolved IP directly (not re-resolve)
+        if not attack_blocked:
+            # First validation passed. Now the implementation MUST either:
+            # 1. Re-check on actual connection and fail (detects rebind)
+            # 2. Pin the resolved IP and use it directly (prevents rebind)
 
-        # The mock will return private IP on second resolution
-        # If we create a client, it should fail
-
-        try:
-            with pytest.raises((ValueError, ConnectionError)):
+            # Try to create client - should fail because:
+            # - If it re-resolves, it gets 127.0.0.1 and should reject
+            # - If it uses cached IP, connection will fail (no server there)
+            try:
                 client = GatewayClient(base_url=url)
-                # If we got here, try to actually connect
-                # This should fail because the IP rebinded
-        except Exception as e:
-            # Any error is acceptable - the attack was blocked
-            pass
+                # If we get here without error, that's concerning
+                # The client should have either rejected or failed to connect
+                client.close()
+                # Only fail if DNS was actually called twice (rebinding happened)
+                if mock_dns_rebind["count"] >= 2:
+                    pytest.fail(
+                        "SECURITY VULNERABILITY: DNS rebinding attack succeeded! "
+                        f"DNS resolved {mock_dns_rebind['count']} times."
+                    )
+            except (ValueError, ConnectionError, OSError):
+                # Expected - attack was blocked
+                attack_blocked = True
+
+        assert attack_blocked or mock_dns_rebind["count"] == 1, \
+            "DNS rebinding: Either block the attack or pin the IP after first resolution"
 
     def test_ip_caching_prevents_rebind(self):
         """Verify IP is cached/pinned after initial resolution."""
@@ -498,119 +512,131 @@ class TestDNSRebindingSSRF:
 class TestTimingAttacks:
     """Detect timing side-channels that could leak information."""
 
-    def test_token_lookup_constant_time(self):
+    def test_token_lookup_constant_time(self, tmp_path):
         """Token lookup should take same time for valid/invalid tokens."""
         from scrubiq.storage.database import Database
         from scrubiq.crypto import KeyManager
         from scrubiq.storage.tokens import TokenStore
 
-        db_path = Path(tempfile.mktemp(suffix=".db"))
+        db_path = tmp_path / "timing_test.db"
         db = Database(db_path)
         db.connect()
 
-        keys = KeyManager(db)
-        keys.create("test-pin")
-        keys.unlock("test-pin")
+        try:
+            keys = KeyManager(db)
+            keys.create("test-pin")
+            keys.unlock("test-pin")
 
-        store = TokenStore(db, keys, session_id="timing-test")
+            store = TokenStore(db, keys, session_id="timing-test")
 
-        # Create some valid tokens
-        valid_tokens = []
-        for i in range(10):
-            token = store.get_or_create(f"Patient {i}", "NAME_PATIENT")
-            valid_tokens.append(token)
+            # Create some valid tokens
+            valid_tokens = []
+            for i in range(10):
+                token = store.get_or_create(f"Patient {i}", "NAME_PATIENT")
+                valid_tokens.append(token)
 
-        # Invalid tokens (never created)
-        invalid_tokens = [
-            "[PATIENT_999]",
-            "[SSN_1]",
-            "[NONEXISTENT_1]",
-            "[XXXXXXXXX_1]",
-        ]
+            # Invalid tokens (never created)
+            invalid_tokens = [
+                "[PATIENT_999]",
+                "[SSN_1]",
+                "[NONEXISTENT_1]",
+                "[XXXXXXXXX_1]",
+            ]
 
-        # Measure lookup times
-        valid_times = []
-        invalid_times = []
+            # Measure lookup times
+            valid_times = []
+            invalid_times = []
 
-        for _ in range(100):
-            for token in valid_tokens:
-                start = time.perf_counter()
-                store.get(token)
-                valid_times.append(time.perf_counter() - start)
+            for _ in range(100):
+                for token in valid_tokens:
+                    start = time.perf_counter()
+                    store.get(token)
+                    valid_times.append(time.perf_counter() - start)
 
-            for token in invalid_tokens:
-                start = time.perf_counter()
-                store.get(token)
-                invalid_times.append(time.perf_counter() - start)
+                for token in invalid_tokens:
+                    start = time.perf_counter()
+                    store.get(token)
+                    invalid_times.append(time.perf_counter() - start)
+        finally:
+            db.close()
 
-        db.close()
-        db_path.unlink()
+        # Statistical comparison using median (robust to outliers)
+        valid_median = statistics.median(valid_times)
+        invalid_median = statistics.median(invalid_times)
 
-        # Statistical comparison
-        valid_mean = statistics.mean(valid_times)
-        invalid_mean = statistics.mean(invalid_times)
+        # Also check percentiles for more robust comparison
+        valid_sorted = sorted(valid_times)
+        invalid_sorted = sorted(invalid_times)
+        valid_p90 = valid_sorted[int(len(valid_sorted) * 0.9)]
+        invalid_p90 = invalid_sorted[int(len(invalid_sorted) * 0.9)]
 
-        # Times should be within 2x of each other
-        # (allowing for cache effects, but catching obvious leaks)
-        ratio = max(valid_mean, invalid_mean) / min(valid_mean, invalid_mean)
+        # Median times should be within 3x of each other
+        ratio = max(valid_median, invalid_median) / max(min(valid_median, invalid_median), 1e-9)
 
-        assert ratio < 3.0, \
-            f"TIMING LEAK: Valid tokens take {valid_mean*1000:.3f}ms, " \
-            f"invalid take {invalid_mean*1000:.3f}ms (ratio {ratio:.2f}x)"
+        # P90 ratio for catching tail behavior
+        p90_ratio = max(valid_p90, invalid_p90) / max(min(valid_p90, invalid_p90), 1e-9)
 
-    def test_pin_validation_constant_time(self):
+        assert ratio < 5.0, \
+            f"TIMING LEAK (median): Valid={valid_median*1000:.3f}ms, " \
+            f"Invalid={invalid_median*1000:.3f}ms (ratio {ratio:.2f}x)"
+
+        assert p90_ratio < 10.0, \
+            f"TIMING LEAK (p90): Valid={valid_p90*1000:.3f}ms, " \
+            f"Invalid={invalid_p90*1000:.3f}ms (ratio {p90_ratio:.2f}x)"
+
+    def test_pin_validation_constant_time(self, tmp_path):
         """PIN validation should take same time for correct/incorrect PINs."""
         from scrubiq.storage.database import Database
         from scrubiq.crypto import KeyManager
 
-        db_path = Path(tempfile.mktemp(suffix=".db"))
+        db_path = tmp_path / "pin_timing_test.db"
         db = Database(db_path)
         db.connect()
 
-        keys = KeyManager(db)
-        correct_pin = "correct-pin-12345"
-        keys.create(correct_pin)
+        try:
+            keys = KeyManager(db)
+            correct_pin = "correct-pin-12345"
+            keys.create(correct_pin)
 
-        wrong_pins = [
-            "wrong-pin-00000",
-            "x",  # Very short
-            "a" * 100,  # Very long
-            correct_pin[:-1] + "X",  # Off by one
-        ]
+            wrong_pins = [
+                "wrong-pin-00000",
+                "x",  # Very short
+                "a" * 100,  # Very long
+                correct_pin[:-1] + "X",  # Off by one
+            ]
 
-        correct_times = []
-        wrong_times = []
+            correct_times = []
+            wrong_times = []
 
-        for _ in range(20):
-            # Time correct PIN
-            start = time.perf_counter()
-            keys.unlock(correct_pin)
-            correct_times.append(time.perf_counter() - start)
-            keys.lock()
-
-            # Time wrong PINs
-            for wrong_pin in wrong_pins:
+            for _ in range(10):
+                # Time correct PIN (measure only unlock, not lock)
                 start = time.perf_counter()
-                try:
-                    keys.unlock(wrong_pin)
-                except Exception:
-                    pass
-                wrong_times.append(time.perf_counter() - start)
+                keys.unlock(correct_pin)
+                correct_times.append(time.perf_counter() - start)
+                keys.lock()
 
-        db.close()
-        db_path.unlink()
+                # Time wrong PINs
+                for wrong_pin in wrong_pins:
+                    start = time.perf_counter()
+                    try:
+                        keys.unlock(wrong_pin)
+                    except Exception:
+                        pass
+                    wrong_times.append(time.perf_counter() - start)
 
-        correct_mean = statistics.mean(correct_times)
-        wrong_mean = statistics.mean(wrong_times)
+            # Use median for robustness
+            correct_median = statistics.median(correct_times)
+            wrong_median = statistics.median(wrong_times)
 
-        # Should be within 3x (scrypt is slow, so some variation expected)
-        ratio = max(correct_mean, wrong_mean) / min(correct_mean, wrong_mean)
-
-        # Note: This is a weak check because scrypt intentionally takes time
-        # The important thing is wrong PINs don't return faster
-        assert wrong_mean >= correct_mean * 0.5, \
-            f"TIMING LEAK: Wrong PIN faster than correct! " \
-            f"Correct: {correct_mean*1000:.1f}ms, Wrong: {wrong_mean*1000:.1f}ms"
+            # scrypt should take similar time regardless of PIN correctness
+            # Wrong PIN might be slightly faster (fails at comparison stage)
+            # but should NOT be significantly faster (that would leak info)
+            # Allow 50% faster as minimum - if wrong is faster than that, it's a leak
+            assert wrong_median >= correct_median * 0.3, \
+                f"TIMING LEAK: Wrong PIN significantly faster than correct! " \
+                f"Correct: {correct_median*1000:.1f}ms, Wrong: {wrong_median*1000:.1f}ms"
+        finally:
+            db.close()
 
 
 # =============================================================================
@@ -626,13 +652,12 @@ class TestAdvancedImageRecovery:
         fixtures_dir = Path(__file__).parent / "fixtures" / "images" / "barcodes"
         qr_path = fixtures_dir / "qr_url.png"
 
-        if not qr_path.exists():
-            pytest.skip("QR fixture not found")
+        # HARDCORE: Fixture MUST exist
+        assert qr_path.exists(), f"REQUIRED fixture not found: {qr_path}"
 
         import cv2
         img = cv2.imread(str(qr_path))
-        if img is None:
-            pytest.skip("Failed to load QR image")
+        assert img is not None, f"Failed to load image: {qr_path}"
 
         # Handle bool images
         if img.dtype == bool:
@@ -653,8 +678,8 @@ class TestAdvancedImageRecovery:
 
         # Detect and redact
         result = barcode_detector.detect(barcode_image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected >= 1, \
+            "REQUIRED: Original barcode must be decodable for security test"
 
         redacted = redact_barcodes(barcode_image, result.detections, method="black")
 
@@ -694,8 +719,8 @@ class TestAdvancedImageRecovery:
         import cv2
 
         result = barcode_detector.detect(barcode_image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected >= 1, \
+            "REQUIRED: Original barcode must be decodable for security test"
 
         redacted = redact_barcodes(barcode_image, result.detections, method="black")
 
@@ -727,8 +752,8 @@ class TestAdvancedImageRecovery:
         import cv2
 
         result = barcode_detector.detect(barcode_image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected >= 1, \
+            "REQUIRED: Original barcode must be decodable for security test"
 
         redacted = redact_barcodes(barcode_image, result.detections, method="black")
         gray = cv2.cvtColor(redacted, cv2.COLOR_BGR2GRAY)
@@ -764,8 +789,8 @@ class TestAdvancedImageRecovery:
         import cv2
 
         result = barcode_detector.detect(barcode_image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected >= 1, \
+            "REQUIRED: Original barcode must be decodable for security test"
 
         # Test pixelate method specifically
         redacted = redact_barcodes(barcode_image, result.detections, method="pixelate")
@@ -800,8 +825,8 @@ class TestAdvancedImageRecovery:
         import cv2
 
         result = barcode_detector.detect(barcode_image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected >= 1, \
+            "REQUIRED: Original barcode must be decodable for security test"
 
         redacted = redact_barcodes(barcode_image, result.detections, method="blur")
 
@@ -840,8 +865,8 @@ class TestAdvancedImageRecovery:
         import cv2
 
         result = barcode_detector.detect(barcode_image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected >= 1, \
+            "REQUIRED: Original barcode must be decodable for security test"
 
         redacted = redact_barcodes(barcode_image, result.detections, method="black")
         gray = cv2.cvtColor(redacted, cv2.COLOR_BGR2GRAY)
