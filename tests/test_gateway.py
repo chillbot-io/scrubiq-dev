@@ -177,6 +177,62 @@ class TestURLValidation:
         assert client is not None
         client.close()
 
+    # =========================================================================
+    # ADVANCED SSRF BYPASS ATTEMPTS - These MUST be blocked
+    # =========================================================================
+
+    @pytest.mark.parametrize("hostname,desc", [
+        # IPv6 private/reserved ranges
+        ("::ffff:127.0.0.1", "IPv4-mapped IPv6 loopback"),
+        ("::ffff:10.0.0.1", "IPv4-mapped IPv6 private"),
+        ("::ffff:192.168.1.1", "IPv4-mapped IPv6 private"),
+        ("fe80::1", "IPv6 link-local"),
+        ("fc00::1", "IPv6 unique local (fc00::/7)"),
+        ("fd00::1", "IPv6 unique local (fd00::/8)"),
+        # Hex/octal IP notation bypass attempts
+        ("0x7f.0.0.1", "Hex notation loopback"),
+        ("0177.0.0.1", "Octal notation loopback"),
+        ("0x7f000001", "Full hex loopback"),
+        ("2130706433", "Decimal IP loopback (127.0.0.1)"),
+        # Variations
+        ("127.0.0.1.nip.io", "nip.io bypass"),
+        ("127.0.0.1.xip.io", "xip.io bypass"),
+        ("localtest.me", "localtest.me bypass"),
+        # Subdomain tricks
+        ("127.0.0.1.evil.com", "Subdomain with IP"),
+        ("localhost.evil.com", "localhost subdomain"),
+        # Case variations
+        ("LOCALHOST", "uppercase localhost"),
+        ("Localhost", "mixed case localhost"),
+        # Zero IP variations
+        ("0.0.0.0", "all-zeros IP"),
+        ("0", "shorthand zero"),
+    ])
+    def test_ssrf_bypass_attempts_blocked(self, hostname: str, desc: str):
+        """SECURITY: Various SSRF bypass techniques must be blocked."""
+        # _is_private_ip should catch these
+        result = _is_private_ip(hostname)
+        assert result is True, f"SSRF VULNERABILITY: {desc} ({hostname}) not blocked!"
+
+    @pytest.mark.parametrize("url", [
+        # URL-encoded bypasses
+        "https://%31%32%37.0.0.1/api",  # URL-encoded 127
+        "https://127.0.0.%31/api",  # Partial URL encoding
+        # Different schemes that might bypass
+        "https://127.0.0.1:443/api",  # Explicit port
+        "https://127.0.0.1:8080/api",  # Different port
+        # Userinfo bypasses
+        "https://user@127.0.0.1/api",  # Basic auth in URL
+        "https://user:pass@127.0.0.1/api",  # Full auth in URL
+        # Path/fragment bypasses
+        "https://127.0.0.1/api#@evil.com",  # Fragment injection
+        "https://127.0.0.1\\@evil.com/api",  # Backslash confusion
+    ])
+    def test_url_bypass_techniques_blocked(self, url: str):
+        """SECURITY: URL manipulation techniques must not bypass validation."""
+        with pytest.raises(ValueError):
+            _validate_gateway_url(url)
+
 
 # =============================================================================
 # MODEL VALIDATION TESTS

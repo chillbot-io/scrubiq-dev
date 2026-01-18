@@ -193,6 +193,26 @@ class TestLuhnProperties:
         result = validate_luhn(text)
         assert isinstance(result, bool)
 
+    @given(valid_luhn_numbers())
+    def test_transposing_adjacent_digits_invalidates(self, number: str):
+        """Property: Transposing adjacent digits invalidates Luhn check.
+
+        Luhn is specifically designed to catch transposition errors,
+        which are the most common human data entry errors.
+        """
+        # Try all adjacent transpositions
+        for pos in range(len(number) - 1):
+            if number[pos] != number[pos + 1]:  # Only different digits
+                # Swap adjacent digits
+                transposed = (
+                    number[:pos] +
+                    number[pos + 1] +
+                    number[pos] +
+                    number[pos + 2:]
+                )
+                assert validate_luhn(transposed) is False, \
+                    f"Luhn should detect transposition: {number} -> {transposed}"
+
 
 # =============================================================================
 # MBI VALIDATION PROPERTIES
@@ -319,6 +339,23 @@ class TestDEAProperties:
     def test_long_dea_is_invalid(self, dea: str):
         """Property: DEA with more than 9 characters is invalid."""
         assert validate_dea(dea) is False
+
+    @given(valid_dea())
+    def test_changing_any_digit_invalidates_dea(self, dea: str):
+        """Property: Changing any single digit invalidates DEA check.
+
+        DEA checksum should detect single-digit errors in the numeric portion.
+        """
+        # DEA format: 2 letters + 7 digits (6 + check)
+        # Change digits at positions 2-8 (the numeric part)
+        for pos in range(2, 9):
+            original_char = dea[pos]
+            if original_char.isdigit():
+                # Change to different digit
+                new_digit = str((int(original_char) + 1) % 10)
+                corrupted = dea[:pos] + new_digit + dea[pos+1:]
+                assert validate_dea(corrupted) is False, \
+                    f"DEA should detect single-digit error: {dea} -> {corrupted}"
 
 
 # =============================================================================
@@ -457,6 +494,65 @@ class TestTokenSecurityProperties:
         # CRITICAL: Token must not contain the original PHI
         assert phi_value not in token, \
             f"SECURITY VIOLATION: Token contains original PHI! Token: {token}, PHI: {phi_value}"
+
+    @pytest.mark.parametrize("adversarial_phi", [
+        # PHI that looks like tokens
+        "[NAME_1]",
+        "[SSN_123]",
+        "[PATIENT_42]",
+        "[REDACTED]",
+        # PHI with special characters
+        "John]; DROP TABLE tokens;--",  # SQL injection attempt
+        "John<script>alert(1)</script>",  # XSS attempt
+        "${PHI}",  # Template injection
+        "{{patient.ssn}}",  # Template injection
+        "John\x00Smith",  # Null byte injection
+        # PHI that could confuse parsing
+        "NAME: John Smith",
+        "token=[PATIENT_1]",
+        # Empty-ish values
+        "   ",  # Whitespace only
+        "\t\n",  # Tab/newline
+    ])
+    def test_adversarial_phi_handled_safely(self, adversarial_phi: str):
+        """SECURITY: Adversarial PHI inputs must be handled safely."""
+        from scrubiq.tokens.store import TokenStore
+
+        store = TokenStore()
+
+        # Should not crash
+        token = store.get_or_create(adversarial_phi, "NAME")
+
+        # Token must be valid format
+        assert token.startswith("["), f"Token malformed: {token}"
+        assert token.endswith("]"), f"Token malformed: {token}"
+
+        # Token must not contain the adversarial input verbatim
+        if adversarial_phi.strip():
+            assert adversarial_phi not in token, \
+                f"SECURITY: Adversarial PHI leaked into token: {token}"
+
+    def test_token_collision_resistance(self):
+        """SECURITY: Different PHI values must not produce same token."""
+        from scrubiq.tokens.store import TokenStore
+
+        store = TokenStore()
+
+        # Generate many unique PHI values
+        phi_values = [
+            f"Patient{i} Name{i}" for i in range(100)
+        ] + [
+            f"123-45-{i:04d}" for i in range(100)  # SSN-like
+        ] + [
+            f"john.smith{i}@example.com" for i in range(50)  # Email-like
+        ]
+
+        tokens = set()
+        for phi in phi_values:
+            token = store.get_or_create(phi, "TEST")
+            assert token not in tokens, \
+                f"SECURITY VIOLATION: Token collision detected! Token {token} already exists"
+            tokens.add(token)
 
 
 # =============================================================================

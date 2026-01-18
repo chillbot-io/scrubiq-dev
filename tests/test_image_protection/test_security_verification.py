@@ -139,8 +139,8 @@ class TestBarcodeSecurityVerification:
     def test_linear_barcodes_undecodable_after_redaction(self, barcode_detector, barcode_file):
         """CRITICAL: All barcode types must be undecodable after black redaction."""
         barcode_path = BARCODES_DIR / barcode_file
-        if not barcode_path.exists():
-            pytest.skip(f"Fixture {barcode_file} not found")
+        # HARDCORE: Fixture must exist - no skipping
+        assert barcode_path.exists(), f"REQUIRED fixture not found: {barcode_file}"
 
         image = load_image(barcode_path)
 
@@ -162,11 +162,10 @@ class TestBarcodeSecurityVerification:
         images = []
         for barcode_file in ["qr_url.png", "code128.png"]:
             path = BARCODES_DIR / barcode_file
-            if path.exists():
-                images.append(load_image(path))
+            assert path.exists(), f"REQUIRED fixture: {barcode_file}"
+            images.append(load_image(path))
 
-        if len(images) < 2:
-            pytest.skip("Need at least 2 barcode fixtures")
+        assert len(images) >= 2, "REQUIRED: at least 2 barcode fixtures"
 
         # Combine into single image
         combined = np.hstack([cv2.resize(img, (200, 200)) for img in images])
@@ -212,8 +211,7 @@ class TestMetadataSecurityVerification:
     def test_gps_bytes_not_in_stripped_jpeg(self, metadata_stripper):
         """CRITICAL: GPS coordinates must not appear anywhere in stripped file."""
         jpeg_path = METADATA_DIR / "jpeg" / "with_exif_gps_thumbnail.jpg"
-        if not jpeg_path.exists():
-            pytest.skip("GPS fixture not found")
+        assert jpeg_path.exists(), "REQUIRED fixture: with_exif_gps_thumbnail.jpg"
 
         data = load_fixture(jpeg_path)
         stripped, result = metadata_stripper.strip(data, "test.jpg")
@@ -233,8 +231,7 @@ class TestMetadataSecurityVerification:
     def test_thumbnail_bytes_actually_removed(self, metadata_stripper):
         """CRITICAL: Thumbnail must be removed, not just metadata about it."""
         jpeg_path = METADATA_DIR / "jpeg" / "with_exif_gps_thumbnail.jpg"
-        if not jpeg_path.exists():
-            pytest.skip("Thumbnail fixture not found")
+        assert jpeg_path.exists(), "REQUIRED fixture: with_exif_gps_thumbnail.jpg"
 
         data = load_fixture(jpeg_path)
 
@@ -272,8 +269,7 @@ class TestMetadataSecurityVerification:
     def test_png_text_chunks_actually_removed(self, metadata_stripper):
         """CRITICAL: PNG text chunks must be removed, not just marked."""
         png_path = METADATA_DIR / "png" / "with_text_chunks.png"
-        if not png_path.exists():
-            pytest.skip("PNG text fixture not found")
+        assert png_path.exists(), "REQUIRED fixture: with_text_chunks.png"
 
         data = load_fixture(png_path)
         stripped, result = metadata_stripper.strip(data, "test.png")
@@ -296,8 +292,7 @@ class TestMetadataSecurityVerification:
     def test_author_fields_removed_from_docx(self, metadata_stripper):
         """CRITICAL: Author/creator fields must be removed from Office docs."""
         docx_path = METADATA_DIR / "office" / "with_metadata.docx"
-        if not docx_path.exists():
-            pytest.skip("DOCX fixture not found")
+        assert docx_path.exists(), "REQUIRED fixture: with_metadata.docx"
 
         data = load_fixture(docx_path)
         stripped, result = metadata_stripper.strip(data, "test.docx")
@@ -323,8 +318,7 @@ class TestMetadataSecurityVerification:
     def test_double_strip_produces_same_result(self, metadata_stripper):
         """SECURITY: Stripping twice should produce identical output (idempotent)."""
         jpeg_path = METADATA_DIR / "jpeg" / "with_exif_gps_thumbnail.jpg"
-        if not jpeg_path.exists():
-            pytest.skip("JPEG fixture not found")
+        assert jpeg_path.exists(), "REQUIRED fixture: with_exif_gps_thumbnail.jpg"
 
         data = load_fixture(jpeg_path)
 
