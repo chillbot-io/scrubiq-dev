@@ -439,12 +439,10 @@ class TestDatabaseMigrations:
 
         try:
             db._migrate(1, 2)
+            # HARDCORE: Migration MUST succeed - if it fails, fix the migration code
             # Check conversations table exists
             row = db.fetchone("SELECT name FROM sqlite_master WHERE type='table' AND name='conversations'")
-            assert row is not None
-        except Exception as e:
-            # Migration may fail if schema is incompatible - that's informative
-            pytest.skip(f"Migration v1→v2 failed (expected if schema incomplete): {e}")
+            assert row is not None, "Migration v1→v2 failed to create conversations table"
         finally:
             db.close()
 
@@ -469,12 +467,11 @@ class TestDatabaseMigrations:
 
         try:
             db._migrate(2, 3)
+            # HARDCORE: Migration MUST succeed - if it fails, fix the migration code
             # Check scrypt_n column exists
             row = db.fetchone("PRAGMA table_info(keys)")
             columns = [r[1] for r in db.fetchall("PRAGMA table_info(keys)")]
-            assert "scrypt_n" in columns
-        except Exception as e:
-            pytest.skip(f"Migration v2→v3 failed: {e}")
+            assert "scrypt_n" in columns, "Migration v2→v3 failed to add scrypt_n column"
         finally:
             db.close()
 
@@ -497,13 +494,12 @@ class TestDatabaseMigrations:
 
         try:
             # This should chain migrations 1→2→3→4→5→6→7
+            # HARDCORE: If chained migration fails, the migration code is broken
             db._migrate(1, 7)
 
             # Verify memories table exists (v7 feature)
             row = db.fetchone("SELECT name FROM sqlite_master WHERE type='table' AND name='memories'")
-            assert row is not None
-        except Exception as e:
-            pytest.skip(f"Chained migration v1→v7 failed: {e}")
+            assert row is not None, "Chained migration v1→v7 failed to create memories table"
         finally:
             db.close()
 
@@ -534,8 +530,10 @@ class TestDatabaseEncryption:
         """Should warn when encryption key provided but SQLCipher unavailable."""
         from scrubiq.storage.database import _SQLCIPHER_AVAILABLE
 
-        if _SQLCIPHER_AVAILABLE:
-            pytest.skip("SQLCipher installed - cannot test 'without SQLCipher' behavior")
+        # HARDCORE: Mutually exclusive test - either SQLCipher is installed or not
+        # If installed, this specific behavior can't be tested on this system
+        assert not _SQLCIPHER_AVAILABLE, \
+            "Test requires SQLCipher to NOT be installed. Run test_encryption_with_sqlcipher instead."
 
         # Create database with encryption key but no SQLCipher
         encryption_key = b"0123456789abcdef0123456789abcdef"
@@ -550,8 +548,10 @@ class TestDatabaseEncryption:
         """Database should be encrypted when SQLCipher available and key provided."""
         from scrubiq.storage.database import _SQLCIPHER_AVAILABLE
 
-        if not _SQLCIPHER_AVAILABLE:
-            pytest.skip("SQLCipher not installed")
+        # HARDCORE: SQLCipher must be installed for encryption tests
+        assert _SQLCIPHER_AVAILABLE, \
+            "DEPENDENCY ERROR: SQLCipher must be installed for encryption tests. " \
+            "Install with: pip install sqlcipher3"
 
         encryption_key = b"0123456789abcdef0123456789abcdef"
         db = Database(temp_db_path, encryption_key=encryption_key)

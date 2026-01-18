@@ -63,6 +63,8 @@ dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.21.0",
+    "hypothesis>=6.0.0",
+    "psutil>=5.9.0",
     "ruff>=0.1.0",
     "mypy>=1.5.0",
 ]
@@ -109,3 +111,80 @@ markers = [
     "regression: regression tests",
     "asyncio: async tests",
 ]
+
+# =============================================================================
+# COVERAGE CONFIGURATION
+# =============================================================================
+[tool.coverage.run]
+source = ["scrubiq"]
+branch = true
+parallel = true
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/conftest.py",
+    "*/migrations/*",
+    "*/cli.py",  # CLI entry points
+    "*/_version.py",
+]
+
+[tool.coverage.paths]
+source = [
+    "scrubiq/",
+    "*/scrubiq/",
+]
+
+[tool.coverage.report]
+# Fail if coverage drops below threshold
+fail_under = 80
+precision = 2
+show_missing = true
+skip_covered = false
+skip_empty = true
+
+# Exclude specific patterns from coverage reporting
+exclude_lines = [
+    # Standard exclusions
+    "pragma: no cover",
+    "def __repr__",
+    "def __str__",
+
+    # Debug/development code
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "if typing.TYPE_CHECKING:",
+
+    # Defensive assertions that should never execute
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "raise RuntimeError\\(\"unreachable\"\\)",
+
+    # Abstract methods
+    "@abstractmethod",
+    "@abc.abstractmethod",
+
+    # Optional dependencies / import guards
+    "except ImportError:",
+    "except ModuleNotFoundError:",
+
+    # Logging setup
+    "logging\\.getLogger",
+    "logger = logging",
+]
+
+# Partial branches that don't need full coverage
+partial_branches = [
+    "pragma: no branch",
+    "if __debug__:",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"
+title = "ScrubIQ Coverage Report"
+
+[tool.coverage.xml]
+output = "coverage.xml"
+
+[tool.coverage.json]
+output = "coverage.json"
+pretty_print = true

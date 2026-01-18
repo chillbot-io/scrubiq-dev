@@ -60,11 +60,16 @@ class CachedResult:
     error: Optional[str] = None
 
 
+# Maximum samples to use (prevents freezing on large fixture files)
+MAX_SAMPLES = 1000
+
+
 @pytest.fixture(scope="module")
 def samples():
     """Load synthetic test samples.
 
     HARDCORE: Fixtures file MUST contain data. Empty file = test FAILS.
+    Limited to MAX_SAMPLES to prevent long-running tests.
     """
     with open(FIXTURES_PATH) as f:
         data = json.load(f)
@@ -73,6 +78,11 @@ def samples():
         f"HARDCORE FAILURE: Fixtures file is empty at {FIXTURES_PATH}. "
         f"Regenerate with: python scripts/generate_synthetic_phi.py -n 100"
     )
+
+    # Limit to MAX_SAMPLES to prevent freezing
+    if len(data) > MAX_SAMPLES:
+        print(f"\nLimiting samples from {len(data)} to {MAX_SAMPLES}")
+        data = data[:MAX_SAMPLES]
 
     print(f"\nLoaded {len(data)} samples from {FIXTURES_PATH}")
     return data
@@ -191,11 +201,12 @@ def cached_results(samples, redactor) -> List[CachedResult]:
 
         results.append(cached)
 
-        # Progress indicator every 100 samples
-        if (idx + 1) % 100 == 0:
+        # Progress indicator every 25 samples (more frequent to avoid apparent freeze)
+        if (idx + 1) % 25 == 0:
             elapsed = time.time() - start
             rate = (idx + 1) / elapsed
-            print(f"  Processed {idx + 1}/{len(samples)} samples ({rate:.1f}/sec)")
+            eta = (len(samples) - idx - 1) / rate if rate > 0 else 0
+            print(f"  Processed {idx + 1}/{len(samples)} samples ({rate:.1f}/sec, ETA: {eta:.0f}s)")
 
     elapsed = time.time() - start
     print(f"  Completed {len(samples)} samples in {elapsed:.1f}s ({len(samples)/elapsed:.1f}/sec)")
