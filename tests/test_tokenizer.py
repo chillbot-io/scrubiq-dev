@@ -496,12 +496,9 @@ class TestTokenizeIntegration:
 
     @pytest.fixture
     def token_store(self):
-        """Create real TokenStore for integration tests."""
-        try:
-            from scrubiq.storage.tokens import TokenStore
-            return TokenStore()
-        except Exception as e:
-            pytest.skip(f"TokenStore not available: {e}")
+        """Create real TokenStore for integration tests - FAILS if not available."""
+        from scrubiq.storage.tokens import TokenStore
+        return TokenStore()
 
     def test_full_tokenization_flow(self, token_store):
         """Test complete tokenization with real store."""

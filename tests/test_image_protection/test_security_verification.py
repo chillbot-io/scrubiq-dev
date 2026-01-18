@@ -171,8 +171,8 @@ class TestBarcodeSecurityVerification:
         combined = np.hstack([cv2.resize(img, (200, 200)) for img in images])
 
         original_result = barcode_detector.detect(combined)
-        if original_result.barcodes_detected < 2:
-            pytest.skip("Combined image should have multiple barcodes")
+        assert original_result.barcodes_detected >= 2, \
+            "FIXTURE ERROR: Combined image must have at least 2 detectable barcodes"
 
         redacted = redact_barcodes(combined, original_result.detections, method="black")
         redacted_result = barcode_detector.detect(redacted)
@@ -246,8 +246,8 @@ class TestMetadataSecurityVerification:
             except (AttributeError, TypeError):
                 pass
 
-        if not has_thumbnail:
-            pytest.skip("Original image needs thumbnail for this test")
+        assert has_thumbnail, \
+            "FIXTURE ERROR: with_exif_gps_thumbnail.jpg must contain a thumbnail"
 
         stripped, result = metadata_stripper.strip(data, "test.jpg")
 
@@ -339,25 +339,21 @@ class TestFaceSecurityVerification:
 
     @pytest.fixture
     def face_detector(self):
-        """Create face detector if available."""
-        try:
-            from scrubiq.image_protection.face_detection import FaceDetector
-            detector = FaceDetector()
-            # Check if model is available
-            if not detector._model_loaded:
-                pytest.skip("Face detection model not available")
-            return detector
-        except ImportError:
-            pytest.skip("Face detection module not available")
+        """Create face detector - FAILS if not available."""
+        from scrubiq.image_protection.face_detection import FaceDetector
+        detector = FaceDetector()
+        # HARDCORE: Model must be available - no skipping
+        assert detector._model_loaded, \
+            "DEPENDENCY ERROR: Face detection model must be loaded. Install model or fix FaceDetector."
+        return detector
 
     @pytest.mark.parametrize("method", ["black", "blur", "pixelate"])
     def test_face_undetectable_after_redaction(self, face_detector, method):
         """CRITICAL: Faces must be undetectable after redaction."""
-        # Use synthetic face if real fixture not available
+        # HARDCORE: Face fixtures must exist
         face_images = list(FACES_DIR.glob("*.jpg")) + list(FACES_DIR.glob("*.png"))
-
-        if not face_images:
-            pytest.skip("No face fixtures available")
+        assert face_images, \
+            f"FIXTURE ERROR: No face images in {FACES_DIR}. Add test face images."
 
         for face_path in face_images[:3]:  # Test up to 3 images
             image = load_image(face_path)
@@ -396,19 +392,16 @@ class TestSignatureSecurityVerification:
 
     @pytest.fixture
     def signature_detector(self):
-        """Create signature detector if available."""
-        try:
-            from scrubiq.image_protection.signature_detection import SignatureDetector
-            return SignatureDetector()
-        except ImportError:
-            pytest.skip("Signature detection module not available")
+        """Create signature detector - FAILS if not available."""
+        from scrubiq.image_protection.signature_detection import SignatureDetector
+        return SignatureDetector()
 
     def test_signature_undetectable_after_redaction(self, signature_detector):
         """CRITICAL: Signatures must be undetectable after redaction."""
-        sig_images = list((IMAGES_DIR / "signatures").glob("*.png")) if (IMAGES_DIR / "signatures").exists() else []
-
-        if not sig_images:
-            pytest.skip("No signature fixtures available")
+        sig_dir = IMAGES_DIR / "signatures"
+        assert sig_dir.exists(), f"FIXTURE ERROR: Signatures directory not found: {sig_dir}"
+        sig_images = list(sig_dir.glob("*.png"))
+        assert sig_images, f"FIXTURE ERROR: No signature images in {sig_dir}"
 
         for sig_path in sig_images[:3]:
             image = load_image(sig_path)
@@ -443,9 +436,7 @@ class TestE2EPipelineSecurity:
         """CRITICAL: Full pipeline must strip ALL PHI from image."""
         # Test with an image that has multiple PHI types
         test_images = list(IMAGES_DIR.glob("**/*.jpg")) + list(IMAGES_DIR.glob("**/*.png"))
-
-        if not test_images:
-            pytest.skip("No test images available")
+        assert test_images, f"FIXTURE ERROR: No test images in {IMAGES_DIR}"
 
         for img_path in test_images[:5]:
             # Load image
@@ -471,10 +462,9 @@ class TestE2EPipelineSecurity:
 
     def test_pipeline_order_independence(self, phi_processor, metadata_stripper):
         """SECURITY: Order of operations shouldn't affect security."""
-        test_path = list(METADATA_DIR.glob("**/*.jpg"))[0] if list(METADATA_DIR.glob("**/*.jpg")) else None
-
-        if not test_path:
-            pytest.skip("No JPEG fixture available")
+        jpeg_files = list(METADATA_DIR.glob("**/*.jpg"))
+        assert jpeg_files, f"FIXTURE ERROR: No JPEG files in {METADATA_DIR}"
+        test_path = jpeg_files[0]
 
         image = load_image(test_path)
         image_bytes = test_path.read_bytes()
@@ -554,7 +544,8 @@ class TestEdgeCaseSecurity:
 
         result = barcode_detector.detect(rotated)
         if result.barcodes_detected == 0:
-            pytest.skip("Rotated barcode not detected (acceptable)")
+            # Rotated barcode not detectable = already secure, nothing to redact
+            return
 
         redacted = redact_barcodes(rotated, result.detections, method="black")
         recheck = barcode_detector.detect(redacted)
@@ -570,8 +561,8 @@ class TestEdgeCaseSecurity:
             image = image.astype(np.uint8) * 255
 
         result = barcode_detector.detect(image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected > 0, \
+            "FIXTURE ERROR: qr_url.png must contain a detectable barcode"
 
         # Apply standard redaction
         redacted = redact_barcodes(image, result.detections, method="black")
@@ -590,8 +581,8 @@ class TestEdgeCaseSecurity:
             image = image.astype(np.uint8) * 255
 
         result = barcode_detector.detect(image)
-        if result.barcodes_detected == 0:
-            pytest.skip("No barcode detected")
+        assert result.barcodes_detected > 0, \
+            "FIXTURE ERROR: qr_url.png must contain a detectable barcode"
 
         redacted = redact_barcodes(image, result.detections, method="black")
 
