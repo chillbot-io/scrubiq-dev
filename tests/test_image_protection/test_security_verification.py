@@ -355,6 +355,9 @@ class TestFaceSecurityVerification:
         assert face_images, \
             f"FIXTURE ERROR: No face images in {FACES_DIR}. Add test face images."
 
+        # Track how many faces we actually tested
+        faces_tested = 0
+
         for face_path in face_images[:3]:  # Test up to 3 images
             image = load_image(face_path)
 
@@ -362,6 +365,8 @@ class TestFaceSecurityVerification:
             original_result = face_detector.detect(image)
             if original_result.faces_detected == 0:
                 continue  # Skip if no face detected
+
+            faces_tested += 1
 
             # Create PHI regions from face detections
             regions = [
@@ -381,6 +386,11 @@ class TestFaceSecurityVerification:
             assert redacted_result.faces_detected == 0, \
                 f"SECURITY VULNERABILITY: {method} redaction leaves " \
                 f"{redacted_result.faces_detected} faces detectable in {face_path.name}!"
+
+        # HARDCORE: At least one face must be tested
+        assert faces_tested >= 1, \
+            f"FIXTURE ERROR: No faces detected in any fixture. " \
+            f"Tested {len(face_images[:3])} images, found 0 faces."
 
 
 # =============================================================================
@@ -403,12 +413,17 @@ class TestSignatureSecurityVerification:
         sig_images = list(sig_dir.glob("*.png"))
         assert sig_images, f"FIXTURE ERROR: No signature images in {sig_dir}"
 
+        # Track how many signatures we actually tested
+        signatures_tested = 0
+
         for sig_path in sig_images[:3]:
             image = load_image(sig_path)
 
             original_result = signature_detector.detect(image)
             if original_result.signatures_detected == 0:
                 continue
+
+            signatures_tested += 1
 
             regions = [
                 PHIRegion(
@@ -423,6 +438,11 @@ class TestSignatureSecurityVerification:
 
             assert redacted_result.signatures_detected == 0, \
                 f"SECURITY VULNERABILITY: Signature still detectable after redaction!"
+
+        # HARDCORE: At least one signature must be tested
+        assert signatures_tested >= 1, \
+            f"FIXTURE ERROR: No signatures detected in any fixture. " \
+            f"Tested {len(sig_images[:3])} images, found 0 signatures."
 
 
 # =============================================================================

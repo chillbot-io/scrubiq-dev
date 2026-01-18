@@ -631,10 +631,10 @@ class TestBoundaryProperties:
     @given(st.binary(min_size=0, max_size=100))
     def test_binary_data_as_string_handled(self, data: bytes):
         """Property: Attempting to validate decoded binary doesn't crash."""
-        try:
-            text = data.decode('utf-8', errors='ignore')
-            # Should not crash
-            validate_luhn(text)
-            validate_ssn(text)
-        except (UnicodeDecodeError, ValueError):
-            pass  # Expected for invalid UTF-8
+        # Decode with errors='ignore' always produces valid text
+        text = data.decode('utf-8', errors='ignore')
+        # These must return bool, never crash
+        result_luhn = validate_luhn(text)
+        result_ssn = validate_ssn(text)
+        assert isinstance(result_luhn, bool), "validate_luhn must return bool"
+        assert isinstance(result_ssn, bool), "validate_ssn must return bool"

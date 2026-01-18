@@ -308,13 +308,8 @@ class TestMessageValidation:
     def test_max_messages_accepted(self, gateway_client):
         """Exactly 100 messages should be accepted (at validation stage)."""
         messages = [{"role": "user", "content": f"Message {i}"} for i in range(100)]
-        # Will fail at HTTP stage, but should pass validation
-        try:
-            gateway_client.chat(messages)
-        except GatewayStubError:
-            pass  # Expected if httpx not available
-        except GatewayError:
-            pass  # Expected network error
+        # Test validation directly - should not raise ValueError
+        gateway_client._validate_messages(messages)  # Passes if no exception
 
     def test_message_too_large_rejected(self, gateway_client):
         """Single message over 1MB should be rejected."""
@@ -335,12 +330,10 @@ class TestMessageValidation:
 
     @pytest.mark.parametrize("role", ["user", "assistant", "system"])
     def test_valid_roles_accepted(self, gateway_client, role):
-        """Valid roles should be accepted."""
+        """Valid roles should be accepted at validation stage."""
         messages = [{"role": role, "content": "Test content"}]
-        try:
-            gateway_client.chat(messages)
-        except (GatewayStubError, GatewayError):
-            pass  # Expected if httpx not available or network error
+        # Test validation directly - should not raise ValueError
+        gateway_client._validate_messages(messages)  # Passes if no exception
 
     def test_invalid_role_rejected(self, gateway_client):
         """Invalid roles should be rejected."""
@@ -868,10 +861,9 @@ class TestEdgeCases:
 
     def test_empty_content_message_valid(self, gateway_client):
         """Empty string content should be valid (for system messages)."""
-        try:
-            gateway_client.chat([{"role": "system", "content": ""}])
-        except (GatewayStubError, GatewayError, ValueError):
-            pass  # May fail for other reasons, but not content validation
+        messages = [{"role": "system", "content": ""}]
+        # Test validation directly - empty content should be allowed
+        gateway_client._validate_messages(messages)  # Passes if no exception
 
     def test_unicode_content_handled(self, gateway_client_with_auth, mock_successful_response):
         """Unicode content should be handled correctly."""
